@@ -185,20 +185,21 @@
     });
 
     const tabTitles = {
-      home: 'Hey Mootiii',
+      home: 'Pvt App',
       letter: 'Mera Khat',
       reasons: '100 Reasons',
       garden: 'Flower Garden',
       more: 'Aur Bhi Kuch',
       chat: 'Private Chat',
-      social: 'Friends Network'
+      social: 'Friends',
+      profile: 'My Profile'
     };
 
     function switchTab(tab) {
       document.querySelectorAll('.app-tab').forEach(el => el.classList.add('hidden'));
       document.getElementById('tab-' + tab).classList.remove('hidden');
       document.querySelectorAll('.bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-      document.getElementById('header-title').textContent = tabTitles[tab] || 'Shifa';
+      document.getElementById('header-title').textContent = tabTitles[tab] || 'Pvt App';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (tab === 'garden') setTimeout(() => { resizeGarden(); requestAnimationFrame(drawGarden); }, 40);
     }
@@ -897,9 +898,9 @@ Jab bhi koi baat pareshan kare, apna khayal rakhna aur kisi bharosemand insan se
 
     // ==================== THEMES, BACKUP & INSTALL ====================
     function setTheme(name, silent=false) {
-      const valid=['pink','lavender','night','peach']; if(!valid.includes(name)) name='pink';
+      const valid=['pink','lavender','night','peach','aurora']; if(!valid.includes(name)) name='pink';
       document.documentElement.dataset.theme=name; localStorage.setItem('shifa_theme',name);
-      const themeColors={pink:'#f7a8c4',lavender:'#cbb7f2',night:'#302039',peach:'#f2bda4'};
+      const themeColors={pink:'#f7a8c4',lavender:'#cbb7f2',night:'#302039',peach:'#f2bda4',aurora:'#10101C'};
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content',themeColors[name]);
       if(!silent) toast('Theme update ho gayi');
     }
@@ -932,7 +933,7 @@ Jab bhi koi baat pareshan kare, apna khayal rakhna aur kisi bharosemand insan se
     window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;document.getElementById('btn-install-app')?.classList.remove('hidden');});
     document.getElementById('btn-install-app')?.addEventListener('click',async()=>{if(!installPrompt){toast('Browser menu se Add to Home Screen choose karein');return;}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;});
     if('serviceWorker' in navigator && location.protocol!=='file:') window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
-    setTheme(localStorage.getItem('shifa_theme')||'pink',true);
+    setTheme('aurora',true);
 
     // ==================== INIT ====================
     window.onload = () => {
