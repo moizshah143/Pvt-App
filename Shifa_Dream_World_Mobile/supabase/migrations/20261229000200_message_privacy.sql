@@ -127,7 +127,7 @@ using (
           and (
             not m.view_once
             or m.sender_id=(select auth.uid())
-            or exists(select 1 from public.chat_message_views v where v.message_id=m.id and v.user_id=(select auth.uid()))
+            or exists(select 1 from public.chat_message_views v where v.message_id=m.id and v.user_id=(select auth.uid()) and v.viewed_at>now()-interval '45 seconds')
           )
       )
     else false
