@@ -552,7 +552,7 @@
       const haystack=[msg.body,msg.caption,attachment?.file_name].filter(Boolean).join(' ').toLocaleLowerCase();
       if(searchTerm&&!haystack.includes(searchTerm))return false;
       const hasImage=!!msg.image_path,hasAudio=!!msg.audio_path,hasDocument=!!attachment;
-      const hasLink=/(https?:\\/\\/|www\\.)/i.test(msg.body||'');
+      const hasLink=/(https?:\/\/|www\.)/i.test(msg.body||'');
       if(searchFilter==='text'&&(hasImage||hasAudio||hasDocument||!msg.body))return false;
       if(searchFilter==='photos'&&!hasImage)return false;
       if(searchFilter==='voice'&&!hasAudio)return false;
