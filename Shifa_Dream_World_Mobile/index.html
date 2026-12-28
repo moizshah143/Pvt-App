@@ -217,6 +217,7 @@
             <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-[#F5F1FF]">Your private rooms</h3><span class="chat-count-pill">MAX 2</span></div>
             <div id="chat-room-list" class="space-y-2"></div>
             <button id="chat-create-room" class="chat-primary-btn w-full"><i class="fa-solid fa-plus mr-1"></i> Create private room</button>
+            <button id="chat-create-group" class="chat-secondary-btn w-full"><i class="fa-solid fa-people-group mr-1"></i> Create group chat</button>
             <div class="chat-join-row"><input id="chat-join-code" class="chat-input" maxlength="20" autocomplete="off" placeholder="Enter invite code"><button id="chat-join-room" class="chat-secondary-btn">Join</button></div>
             <div id="chat-invite-card" class="hidden chat-invite-card"><div><p class="text-[10px] uppercase tracking-wider font-bold text-[#AAA2BD]">Your invite code</p><strong id="chat-invite-code" class="text-lg tracking-[0.18em] text-[#F5F1FF]"></strong></div><button id="chat-copy-invite" class="chat-copy-btn"><i class="fa-regular fa-copy"></i> Copy</button></div>
           </div>
@@ -226,7 +227,11 @@
           </div>
 
           <section id="chat-conversation" class="hidden chat-glass-card chat-conversation">
-            <header class="chat-conversation-head"><div class="chat-avatar">✿</div><div class="min-w-0 flex-1"><strong class="block text-sm text-[#F5F1FF]">Private conversation</strong><span id="chat-presence" class="block text-[10px] text-[#AAA2BD]">Private room</span></div><button id="chat-clear-history" class="chat-clear-btn" type="button" title="Clear my chat history"><i class="fa-regular fa-trash-can"></i></button><span class="chat-lock-tag"><i class="fa-solid fa-lock"></i> PRIVATE</span></header>
+            <header class="chat-conversation-head"><div class="chat-avatar">✿</div><div class="min-w-0 flex-1"><strong id="chat-conversation-title" class="block text-sm text-[#F5F1FF]">Private conversation</strong><span id="chat-presence" class="block text-[10px] text-[#AAA2BD]">Private room</span></div><button id="chat-group-manage" class="chat-clear-btn hidden" type="button" title="Group details"><i class="fa-solid fa-users-gear"></i></button><button id="chat-clear-history" class="chat-clear-btn" type="button" title="Clear my chat history"><i class="fa-regular fa-trash-can"></i></button><span class="chat-lock-tag"><i class="fa-solid fa-lock"></i> PRIVATE</span></header>
+            <div id="chat-group-info" class="chat-group-info hidden">
+              <div class="chat-group-info-head"><strong>Group members</strong><button id="chat-group-add" type="button" class="chat-secondary-btn hidden">Add friends</button><button id="chat-group-leave" type="button" class="chat-quiet-btn hidden">Leave group</button></div>
+              <div id="chat-group-members" class="chat-group-members"></div>
+            </div>
             <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
             <div id="chat-typing" class="chat-typing" aria-live="polite"></div>
             <div id="chat-status" class="chat-status">Messages are private to this room</div>
