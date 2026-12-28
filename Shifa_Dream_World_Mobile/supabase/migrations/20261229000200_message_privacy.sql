@@ -107,3 +107,49 @@ begin
     alter publication supabase_realtime add table public.chat_message_views;
   end if;
 end $$;
+
+-- Restrict private image reads: view-once media requires a successful claim,
+-- and expired or soft-deleted media is no longer eligible for signed URLs.
+drop policy if exists "Room members can view chat images" on storage.objects;
+create policy "Room members can view chat images"
+on storage.objects for select to authenticated
+using (
+  case
+    when bucket_id='chat-images'
+      and split_part(name,'/',1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then private.is_private_chat_member(split_part(name,'/',1)::uuid)
+      and exists(
+        select 1 from public.chat_messages m
+        where m.room_id=split_part(storage.objects.name,'/',1)::uuid
+          and m.image_path=storage.objects.name
+          and m.deleted_at is null
+          and (m.expires_at is null or m.expires_at>now())
+          and (
+            not m.view_once
+            or m.sender_id=(select auth.uid())
+            or exists(select 1 from public.chat_message_views v where v.message_id=m.id and v.user_id=(select auth.uid()))
+          )
+      )
+    else false
+  end
+);
+
+create or replace function public.protect_message_privacy_fields()
+returns trigger language plpgsql set search_path=''
+as $$
+begin
+  if new.expires_at is distinct from old.expires_at then
+    raise exception 'Message expiry cannot be changed after sending';
+  end if;
+  if new.view_once is distinct from old.view_once then
+    raise exception 'View-once setting cannot be changed after sending';
+  end if;
+  if old.view_once and new.image_path is distinct from old.image_path and new.deleted_at is null then
+    raise exception 'View-once media cannot be replaced';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists chat_messages_protect_privacy on public.chat_messages;
+create trigger chat_messages_protect_privacy
+before update on public.chat_messages
+for each row execute function public.protect_message_privacy_fields();
