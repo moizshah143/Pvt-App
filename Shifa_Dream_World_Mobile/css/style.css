@@ -1045,3 +1045,16 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-file-details strong{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
 .chat-file-details small{font-size:9px;color:#A9A1BB;overflow-wrap:anywhere}
 .chat-file-download{color:#F0A5D5;font-size:12px}
+
+
+/* Saved and pinned message controls */
+.chat-save-message,.chat-pin-message{border:1px solid rgba(196,165,255,.18);background:rgba(139,92,246,.08);color:#A9A1BB;border-radius:9px;width:28px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;transition:all .2s ease}
+.chat-save-message.active,.chat-pin-message.active{color:#C4A5FF;background:rgba(139,92,246,.2);border-color:rgba(196,165,255,.45)}
+.chat-save-message:hover,.chat-pin-message:hover{color:#fff;border-color:#8B5CF6}
+.chat-pin-banner{display:flex;align-items:center;gap:10px;margin:8px 12px;padding:10px 12px;border:1px solid rgba(196,165,255,.24);border-radius:14px;background:linear-gradient(110deg,rgba(139,92,246,.16),rgba(240,165,213,.08))}
+.chat-pin-banner-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:rgba(139,92,246,.2);color:#C4A5FF;flex:0 0 auto}
+.chat-pin-banner-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.chat-pin-banner-copy strong{font-size:11px;color:#F5F1FF}
+.chat-pin-banner-copy small{font-size:11px;color:#A9A1BB;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-pin-banner button{font-size:11px;font-weight:800;color:#C4A5FF;padding:6px 9px;border-radius:8px;background:rgba(139,92,246,.15)}
+.chat-message-highlight .chat-bubble{outline:2px solid rgba(196,165,255,.7);box-shadow:0 0 22px rgba(139,92,246,.2)}
