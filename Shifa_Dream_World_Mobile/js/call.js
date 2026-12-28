@@ -71,7 +71,7 @@
   function makePeer(){
     pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
     pendingCandidates=[];
-    pc.onicecandidate=event=>{if(event.candidate)send('call-ice',{candidate:event.candidate}).catch(err=>console.warn(err));};
+    pc.onicecandidate=null;
     pc.ontrack=event=>{
       const audio=$('pvt-call-remote-audio');
       if(audio.srcObject!==event.streams[0])audio.srcObject=event.streams[0];
@@ -89,6 +89,14 @@
     localStream=await acquireMedia();
     localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
   }
+  function waitForIceGathering(){
+    if(!pc||pc.iceGatheringState==='complete')return Promise.resolve();
+    return new Promise(resolve=>{
+      const done=()=>{if(pc?.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',done);resolve();}};
+      pc.addEventListener('icegatheringstatechange',done);
+      setTimeout(()=>{pc?.removeEventListener('icegatheringstatechange',done);resolve();},8000);
+    });
+  }
   async function flushCandidates(){
     if(!pc?.remoteDescription)return;
     const queued=pendingCandidates.splice(0);
@@ -101,7 +109,7 @@
       if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
       setCallUI('outgoing','Requesting microphone…');
       pc=makePeer();await addLocalTracks();
-      const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+      const offer=await pc.createOffer();await pc.setLocalDescription(offer);await waitForIceGathering();
       await send('call-invite',{sdp:pc.localDescription});
       status('Ringing…');
       timeoutTimer=setTimeout(()=>{if(callState==='outgoing'){send('call-end',{reason:'timeout'}).catch(()=>{});finishCall(true,'No answer');}},35000);
@@ -112,7 +120,7 @@
     try{
       await getUser();pc=makePeer();await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer.sdp));
       await addLocalTracks();await flushCandidates();
-      const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+      const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitForIceGathering();
       await send('call-answer',{sdp:pc.localDescription});
       setCallUI('outgoing','Connecting…');
     }catch(error){await finishCall(true,'Call failed');notify(error.message||'Call accept nahi hui.');}
