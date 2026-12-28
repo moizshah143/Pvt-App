@@ -77,7 +77,7 @@
       if(!people.length){out.innerHTML='<p class="social-empty">Koi user nahi mila. Username dobara check karo.</p>';return;}
       const ids=people.map(p=>p.user_id);
       const [requests,friends]=await Promise.all([
-        client.from('friend_requests').select('sender_id,receiver_id,status').or('sender_id.in.('+ids.join(',')+'),receiver_id.in.('+ids.join(',')+')'),
+        client.from('friend_requests').select('sender_id,receiver_id,status').eq('status','pending').or('sender_id.in.('+ids.join(',')+'),receiver_id.in.('+ids.join(',')+')'),
         client.from('friendships').select('user_low,user_high').or('user_low.in.('+ids.join(',')+'),user_high.in.('+ids.join(',')+')')
       ]);
       const markup=people.map(p=>{
