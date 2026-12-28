@@ -991,3 +991,26 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-audio-player audio{width:100%;height:34px;max-width:260px}
 .chat-message.theirs .chat-audio-player{background:rgba(16,16,28,.45)}
 @media(max-width:420px){.chat-voice-preview-wrap{flex-wrap:wrap}.chat-voice-preview-wrap audio{order:2;flex-basis:100%;max-width:none}.chat-voice-preview-main{flex:1}}
+
+
+/* Phase 4.3 · Midnight Aurora audio calling */
+.chat-conversation-head #chat-call-btn { flex:0 0 34px; }
+.chat-conversation-head #chat-call-btn:not(.hidden) { display:grid; }
+.pvt-call-overlay { position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:22px;background:rgba(8,7,17,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px); }
+.pvt-call-overlay.hidden { display:none; }
+.pvt-call-card { width:min(100%,390px);min-height:430px;padding:34px 24px 26px;border:1px solid rgba(196,165,255,.25);border-radius:30px;background:radial-gradient(circle at 50% 0%,rgba(139,92,246,.24),transparent 48%),linear-gradient(160deg,#211C35,#10101C 78%);box-shadow:0 30px 90px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;text-align:center; }
+.pvt-call-orb { width:104px;height:104px;margin:8px 0 22px;border-radius:50%;display:grid;place-items:center;font-size:36px;color:#fff;background:linear-gradient(145deg,#8B5CF6,#C4A5FF);box-shadow:0 0 0 12px rgba(139,92,246,.11),0 0 48px rgba(139,92,246,.28);animation:pvtCallPulse 2.4s ease-in-out infinite; }
+.pvt-call-kicker { color:#C4A5FF;font-size:9px;font-weight:800;letter-spacing:.2em; }
+#pvt-call-title { margin-top:10px;color:#fff;font-size:25px;font-weight:800; }
+.pvt-call-peer { margin-top:7px;color:#F0A5D5;font-size:14px;font-weight:700; }
+.pvt-call-status { min-height:22px;margin-top:10px;color:#A9A1BB;font-size:12px; }
+.pvt-call-actions { display:flex;align-items:center;justify-content:center;gap:34px;margin-top:auto;padding-top:36px; }
+.pvt-call-action { width:66px;height:66px;border:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-size:20px;box-shadow:0 8px 22px rgba(0,0,0,.28); }
+.pvt-call-action span { font-size:9px;font-weight:800; }
+.pvt-call-action.accept { background:linear-gradient(145deg,#25B88D,#168A70); }
+.pvt-call-action.reject { background:linear-gradient(145deg,#F06B83,#C83C62); }
+.pvt-call-action.secondary { background:linear-gradient(145deg,#574775,#34284A);border:1px solid rgba(196,165,255,.2); }
+.pvt-call-close { margin-top:28px;color:#C4A5FF;font-size:11px;font-weight:700; }
+#pvt-call-remote-audio { display:none; }
+@keyframes pvtCallPulse { 0%,100% { transform:scale(1);box-shadow:0 0 0 12px rgba(139,92,246,.11),0 0 48px rgba(139,92,246,.28); } 50% { transform:scale(1.035);box-shadow:0 0 0 19px rgba(139,92,246,.04),0 0 58px rgba(139,92,246,.36); } }
+@media (prefers-reduced-motion:reduce) { .pvt-call-orb { animation:none; } }
