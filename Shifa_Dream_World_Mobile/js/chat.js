@@ -26,6 +26,8 @@
   let senderProfiles = new Map();
   let sending = false;
   let searchTerm = '';
+  let searchFilter = 'all';
+  let searchDateFilter = 'any';
   let replyingTo = null;
   let passwordRecovery = false;
   let mediaRecorder = null;
@@ -361,7 +363,28 @@
       pinBanner.innerHTML=pinnedMessage?'<span class="chat-pin-banner-icon"><i class="fa-solid fa-thumbtack"></i></span><span class="chat-pin-banner-copy"><strong>Pinned message</strong><small>'+safe((pinnedMessage.body||pinnedMessage.caption||(pinnedMessage.image_path?'Photo':pinnedMessage.audio_path?'Voice message':'Attachment')).slice(0,90))+'</small></span><button type="button" data-pin-jump="'+safe(pinnedMessage.id)+'">View</button>':'';
     }
     let lastDay='';
-    const visibleMessages=searchTerm?roomMessages.filter(msg=>(msg.body||'').toLocaleLowerCase().includes(searchTerm)||(msg.caption||'').toLocaleLowerCase().includes(searchTerm)):roomMessages;
+    const now=Date.now();
+    const visibleMessages=roomMessages.filter(msg=>{
+      const attachment=roomAttachments.find(item=>item.message_id===msg.id);
+      const haystack=[msg.body,msg.caption,attachment?.file_name].filter(Boolean).join(' ').toLocaleLowerCase();
+      if(searchTerm&&!haystack.includes(searchTerm))return false;
+      const hasImage=!!msg.image_path,hasAudio=!!msg.audio_path,hasDocument=!!attachment;
+      const hasLink=/(https?:\\/\\/|www\\.)/i.test(msg.body||'');
+      if(searchFilter==='text'&&(hasImage||hasAudio||hasDocument||!msg.body))return false;
+      if(searchFilter==='photos'&&!hasImage)return false;
+      if(searchFilter==='voice'&&!hasAudio)return false;
+      if(searchFilter==='documents'&&!hasDocument)return false;
+      if(searchFilter==='links'&&!hasLink)return false;
+      if(searchFilter==='saved'&&!roomBookmarks.some(item=>item.message_id===msg.id))return false;
+      if(searchDateFilter!=='any'){
+        const d=new Date(msg.created_at).getTime();
+        const age=now-d;
+        if(searchDateFilter==='today'&&new Date(msg.created_at).toDateString()!==new Date().toDateString())return false;
+        if(searchDateFilter==='week'&&age>7*86400000)return false;
+        if(searchDateFilter==='month'&&age>30*86400000)return false;
+      }
+      return true;
+    });
     messagesEl.innerHTML=visibleMessages.map(msg=>{
       const day=formatDay(msg.created_at);
       const dayLabel=day!==lastDay?(lastDay=day,'<div class="chat-day-divider"><span>'+safe(day)+'</span></div>'):'';
@@ -474,7 +497,7 @@
     await renderMessages();
   }
   async function openRoom(id) {
-    replyingTo=null; searchTerm='';
+    replyingTo=null; searchTerm=''; searchFilter='all'; searchDateFilter='any';
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
@@ -900,6 +923,11 @@
     search.id='chat-search-input'; search.type='search'; search.placeholder='Search recent messages…'; search.setAttribute('aria-label','Search messages'); search.className='chat-search-input';
     messagesEl?.parentElement?.insertBefore(search,messagesEl);
     search.addEventListener('input',()=>{searchTerm=search.value.trim().toLocaleLowerCase();renderMessages();});
+    const filters=document.createElement('div');filters.className='chat-search-filters';
+    filters.innerHTML='<label><span>Type</span><select id="chat-search-type" aria-label="Filter message type"><option value="all">All messages</option><option value="text">Text</option><option value="photos">Photos</option><option value="voice">Voice notes</option><option value="documents">Documents</option><option value="links">Links</option><option value="saved">Saved</option></select></label><label><span>Date</span><select id="chat-search-date" aria-label="Filter message date"><option value="any">Any time</option><option value="today">Today</option><option value="week">Last 7 days</option><option value="month">Last 30 days</option></select></label>';
+    search.parentElement?.insertBefore(filters,search.nextSibling);
+    filters.addEventListener('change',e=>{if(e.target.id==='chat-search-type')searchFilter=e.target.value;if(e.target.id==='chat-search-date')searchDateFilter=e.target.value;renderMessages();});
+
     const emojiBar=document.createElement('div'); emojiBar.className='chat-emoji-bar'; emojiBar.setAttribute('aria-label','Quick emojis');
     emojiBar.innerHTML=['😊','❤️','😂','✨','🥰','👍','🌸','🎉'].map(emoji=>'<button type="button" data-emoji="'+emoji+'" aria-label="Insert '+emoji+'">'+emoji+'</button>').join('');
     const composer=$('chat-message-input')?.closest('.chat-composer');
