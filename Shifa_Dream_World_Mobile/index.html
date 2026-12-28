@@ -461,6 +461,15 @@
       <nav id="bottom-nav" aria-label="Main navigation"><button class="bnav-btn active" data-tab="home"><i class="fa-solid fa-house"></i><span>Home</span></button><button class="bnav-btn" data-tab="social"><i class="fa-solid fa-user-group"></i><span>Friends</span></button><button class="bnav-btn" data-tab="chat"><i class="fa-solid fa-message"></i><span>Chats</span></button><button class="bnav-btn" data-tab="profile"><i class="fa-solid fa-user"></i><span>Profile</span></button></nav>
     </div>
 
+    <div id="chat-group-modal" class="chat-group-modal hidden" aria-hidden="true">
+      <div class="chat-group-modal-card" role="dialog" aria-modal="true" aria-labelledby="chat-group-modal-title">
+        <div class="chat-group-modal-head"><div><p class="chat-eyebrow">PVT APP · GROUPS</p><h3 id="chat-group-modal-title">Create a group</h3></div><button id="chat-group-cancel" type="button" class="chat-quiet-btn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+        <label id="chat-group-name-wrap" class="chat-label">Group name<input id="chat-group-name" class="chat-input" maxlength="40" placeholder="e.g. Weekend Crew"></label>
+        <p class="chat-label">Choose approved friends</p><div id="chat-group-friends" class="chat-group-friends"></div>
+        <p class="chat-footnote">Groups support up to 20 members. Only your approved friends can be added.</p>
+        <button id="chat-group-save" type="button" class="chat-primary-btn w-full">Create group</button>
+      </div>
+    </div>
     <div id="chat-image-viewer" class="hidden" role="dialog" aria-modal="true" aria-label="Image preview"><button id="chat-image-viewer-close" aria-label="Close image"><i class="fa-solid fa-xmark"></i></button><img id="chat-image-viewer-img" alt="Shared image full view"></div>
 
     <!-- Reusable Slide-Up Sheet Container -->
