@@ -172,3 +172,16 @@ begin
    alter publication supabase_realtime add table public.chat_group_join_requests;
  end if;
 end $$;
+
+revoke all on function public.create_group_invite(uuid,integer,integer) from public, anon;
+revoke all on function public.request_group_join(text) from public, anon;
+revoke all on function public.review_group_join_request(uuid,boolean) from public, anon;
+revoke all on function public.set_group_member_role(uuid,uuid,text) from public, anon;
+revoke all on function public.update_group_settings(uuid,integer,boolean,integer) from public, anon;
+revoke all on function public.revoke_group_invite(uuid,text) from public, anon;
+grant execute on function public.create_group_invite(uuid,integer,integer) to authenticated;
+grant execute on function public.request_group_join(text) to authenticated;
+grant execute on function public.review_group_join_request(uuid,boolean) to authenticated;
+grant execute on function public.set_group_member_role(uuid,uuid,text) to authenticated;
+grant execute on function public.update_group_settings(uuid,integer,boolean,integer) to authenticated;
+grant execute on function public.revoke_group_invite(uuid,text) to authenticated;
