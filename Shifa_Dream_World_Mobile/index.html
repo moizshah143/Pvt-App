@@ -128,7 +128,7 @@
           </div>
 
           <section id="chat-conversation" class="hidden chat-glass-card chat-conversation">
-            <header class="chat-conversation-head"><div id="chat-conversation-avatar" class="chat-avatar">✿</div><div class="min-w-0 flex-1"><strong id="chat-conversation-title" class="block text-sm text-[#F5F1FF]">Private conversation</strong><span id="chat-presence" class="block text-[10px] text-[#AAA2BD]">Private room</span></div><button id="chat-call-btn" class="chat-clear-btn hidden" type="button" title="Start audio call" aria-label="Start audio call"><i class="fa-solid fa-phone"></i></button><button id="chat-group-manage" class="chat-clear-btn hidden" type="button" title="Group details"><i class="fa-solid fa-users-gear"></i></button><button id="chat-clear-history" class="chat-clear-btn" type="button" title="Clear my chat history"><i class="fa-regular fa-trash-can"></i></button><span class="chat-lock-tag"><i class="fa-solid fa-lock"></i> PRIVATE</span></header>
+            <header class="chat-conversation-head"><div id="chat-conversation-avatar" class="chat-avatar">✿</div><div class="min-w-0 flex-1"><strong id="chat-conversation-title" class="block text-sm text-[#F5F1FF]">Private conversation</strong><span id="chat-presence" class="block text-[10px] text-[#AAA2BD]">Private room</span></div><button id="chat-video-call-btn" class="chat-clear-btn hidden" type="button" title="Start video call" aria-label="Start video call"><i class="fa-solid fa-video"></i></button><button id="chat-call-btn" class="chat-clear-btn hidden" type="button" title="Start audio call" aria-label="Start audio call"><i class="fa-solid fa-phone"></i></button><button id="chat-group-manage" class="chat-clear-btn hidden" type="button" title="Group details"><i class="fa-solid fa-users-gear"></i></button><button id="chat-clear-history" class="chat-clear-btn" type="button" title="Clear my chat history"><i class="fa-regular fa-trash-can"></i></button><span class="chat-lock-tag"><i class="fa-solid fa-lock"></i> PRIVATE</span></header>
             <div id="chat-group-info" class="chat-group-info hidden">
               <div class="chat-group-info-head"><div class="chat-group-identity"><img id="chat-group-photo-preview" class="chat-group-photo hidden" alt="Group photo"><strong>Group members</strong></div><div class="chat-group-actions"><input id="chat-group-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden"><button id="chat-group-avatar-trigger" type="button" class="chat-secondary-btn hidden">Photo</button><button id="chat-group-rename" type="button" class="chat-secondary-btn hidden">Rename</button><button id="chat-group-add" type="button" class="chat-secondary-btn hidden">Add friends</button><button id="chat-group-delete" type="button" class="chat-quiet-btn hidden">Delete</button><button id="chat-group-leave" type="button" class="chat-quiet-btn hidden">Leave</button></div></div>
               <div id="chat-group-members" class="chat-group-members"></div>
@@ -256,8 +256,9 @@
 
     <section id="pvt-call-overlay" class="pvt-call-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pvt-call-title">
       <div class="pvt-call-card">
+        <div class="pvt-call-video-stage hidden" id="pvt-call-video-stage"><video id="pvt-call-remote-video" autoplay playsinline></video><video id="pvt-call-local-video" autoplay muted playsinline></video></div>
         <div class="pvt-call-orb"><i class="fa-solid fa-phone-volume"></i></div>
-        <p class="pvt-call-kicker">PVT APP · PRIVATE AUDIO</p>
+        <p class="pvt-call-kicker">PVT APP · PRIVATE CALL</p>
         <h2 id="pvt-call-title">Audio call</h2>
         <p id="pvt-call-peer" class="pvt-call-peer">Private contact</p>
         <p id="pvt-call-status" class="pvt-call-status" aria-live="polite">Connecting…</p>
@@ -266,6 +267,8 @@
           <button id="pvt-call-accept" class="pvt-call-action accept" type="button" aria-label="Accept call"><i class="fa-solid fa-phone"></i><span>Accept</span></button>
         </div>
         <div id="pvt-call-active-actions" class="pvt-call-actions hidden">
+          <button id="pvt-call-camera" class="pvt-call-action secondary hidden" type="button" aria-label="Turn camera off"><i class="fa-solid fa-video"></i><span>Camera off</span></button>
+          <button id="pvt-call-switch-camera" class="pvt-call-action secondary hidden" type="button" aria-label="Switch camera"><i class="fa-solid fa-camera-rotate"></i><span>Flip</span></button>
           <button id="pvt-call-mute" class="pvt-call-action secondary" type="button" aria-label="Mute microphone"><i class="fa-solid fa-microphone"></i><span>Mute</span></button>
           <button id="pvt-call-end" class="pvt-call-action reject" type="button" aria-label="End call"><i class="fa-solid fa-phone-slash"></i><span>End call</span></button>
         </div>
