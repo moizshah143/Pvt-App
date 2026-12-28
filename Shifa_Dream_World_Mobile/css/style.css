@@ -1063,3 +1063,11 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-forward-message{border:1px solid rgba(196,165,255,.18);background:rgba(139,92,246,.08);color:#A9A1BB;border-radius:9px;width:28px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
 .chat-forward-message:hover{color:#fff;border-color:#8B5CF6}
 .chat-forwarded-label{display:flex;align-items:center;gap:6px;margin:0 0 6px;color:#C4A5FF;font-size:10px;font-weight:700;letter-spacing:.02em}
+
+
+.chat-select-message{width:27px;height:26px;border-radius:8px;border:1px solid rgba(196,165,255,.22);background:rgba(139,92,246,.08);color:#A9A1BB;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.chat-select-message.active{color:#6EDBC2;background:rgba(110,219,194,.14);border-color:rgba(110,219,194,.5)}
+.chat-selection-toolbar{display:flex;align-items:center;gap:9px;padding:9px 12px;margin:8px 12px;border-radius:12px;background:rgba(33,28,53,.96);border:1px solid rgba(196,165,255,.24)}
+.chat-selection-toolbar strong{flex:1;color:#F5F1FF;font-size:12px}
+.chat-selection-toolbar button{padding:7px 10px;border-radius:8px;color:#C4A5FF;background:rgba(139,92,246,.15);font-size:11px;font-weight:700}
+.chat-selection-toolbar button[data-selection-delete]{color:#F0A5D5;background:rgba(240,165,213,.12)}
