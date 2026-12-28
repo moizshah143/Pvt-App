@@ -857,3 +857,9 @@ button[class*="bg-[#D46A90]"],
 :root[data-theme="night"] .chat-bubble-text,:root[data-theme="night"] .chat-caption { color:#fff0fa; }
 :root[data-theme="night"] .chat-input,:root[data-theme="night"] #chat-message-input { background:rgba(47,32,57,.65);color:#fff0fa;border-color:rgba(255,255,255,.16); }
 @media (max-width:360px) { .bnav-btn {font-size:8px;} .bnav-btn i {font-size:15px;} .chat-lock-tag {display:none;} }
+
+/* Hidden state must win over chat layout display rules. */
+#tab-chat .chat-conversation.hidden,
+#tab-chat .chat-image-preview-wrap.hidden,
+#chat-image-viewer.hidden { display:none !important; }
+#chat-image-viewer:not(.hidden) { display:grid; }
