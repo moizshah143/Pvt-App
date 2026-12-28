@@ -343,10 +343,13 @@
       }
     }
     const invitesBox=$('chat-group-invites');
-    if(invitesBox&&manager){
-      const {data:links,error}=await client.from('chat_group_invite_links').select('code,expires_at,max_uses,uses_count,revoked_at').eq('room_id',activeRoom.id).is('revoked_at',null).order('created_at',{ascending:false}).limit(5);
-      if(error)console.warn('Group invites:',error.message);
-      invitesBox.innerHTML=(links||[]).map(x=>'<div class="chat-admin-invite"><code>'+safe(x.code)+'</code><small>Expires '+safe(new Date(x.expires_at).toLocaleString())+' · '+safe(x.uses_count)+'/'+safe(x.max_uses||'∞')+' uses</small><button data-copy-group-code="'+safe(x.code)+'">Copy</button><button data-revoke-group-code="'+safe(x.code)+'">Revoke</button></div>').join('');
+    if(invitesBox){
+      if(!manager){invitesBox.innerHTML='';}
+      else{
+        const {data:links,error}=await client.from('chat_group_invite_links').select('code,expires_at,max_uses,uses_count,revoked_at').eq('room_id',activeRoom.id).is('revoked_at',null).order('created_at',{ascending:false}).limit(5);
+        if(error)console.warn('Group invites:',error.message);
+        invitesBox.innerHTML=(links||[]).map(x=>'<div class="chat-admin-invite"><code>'+safe(x.code)+'</code><small>Expires '+safe(new Date(x.expires_at).toLocaleString())+' · '+safe(x.uses_count)+'/'+safe(x.max_uses||'∞')+' uses</small><button data-copy-group-code="'+safe(x.code)+'">Copy</button><button data-revoke-group-code="'+safe(x.code)+'">Revoke</button></div>').join('');
+      }
     }
   }
   async function updateGroupSettings(){
