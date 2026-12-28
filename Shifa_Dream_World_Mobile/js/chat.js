@@ -18,6 +18,7 @@
   let typingUsers = new Set();
   let roomMessages = [];
   let sending = false;
+  let searchTerm = '';
 
   const authPanel = $('chat-auth');
   const roomPanel = $('chat-room-panel');
@@ -127,7 +128,8 @@
     const signed=await Promise.all(roomMessages.map(async msg=>({id:msg.id,url:msg.image_path?await signedImage(msg.image_path):''})));
     const imageUrls=new Map(signed.map(x=>[x.id,x.url]));
     let lastDay='';
-    messagesEl.innerHTML=roomMessages.map(msg=>{
+    const visibleMessages = searchTerm ? roomMessages.filter(msg => (msg.body||'').toLocaleLowerCase().includes(searchTerm) || (msg.caption||'').toLocaleLowerCase().includes(searchTerm)) : roomMessages;
+    messagesEl.innerHTML=visibleMessages.map(msg=>{
       const day=formatDay(msg.created_at);
       const dayLabel=day!==lastDay?(lastDay=day,'<div class="chat-day-divider"><span>'+safe(day)+'</span></div>'):'';
       const mine=msg.sender_id===user.id;
@@ -136,8 +138,9 @@
         : msg.image_path
           ? '<img class="chat-image" src="'+safe(imageUrls.get(msg.id)||'')+'" alt="Shared image" loading="lazy" data-image-view="'+safe(msg.id)+'">'+(msg.caption?'<p class="chat-caption">'+safe(msg.caption)+'</p>':'')
           : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>';
+      const edited = msg.edited_at ? '<span class="chat-edited">edited</span>' : '';
       const receipt=mine ? '<span class="chat-receipt">'+(activeRoom.lastReadAt && new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>' : '';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+receipt+(mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'')+'</div></div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+(mine&&!msg.deleted_at?((!msg.image_path?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'')+'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>'):'')+'</div></div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
   }
@@ -234,11 +237,25 @@
     }catch(error){notify(error.message,true);}
     finally{setStatus('Messages are private to this room');}
   }
+  async function editMessage(id) {
+    const msg=roomMessages.find(m=>m.id===id);
+    if(!msg||msg.sender_id!==user.id||msg.image_path||msg.deleted_at) return;
+    const next=prompt('Edit your message',msg.body||'');
+    if(next===null) return;
+    const body=next.trim();
+    if(!body){notify('Empty message send nahi ho sakta.',true);return;}
+    const {error}=await client.from('chat_messages').update({body,edited_at:new Date().toISOString()}).eq('id',id).eq('sender_id',user.id);
+    if(error) notify(error.message,true); else await fetchMessages();
+  }
   async function deleteMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
     if(!msg||msg.sender_id!==user.id||!confirm('Is message ko delete karna hai?')) return;
-    const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null}).eq('id',id);
-    if(error) notify(error.message,true); else await fetchMessages();
+    const oldImage=msg.image_path;
+    const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null}).eq('id',id).eq('sender_id',user.id);
+    if(error) notify(error.message,true); else {
+      if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError) console.warn('Image cleanup:',storageError.message); }
+      await fetchMessages();
+    }
   }
   async function updateTyping() {
     if(!messageChannel||!activeRoom) return;
@@ -278,6 +295,12 @@
   function init() {
     if(!client){notify('Supabase library load nahi hui.',true);return;}
     $('chat-signin-form')?.addEventListener('submit',handleAuth);
+    $('chat-forgot-password')?.addEventListener('click',async()=>{
+      const email=$('chat-signin-form')?.elements.email?.value.trim();
+      if(!email){notify('Pehle apna email enter karo.',true);return;}
+      try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;notify('Password reset email request ho gayi. Inbox aur spam folder check karo.');}
+      catch(error){notify(error.message,true);}
+    });
     $('chat-signup-form')?.addEventListener('submit',handleAuth);
     $('chat-show-signup')?.addEventListener('click',()=>{$('chat-signin-form').classList.add('hidden');$('chat-signup-form').classList.remove('hidden');});
     $('chat-show-signin')?.addEventListener('click',()=>{$('chat-signup-form').classList.add('hidden');$('chat-signin-form').classList.remove('hidden');});
@@ -287,6 +310,15 @@
     $('chat-copy-invite')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('chat-invite-code').textContent);notify('Invite code copied.');}catch{notify('Code select karke copy karo.');}});
     chatRoomList?.addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room);});
     $('chat-send-btn')?.addEventListener('click',sendText);
+    const search=document.createElement('input');
+    search.id='chat-search-input'; search.type='search'; search.placeholder='Search recent messages…'; search.setAttribute('aria-label','Search messages'); search.className='chat-search-input';
+    messagesEl?.parentElement?.insertBefore(search,messagesEl);
+    search.addEventListener('input',()=>{searchTerm=search.value.trim().toLocaleLowerCase();renderMessages();});
+    const emojiBar=document.createElement('div'); emojiBar.className='chat-emoji-bar'; emojiBar.setAttribute('aria-label','Quick emojis');
+    emojiBar.innerHTML=['😊','❤️','😂','✨','🥰','👍','🌸','🎉'].map(emoji=>'<button type="button" data-emoji="'+emoji+'" aria-label="Insert '+emoji+'">'+emoji+'</button>').join('');
+    const composer=$('chat-message-input')?.closest('.chat-composer');
+    if(composer) composer.parentElement.insertBefore(emojiBar,composer);
+    emojiBar.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(!b)return;const input=$('chat-message-input');const start=input.selectionStart,end=input.selectionEnd;input.value=input.value.slice(0,start)+b.dataset.emoji+input.value.slice(end);input.focus();input.setSelectionRange(start+b.dataset.emoji.length,start+b.dataset.emoji.length);input.dispatchEvent(new Event('input',{bubbles:true}));});
     $('chat-message-input')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
     $('chat-message-input')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';updateTyping();});
     $('chat-message-input')?.addEventListener('blur',()=>{if(messageChannel)messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user?.id,stopped:true}});});
@@ -299,6 +331,7 @@
     $('chat-image-cancel')?.addEventListener('click',()=>{$('chat-image-preview-wrap').classList.add('hidden');$('chat-image-input').value='';});
     $('chat-image-send')?.addEventListener('click',()=>sendImage($('chat-image-input').files?.[0],$('chat-image-caption').value.trim()));
     messagesEl?.addEventListener('click',e=>{
+      const edit=e.target.closest('[data-edit]');if(edit){editMessage(edit.dataset.edit);return;}
       const del=e.target.closest('[data-delete]');if(del){deleteMessage(del.dataset.delete);return;}
       const img=e.target.closest('[data-image-view]');if(img){const src=img.src;const viewer=$('chat-image-viewer');$('chat-image-viewer-img').src=src;viewer.classList.remove('hidden');}
     });
