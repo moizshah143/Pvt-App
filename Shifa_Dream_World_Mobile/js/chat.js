@@ -19,6 +19,8 @@
   let roomMessages = [];
   let sending = false;
   let searchTerm = '';
+  let replyingTo = null;
+  let passwordRecovery = false;
 
   const authPanel = $('chat-auth');
   const roomPanel = $('chat-room-panel');
@@ -78,7 +80,7 @@
   }
   async function loadRooms() {
     const {data, error} = await client.from('room_members')
-      .select('room_id, role, last_read_at, chat_rooms(id, created_at, invite_code)')
+      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code)')
       .eq('user_id', user.id).order('joined_at', {ascending:false});
     if (error) throw error;
     const valid = (data || []).filter(row => row.chat_rooms);
@@ -135,19 +137,23 @@
       const mine=msg.sender_id===user.id;
       const content=msg.deleted_at
         ? '<p class="chat-deleted">Message deleted</p>'
-        : msg.image_path
+        : replyQuote+(msg.image_path
           ? '<img class="chat-image" src="'+safe(imageUrls.get(msg.id)||'')+'" alt="Shared image" loading="lazy" data-image-view="'+safe(msg.id)+'">'+(msg.caption?'<p class="chat-caption">'+safe(msg.caption)+'</p>':'')
-          : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>';
+          : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>');
       const edited = msg.edited_at ? '<span class="chat-edited">edited</span>' : '';
+      const replied=msg.reply_to ? roomMessages.find(item=>item.id===msg.reply_to) : null;
+      const replyQuote=msg.reply_to ? '<div class="chat-reply-quote"><strong>Replying to</strong><span>'+safe(replied?.body||replied?.caption||'Earlier message')+'</span></div>' : '';
+      const replyButton=!msg.deleted_at ? '<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>' : '';
       const receipt=mine ? '<span class="chat-receipt">'+(activeRoom.lastReadAt && new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>' : '';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+(mine&&!msg.deleted_at?((!msg.image_path?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'')+'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>'):'')+'</div></div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+replyButton+(mine&&!msg.deleted_at?((!msg.image_path?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'')+'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>'):'')+'</div></div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
   }
   async function fetchMessages() {
     if(!activeRoom) return;
-    const {data,error}=await client.from('chat_messages').select('*')
-      .eq('room_id',activeRoom.id).order('created_at',{ascending:true}).limit(150);
+    let query=client.from('chat_messages').select('*').eq('room_id',activeRoom.id);
+    if(activeRoom.hiddenBefore) query=query.gt('created_at',activeRoom.hiddenBefore);
+    const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
     roomMessages=data||[];
     await renderMessages();
@@ -207,10 +213,11 @@
     sending=true;
     $('chat-send-btn').disabled=true;
     try{
-      const {error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body});
+      const {error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null});
       if(error) throw error;
       input.value='';
       input.style.height='auto';
+      replyingTo=null; renderReplyComposer();
       await fetchMessages();
     }catch(error){notify(error.message,true);}
     finally{sending=false;$('chat-send-btn').disabled=false;input.focus();}
@@ -227,8 +234,9 @@
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
-      const {error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path});
+      const {error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,reply_to:replyingTo?.id||null});
       if(error){await client.storage.from('chat-images').remove([path]);throw error;}
+      replyingTo=null; renderReplyComposer();
       $('chat-image-caption').value='';
       $('chat-image-preview-wrap').classList.add('hidden');
       $('chat-image-input').value='';
@@ -246,6 +254,25 @@
     if(!body){notify('Empty message send nahi ho sakta.',true);return;}
     const {error}=await client.from('chat_messages').update({body,edited_at:new Date().toISOString()}).eq('id',id).eq('sender_id',user.id);
     if(error) notify(error.message,true); else await fetchMessages();
+  }
+  function renderReplyComposer(){
+    const bar=$('chat-reply-preview'); if(!bar) return;
+    if(!replyingTo){bar.classList.add('hidden');bar.innerHTML='';return;}
+    const msg=roomMessages.find(item=>item.id===replyingTo.id);
+    bar.innerHTML='<div><strong>Replying to</strong><span>'+safe((msg?.body||msg?.caption||'Image').slice(0,100))+'</span></div><button type="button" id="chat-cancel-reply" aria-label="Cancel reply"><i class="fa-solid fa-xmark"></i></button>';
+    bar.classList.remove('hidden');
+    $('chat-cancel-reply')?.addEventListener('click',()=>{replyingTo=null;renderReplyComposer();});
+  }
+  function startReply(id){
+    const msg=roomMessages.find(item=>item.id===id); if(!msg||msg.deleted_at)return;
+    replyingTo={id:msg.id}; renderReplyComposer(); $('chat-message-input')?.focus();
+  }
+  async function clearMyHistory(){
+    if(!activeRoom||!confirm('Sirf aapki screen se purani chat hide hogi. Doosre member ki chat safe rahegi. Continue?')) return;
+    const {error}=await client.rpc('clear_private_chat_history',{p_room_id:activeRoom.id});
+    if(error){notify(error.message,true);return;}
+    activeRoom.hiddenBefore=new Date().toISOString();
+    replyingTo=null;renderReplyComposer();await fetchMessages();notify('Aapki chat history clear ho gayi.');
   }
   async function deleteMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
@@ -288,6 +315,11 @@
   }
   async function onSession(session) {
     user=session?.user||null;
+    if(passwordRecovery){
+      authPanel?.classList.remove('hidden'); roomPanel?.classList.add('hidden');
+      $('chat-signin-form')?.classList.add('hidden'); $('chat-signup-form')?.classList.add('hidden');
+      $('chat-recovery-form')?.classList.remove('hidden'); return;
+    }
     if(!user){showAuth();setStatus('Sign in to open your private chat');return;}
     showApp();
     try{await loadRooms();}catch(error){notify(error.message,true);}
@@ -295,6 +327,13 @@
   function init() {
     if(!client){notify('Supabase library load nahi hui.',true);return;}
     $('chat-signin-form')?.addEventListener('submit',handleAuth);
+    $('chat-recovery-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget;const password=form.elements.password.value;
+      if(password.length<8){notify('Password kam az kam 8 characters ka hona chahiye.',true);return;}
+      const button=form.querySelector('button[type=submit]');button.disabled=true;
+      try{const {error}=await client.auth.updateUser({password});if(error)throw error;passwordRecovery=false;form.reset();notify('Password update ho gaya.');const {data}=await client.auth.getSession();await onSession(data.session);}
+      catch(error){notify(error.message,true);}finally{button.disabled=false;}
+    });
     $('chat-forgot-password')?.addEventListener('click',async()=>{
       const email=$('chat-signin-form')?.elements.email?.value.trim();
       if(!email){notify('Pehle apna email enter karo.',true);return;}
@@ -310,6 +349,7 @@
     $('chat-copy-invite')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('chat-invite-code').textContent);notify('Invite code copied.');}catch{notify('Code select karke copy karo.');}});
     chatRoomList?.addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room);});
     $('chat-send-btn')?.addEventListener('click',sendText);
+    $('chat-clear-history')?.addEventListener('click',clearMyHistory);
     const search=document.createElement('input');
     search.id='chat-search-input'; search.type='search'; search.placeholder='Search recent messages…'; search.setAttribute('aria-label','Search messages'); search.className='chat-search-input';
     messagesEl?.parentElement?.insertBefore(search,messagesEl);
@@ -317,7 +357,11 @@
     const emojiBar=document.createElement('div'); emojiBar.className='chat-emoji-bar'; emojiBar.setAttribute('aria-label','Quick emojis');
     emojiBar.innerHTML=['😊','❤️','😂','✨','🥰','👍','🌸','🎉'].map(emoji=>'<button type="button" data-emoji="'+emoji+'" aria-label="Insert '+emoji+'">'+emoji+'</button>').join('');
     const composer=$('chat-message-input')?.closest('.chat-composer');
-    if(composer) composer.parentElement.insertBefore(emojiBar,composer);
+    if(composer){
+      const replyBar=document.createElement('div');replyBar.id='chat-reply-preview';replyBar.className='chat-reply-preview hidden';
+      composer.parentElement.insertBefore(replyBar,composer);
+      composer.parentElement.insertBefore(emojiBar,composer);
+    }
     emojiBar.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(!b)return;const input=$('chat-message-input');const start=input.selectionStart,end=input.selectionEnd;input.value=input.value.slice(0,start)+b.dataset.emoji+input.value.slice(end);input.focus();input.setSelectionRange(start+b.dataset.emoji.length,start+b.dataset.emoji.length);input.dispatchEvent(new Event('input',{bubbles:true}));});
     $('chat-message-input')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
     $('chat-message-input')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';updateTyping();});
@@ -331,12 +375,16 @@
     $('chat-image-cancel')?.addEventListener('click',()=>{$('chat-image-preview-wrap').classList.add('hidden');$('chat-image-input').value='';});
     $('chat-image-send')?.addEventListener('click',()=>sendImage($('chat-image-input').files?.[0],$('chat-image-caption').value.trim()));
     messagesEl?.addEventListener('click',e=>{
+      const reply=e.target.closest('[data-reply]');if(reply){startReply(reply.dataset.reply);return;}
       const edit=e.target.closest('[data-edit]');if(edit){editMessage(edit.dataset.edit);return;}
       const del=e.target.closest('[data-delete]');if(del){deleteMessage(del.dataset.delete);return;}
       const img=e.target.closest('[data-image-view]');if(img){const src=img.src;const viewer=$('chat-image-viewer');$('chat-image-viewer-img').src=src;viewer.classList.remove('hidden');}
     });
     $('chat-image-viewer-close')?.addEventListener('click',()=>$('chat-image-viewer').classList.add('hidden'));
-    client.auth.onAuthStateChange((_event,session)=>{window.setTimeout(()=>onSession(session),0);});
+    client.auth.onAuthStateChange((event,session)=>{
+      if(event==='PASSWORD_RECOVERY'){passwordRecovery=true;window.setTimeout(()=>onSession(session),0);return;}
+      window.setTimeout(()=>onSession(session),0);
+    });
     client.auth.getSession().then(({data})=>onSession(data.session));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
