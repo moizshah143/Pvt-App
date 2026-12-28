@@ -107,7 +107,7 @@
   }
   async function loadRooms() {
     const {data, error} = await client.from('room_members')
-      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type, group_name, group_avatar_path)')
+      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type, group_name, group_avatar_path, slow_mode_seconds, require_approval, invite_ttl_hours)')
       .eq('user_id', user.id).order('joined_at', {ascending:false});
     if (error) throw error;
     const valid=(data||[]).filter(row=>row.chat_rooms);
@@ -123,7 +123,7 @@
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
-      return {id:row.room_id,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null};
+      return {id:row.room_id,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null};
     }));
     if(activeRoom&&!roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
     renderRooms();
@@ -210,16 +210,22 @@
     const {data:profiles,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
     if(profileError) throw profileError;
     const owner=activeRoom.role==='owner';
+    const manager=owner||activeRoom.role==='admin';
     $('chat-group-members').innerHTML=(data||[]).map(m=>{
       const p=(profiles||[]).find(x=>x.user_id===m.user_id)||{};
-      const remove=owner&&m.user_id!==user.id?'<button type="button" class="chat-group-remove" data-group-remove="'+safe(m.user_id)+'">Remove</button>':'';
-      return '<div class="chat-group-member"><span class="chat-group-member-avatar">'+safe((p.display_name||p.username||'U').slice(0,1).toUpperCase())+'</span><span class="chat-group-member-name"><strong>'+safe(p.display_name||p.username||'Member')+'</strong><small>@'+safe(p.username||'member')+(m.role==='owner'?' · Owner':'')+'</small></span>'+remove+'</div>';
+      const remove=owner&&m.user_id!==user.id&&m.role!=='owner'?'<button type="button" class="chat-group-remove" data-group-remove="'+safe(m.user_id)+'">Remove</button>':'';
+      const roleLabel=m.role==='owner'?'Owner':m.role==='admin'?'Admin':'Member';
+      const roleControl=owner&&m.user_id!==user.id&&m.role!=='owner'?'<button type="button" class="chat-group-role" data-role-user="'+safe(m.user_id)+'" data-role-current="'+safe(m.role)+'">'+(m.role==='admin'?'Remove admin':'Make admin')+'</button>':'';
+      return '<div class="chat-group-member"><span class="chat-group-member-avatar">'+safe((p.display_name||p.username||'U').slice(0,1).toUpperCase())+'</span><span class="chat-group-member-name"><strong>'+safe(p.display_name||p.username||'Member')+'</strong><small>@'+safe(p.username||'member')+' · '+roleLabel+'</small></span>'+roleControl+remove+'</div>';
     }).join('');
     $('chat-group-add')?.classList.toggle('hidden',!owner);
     $('chat-group-avatar-trigger')?.classList.toggle('hidden',!owner);
     $('chat-group-rename')?.classList.toggle('hidden',!owner);
     $('chat-group-delete')?.classList.toggle('hidden',!owner);
     $('chat-group-leave')?.classList.toggle('hidden',owner);
+    $('chat-group-settings')?.classList.toggle('hidden',!manager);
+    $('chat-group-invite-create')?.classList.toggle('hidden',!manager);
+    await loadGroupAdminPanel();
     const photo=$('chat-group-photo-preview');
     if(photo){if(activeRoom.groupAvatarPath){photo.src=SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath;photo.classList.remove('hidden');}else{photo.removeAttribute('src');photo.classList.add('hidden');}}
     $('chat-group-info')?.classList.remove('hidden');
@@ -318,6 +324,76 @@
   }
   async function closeGroupThread(){
     activeThreadId=null;updateThreadBanner();await fetchMessages();
+  }
+  async function loadGroupAdminPanel(){
+    if(!activeRoom||activeRoom.roomType!=='group')return;
+    const settings=$('chat-group-settings-summary');
+    if(settings)settings.textContent='Slow mode: '+(activeRoom.slowModeSeconds||0)+' sec · Join approval: '+(activeRoom.requireApproval?'On':'Off')+' · Invite expiry default: '+(activeRoom.inviteTtlHours||168)+' hours';
+    const manager=['owner','admin'].includes(activeRoom.role);
+    const requestBox=$('chat-group-requests');
+    if(requestBox){
+      if(!manager){requestBox.innerHTML='';}
+      else{
+        const {data:requests,error}=await client.from('chat_group_join_requests').select('id,user_id,created_at,status').eq('room_id',activeRoom.id).eq('status','pending').order('created_at',{ascending:true});
+        if(error)console.warn('Join requests:',error.message);
+        const rows=requests||[];
+        const ids=rows.map(x=>x.user_id);
+        const {data:profiles}=ids.length?await client.from('profiles').select('user_id,display_name,username').in('user_id',ids):{data:[]};
+        requestBox.innerHTML=rows.length?'<strong class="chat-admin-section-title">Pending join requests</strong>'+rows.map(x=>{const p=(profiles||[]).find(y=>y.user_id===x.user_id)||{};return '<div class="chat-admin-request"><span>'+safe(p.display_name||p.username||'New member')+' <small>@'+safe(p.username||'member')+'</small></span><button data-join-approve="'+safe(x.id)+'">Approve</button><button data-join-reject="'+safe(x.id)+'">Decline</button></div>';}).join(''):'<p class="chat-admin-muted">No pending join requests.</p>';
+      }
+    }
+    const invitesBox=$('chat-group-invites');
+    if(invitesBox&&manager){
+      const {data:links,error}=await client.from('chat_group_invite_links').select('code,expires_at,max_uses,uses_count,revoked_at').eq('room_id',activeRoom.id).is('revoked_at',null).order('created_at',{ascending:false}).limit(5);
+      if(error)console.warn('Group invites:',error.message);
+      invitesBox.innerHTML=(links||[]).map(x=>'<div class="chat-admin-invite"><code>'+safe(x.code)+'</code><small>Expires '+safe(new Date(x.expires_at).toLocaleString())+' · '+safe(x.uses_count)+'/'+safe(x.max_uses||'∞')+' uses</small><button data-copy-group-code="'+safe(x.code)+'">Copy</button><button data-revoke-group-code="'+safe(x.code)+'">Revoke</button></div>').join('');
+    }
+  }
+  async function updateGroupSettings(){
+    if(!activeRoom||!['owner','admin'].includes(activeRoom.role))return;
+    const slowRaw=prompt('Slow mode seconds (0 = off, max 3600)',String(activeRoom.slowModeSeconds||0));
+    if(slowRaw===null)return;
+    const slow=Number(slowRaw);
+    if(!Number.isInteger(slow)||slow<0||slow>3600){notify('0 se 3600 seconds enter karein.',true);return;}
+    const approvalRaw=confirm('New members ke liye admin approval ON karna hai?');
+    const ttlRaw=prompt('New invite links kitne hours valid rahen? (1–8760)',String(activeRoom.inviteTtlHours||168));
+    if(ttlRaw===null)return;
+    const ttl=Number(ttlRaw);
+    if(!Number.isInteger(ttl)||ttl<1||ttl>8760){notify('Invite expiry 1 se 8760 hours honi chahiye.',true);return;}
+    const {error}=await client.rpc('update_group_settings',{p_room_id:activeRoom.id,p_slow_seconds:slow,p_require_approval:approvalRaw,p_invite_ttl_hours:ttl});
+    if(error){notify(error.message||'Settings save nahi hui.',true);return;}
+    Object.assign(activeRoom,{slowModeSeconds:slow,requireApproval:approvalRaw,inviteTtlHours:ttl});
+    const row=roomList.find(x=>x.id===activeRoom.id);if(row)Object.assign(row,{slowModeSeconds:slow,requireApproval:approvalRaw,inviteTtlHours:ttl});
+    await loadGroupAdminPanel();notify('Group settings update ho gayi.');
+  }
+  async function createGroupInvite(){
+    if(!activeRoom||!['owner','admin'].includes(activeRoom.role))return;
+    const hours=prompt('Invite link kitne hours valid rahe? (blank = group default)',String(activeRoom.inviteTtlHours||168));
+    if(hours===null)return;
+    const max=prompt('Maximum uses? Blank = unlimited','');
+    if(max===null)return;
+    const {data,error}=await client.rpc('create_group_invite',{p_room_id:activeRoom.id,p_expires_hours:hours.trim()?Number(hours):null,p_max_uses:max.trim()?Number(max):null});
+    if(error){notify(error.message||'Invite create nahi hua.',true);return;}
+    await navigator.clipboard?.writeText(data).catch(()=>{});
+    await loadGroupAdminPanel();notify('Group invite code: '+data);
+  }
+  async function reviewGroupRequest(id,approve){
+    const {error}=await client.rpc('review_group_join_request',{p_request_id:id,p_approve:approve});
+    if(error){notify(error.message||'Request update nahi hui.',true);return;}
+    await loadGroupDetails();await loadRooms();notify(approve?'Join request approve ho gayi.':'Join request decline ho gayi.');
+  }
+  async function joinGroupWithCode(code){
+    const {data,error}=await client.rpc('request_group_join',{p_code:code.trim()});
+    if(error){notify(error.message||'Group join nahi hua.',true);return;}
+    if(data==='pending'){notify('Join request admin ko bhej di gayi.');return;}
+    await loadRooms();await openRoom(data);notify('Group join ho gaya.');
+  }
+  async function changeGroupRole(id,current){
+    if(activeRoom?.role!=='owner')return;
+    const role=current==='admin'?'member':'admin';
+    const {error}=await client.rpc('set_group_member_role',{p_room_id:activeRoom.id,p_member_id:id,p_role:role});
+    if(error){notify(error.message||'Role update nahi hua.',true);return;}
+    await loadGroupDetails();notify(role==='admin'?'Member admin ban gaya.':'Admin role remove ho gaya.');
   }
   async function removeGroupMember(id){
     if(!confirm('Is member ko group se remove karna hai?')) return;
@@ -1020,7 +1096,12 @@
     $('chat-group-delete')?.addEventListener('click',deleteGroup);
     $('chat-group-avatar-trigger')?.addEventListener('click',()=>$('chat-group-avatar-file')?.click());
     $('chat-group-avatar-file')?.addEventListener('change',e=>uploadGroupAvatar(e.target.files?.[0]));
-    $('chat-group-members')?.addEventListener('click',e=>{const b=e.target.closest('[data-group-remove]');if(b)removeGroupMember(b.dataset.groupRemove);});
+    $('chat-group-members')?.addEventListener('click',e=>{const role=e.target.closest('[data-role-user]');if(role){changeGroupRole(role.dataset.roleUser,role.dataset.roleCurrent);return;}const b=e.target.closest('[data-group-remove]');if(b)removeGroupMember(b.dataset.groupRemove);});
+    $('chat-group-settings')?.addEventListener('click',updateGroupSettings);
+    $('chat-group-invite-create')?.addEventListener('click',createGroupInvite);
+    $('chat-group-requests')?.addEventListener('click',e=>{const a=e.target.closest('[data-join-approve]');if(a){reviewGroupRequest(a.dataset.joinApprove,true);return;}const d=e.target.closest('[data-join-reject]');if(d)reviewGroupRequest(d.dataset.joinReject,false);});
+    $('chat-group-invites')?.addEventListener('click',async e=>{const copy=e.target.closest('[data-copy-group-code]');if(copy){await navigator.clipboard?.writeText(copy.dataset.copyGroupCode);notify('Invite code copied.');return;}const revoke=e.target.closest('[data-revoke-group-code]');if(revoke){const {error}=await client.rpc('revoke_group_invite',{p_room_id:activeRoom.id,p_code:revoke.dataset.revokeGroupCode});if(error)notify(error.message,true);else{await loadGroupAdminPanel();notify('Invite revoke ho gaya.');}}});
+    $('chat-group-join-btn')?.addEventListener('click',()=>{const input=$('chat-group-join-code');if(input?.value.trim())joinGroupWithCode(input.value.trim());});
     $('chat-create-thread')?.addEventListener('click',()=>createGroupItem('thread'));
     $('chat-create-poll')?.addEventListener('click',()=>createGroupItem('poll'));
     $('chat-create-task')?.addEventListener('click',()=>createGroupItem('task'));
