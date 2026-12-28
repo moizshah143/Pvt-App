@@ -1027,3 +1027,11 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .pvt-call-card:has(.pvt-call-video-stage:not(.hidden)) .pvt-call-actions{padding-top:18px;gap:16px}
 .pvt-call-card:has(.pvt-call-video-stage:not(.hidden)) .pvt-call-action{width:58px;height:58px}
 @media(max-width:420px){.pvt-call-card:has(.pvt-call-video-stage:not(.hidden)){min-height:500px;padding:16px 12px}.pvt-call-video-stage{height:42vh;min-height:220px}}
+
+
+/* Realtime message reactions — Midnight Aurora */
+.chat-reaction-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;padding-top:7px;border-top:1px solid rgba(196,165,255,.12)}
+.chat-reaction-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:27px;padding:3px 8px;border:1px solid rgba(196,165,255,.18);border-radius:999px;background:rgba(33,28,53,.78);color:#F5F1FF;font-size:12px;line-height:1;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.chat-reaction-chip span{font-size:10px;color:#C4A5FF;font-weight:800}
+.chat-reaction-chip.active{background:rgba(139,92,246,.22);border-color:#8B5CF6;box-shadow:0 0 0 1px rgba(139,92,246,.12)}
+.chat-reaction-chip:active{transform:scale(.94)}
