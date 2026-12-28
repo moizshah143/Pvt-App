@@ -23,6 +23,14 @@
     switchTab('home');
   });
   document.querySelectorAll('.bnav-btn').forEach(button => button.addEventListener('click', () => switchTab(button.dataset.tab)));
+  const launchParams = new URLSearchParams(location.search);
+  const launchTab = launchParams.get('tab');
+  if (allowedLaunchTab(launchTab)) {
+    welcome?.classList.add('hidden');
+    main?.classList.remove('hidden');
+    switchTab(launchTab);
+  }
+  function allowedLaunchTab(tab) { return ['home', 'social', 'chat', 'profile'].includes(tab); }
   let installPrompt = null;
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault(); installPrompt = event; $('btn-install-app')?.classList.remove('hidden');
