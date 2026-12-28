@@ -35,6 +35,7 @@ using (
   )
 );
 grant select on public.chat_message_views to authenticated;
+grant insert on public.chat_message_views to authenticated;
 drop policy if exists "Members claim view-once messages once" on public.chat_message_views;
 create policy "Members claim view-once messages once"
 on public.chat_message_views for insert to authenticated
