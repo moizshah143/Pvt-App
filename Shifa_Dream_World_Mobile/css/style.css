@@ -1035,3 +1035,13 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-reaction-chip span{font-size:10px;color:#C4A5FF;font-weight:800}
 .chat-reaction-chip.active{background:rgba(139,92,246,.22);border-color:#8B5CF6;box-shadow:0 0 0 1px rgba(139,92,246,.12)}
 .chat-reaction-chip:active{transform:scale(.94)}
+
+
+/* Private document attachments */
+.chat-file-attach-btn{color:#F0A5D5}
+.chat-file-card{display:flex;align-items:center;gap:10px;min-width:min(250px,68vw);max-width:100%;padding:11px 12px;border:1px solid rgba(196,165,255,.2);border-radius:15px;background:rgba(16,16,28,.48);color:#F5F1FF;text-decoration:none}
+.chat-file-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:11px;background:rgba(139,92,246,.2);color:#C4A5FF;font-size:15px}
+.chat-file-details{display:grid;gap:4px;min-width:0;flex:1}
+.chat-file-details strong{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.chat-file-details small{font-size:9px;color:#A9A1BB;overflow-wrap:anywhere}
+.chat-file-download{color:#F0A5D5;font-size:12px}
