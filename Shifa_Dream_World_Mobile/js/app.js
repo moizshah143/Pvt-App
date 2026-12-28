@@ -189,7 +189,8 @@
       letter: 'Mera Khat',
       reasons: '100 Reasons',
       garden: 'Flower Garden',
-      more: 'Aur Bhi Kuch'
+      more: 'Aur Bhi Kuch',
+      chat: 'Private Chat'
     };
 
     function switchTab(tab) {
