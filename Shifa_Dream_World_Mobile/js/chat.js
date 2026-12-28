@@ -236,7 +236,7 @@
   async function deleteMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
     if(!msg||msg.sender_id!==user.id||!confirm('Is message ko delete karna hai?')) return;
-    const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'',caption:null,image_path:null}).eq('id',id);
+    const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null}).eq('id',id);
     if(error) notify(error.message,true); else await fetchMessages();
   }
   async function updateTyping() {
