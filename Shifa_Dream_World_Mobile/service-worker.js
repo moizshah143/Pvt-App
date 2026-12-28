@@ -1,5 +1,5 @@
-const CACHE='pvt-app-liquid-glass-v8';
-const CORE=['./','./index.html','./css/style.css','./js/app.js','./js/chat.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
+const CACHE='pvt-app-liquid-glass-v9';
+const CORE=['./','./index.html','./css/style.css','./js/app.js','./js/chat.js','./js/social.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
   event.waitUntil(
