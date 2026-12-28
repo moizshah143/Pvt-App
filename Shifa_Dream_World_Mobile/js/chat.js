@@ -17,6 +17,7 @@
   let typingStopTimer = null;
   let typingUsers = new Set();
   let roomMessages = [];
+  let senderProfiles = new Map();
   let sending = false;
   let searchTerm = '';
   let replyingTo = null;
@@ -287,12 +288,14 @@
         : replyQuote+(msg.image_path
           ? '<img class="chat-image" src="'+safe(imageUrls.get(msg.id)||'')+'" alt="Shared image" loading="lazy" data-image-view="'+safe(msg.id)+'">'+(msg.caption?'<p class="chat-caption">'+safe(msg.caption)+'</p>':'')
           : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>');
+      const sender=senderProfiles.get(msg.sender_id);
+      const senderLabel=activeRoom.roomType==='group'&&!mine&&!msg.deleted_at?'<span class="chat-sender-name">'+safe(sender?.display_name||sender?.username||'Group member')+'</span>':'';
       const edited = msg.edited_at ? '<span class="chat-edited">edited</span>' : '';
       const replied=msg.reply_to ? roomMessages.find(item=>item.id===msg.reply_to) : null;
       const replyQuote=msg.reply_to ? '<div class="chat-reply-quote"><strong>Replying to</strong><span>'+safe(replied?.body||replied?.caption||'Earlier message')+'</span></div>' : '';
       const replyButton=!msg.deleted_at ? '<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>' : '';
       const receipt=mine && activeRoom.roomType!=='group' ? '<span class="chat-receipt">'+(activeRoom.lastReadAt && new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>' : '';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+replyButton+(mine&&!msg.deleted_at?((!msg.image_path?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'')+'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>'):'')+'</div></div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+replyButton+(mine&&!msg.deleted_at?((!msg.image_path?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'')+'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>'):'')+'</div></div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
   }
@@ -303,6 +306,15 @@
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
     roomMessages=data||[];
+    senderProfiles=new Map();
+    if(activeRoom.roomType==='group'){
+      const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
+      if(senderIds.length){
+        const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username').in('user_id',senderIds);
+        if(profileError) console.warn('Group sender profiles:',profileError.message);
+        senderProfiles=new Map((people||[]).map(person=>[person.user_id,person]));
+      }
+    }
     await renderMessages();
     await markRead();
   }
