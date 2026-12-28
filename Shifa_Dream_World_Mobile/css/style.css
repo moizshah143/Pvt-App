@@ -1160,3 +1160,14 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-admin-invite small{flex:1;min-width:140px}
 .chat-group-member{flex-wrap:wrap}
 .chat-group-role{margin-left:auto}
+
+.chat-retention-btn.is-active{color:#F0A5D5!important;background:rgba(240,165,213,.12)!important}
+.chat-view-once-toggle{display:flex;align-items:center;gap:7px;margin-top:8px;color:#C4A5FF;font-size:10px;font-weight:800}
+.chat-view-once-toggle input{accent-color:#8B5CF6}
+.chat-view-once-button{display:flex;align-items:center;gap:10px;min-width:190px;padding:13px 15px;border:1px solid rgba(196,165,255,.24);border-radius:14px;background:linear-gradient(135deg,rgba(139,92,246,.2),rgba(240,165,213,.1));color:#F5F1FF;text-align:left}
+.chat-view-once-button>i{font-size:20px;color:#F0A5D5}
+.chat-view-once-button span{font-size:12px;font-weight:900}
+.chat-view-once-button small{display:block;margin-left:auto;color:#A9A1BB;font-size:9px}
+.chat-view-once-state{display:flex;align-items:center;gap:9px;padding:12px 14px;color:#A9A1BB;font-size:11px}
+.chat-view-once-state i{color:#F0A5D5}
+#chat-image-viewer.is-view-once:after{content:'VIEW ONCE';position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:7px 12px;border-radius:99px;background:rgba(16,16,28,.8);color:#F0A5D5;font-size:10px;font-weight:900;letter-spacing:.12em}
