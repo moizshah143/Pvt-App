@@ -1,7 +1,7 @@
 {
-  "name": "Shifa Dream World",
-  "short_name": "Shifa World",
-  "description": "A dreamy pink personal memory garden.",
+  "name": "Pvt App",
+  "short_name": "Pvt App",
+  "description": "Your private personal space.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
