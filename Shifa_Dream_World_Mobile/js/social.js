@@ -14,8 +14,8 @@
     el.textContent=message; el.classList.toggle('error',error); el.classList.remove('hidden');
     clearTimeout(notice.timer); notice.timer=setTimeout(()=>el.classList.add('hidden'),4500);
   }
-  function showAuth(){$('social-auth')?.classList.remove('hidden');$('social-workspace')?.classList.add('hidden');}
-  function showWorkspace(){$('social-auth')?.classList.add('hidden');$('social-workspace')?.classList.remove('hidden');}
+  function showAuth(){$('social-auth')?.classList.remove('hidden');$('social-workspace')?.classList.add('hidden');$('social-profile-card')?.classList.add('hidden');$('social-profile-auth')?.classList.remove('hidden');}
+  function showWorkspace(){$('social-auth')?.classList.add('hidden');$('social-workspace')?.classList.remove('hidden');$('social-profile-card')?.classList.remove('hidden');$('social-profile-auth')?.classList.add('hidden');}
   function showView(name){
     ['search','requests','friends'].forEach(v=>$('social-view-'+v)?.classList.toggle('hidden',v!==name));
     document.querySelectorAll('[data-social-view]').forEach(b=>b.classList.toggle('active',b.dataset.socialView===name));
