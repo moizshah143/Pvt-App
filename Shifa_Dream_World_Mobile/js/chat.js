@@ -153,7 +153,7 @@
   function subscribeRoom() {
     disconnectChannels();
     if(!activeRoom) return;
-    messageChannel=client.channel('private-chat-'+activeRoom.id)
+    messageChannel=client.channel('room-chat:'+activeRoom.id,{config:{private:true}})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_messages',filter:'room_id=eq.'+activeRoom.id},async payload=>{
         if(payload.eventType==='INSERT' && payload.new.sender_id!==user.id) await markRead();
         await fetchMessages();
@@ -161,13 +161,13 @@
       .on('postgres_changes',{event:'UPDATE',schema:'public',table:'room_members',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadRoomReadState();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
-        if(who && who!==user.id){
+        if(who && who!==user.id && !payload.payload?.stopped){
           typingUsers.add(who); $('chat-typing').textContent='Typing…';
           clearTimeout(typingStopTimer);
           typingStopTimer=setTimeout(()=>{$('chat-typing').textContent='';typingUsers.clear();},2200);
         }
       }).subscribe();
-    presenceChannel=client.channel('presence-'+activeRoom.id,{config:{presence:{key:user.id}}});
+    presenceChannel=client.channel('room-presence:'+activeRoom.id,{config:{private:true,presence:{key:user.id}}});
     presenceChannel.on('presence',{event:'sync'},()=>{
       const state=presenceChannel.presenceState();
       const online=Object.keys(state).filter(id=>id!==user.id).length;
@@ -213,12 +213,12 @@
   }
   async function sendImage(file,caption) {
     if(!activeRoom||!file) return;
-    if(!file.type.startsWith('image/')||!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){
+    if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){
       notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
     }
     if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);return;}
     const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
-    const path=activeRoom.id+'/'+user.id+'/'+crypto.randomUUID()+'.'+ext;
+    const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     setStatus('Image uploading…');
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
@@ -242,6 +242,8 @@
   async function updateTyping() {
     if(!messageChannel||!activeRoom) return;
     await messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user.id}});
+    clearTimeout(typingTimer);
+    typingTimer=setTimeout(()=>messageChannel?.send({type:'broadcast',event:'typing',payload:{user_id:user.id,stopped:true}}),1400);
   }
   async function handleAuth(event) {
     event.preventDefault();
