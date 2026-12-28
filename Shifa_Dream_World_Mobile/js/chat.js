@@ -22,6 +22,9 @@
   let roomAttachments = [];
   let roomBookmarks = [];
   let roomPins = [];
+  let roomMessageViews = [];
+  let messageExpiryTimer = null;
+  let viewOnceNextImage = false;
   let groupItems = [];
   let groupVotes = [];
   let activeThreadId = null;
@@ -107,7 +110,7 @@
   }
   async function loadRooms() {
     const {data, error} = await client.from('room_members')
-      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type, group_name, group_avatar_path, slow_mode_seconds, require_approval, invite_ttl_hours)')
+      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type, group_name, group_avatar_path, message_retention_seconds, slow_mode_seconds, require_approval, invite_ttl_hours)')
       .eq('user_id', user.id).order('joined_at', {ascending:false});
     if (error) throw error;
     const valid=(data||[]).filter(row=>row.chat_rooms);
@@ -123,7 +126,7 @@
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
-      return {id:row.room_id,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null};
+      return {id:row.room_id,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null};
     }));
     if(activeRoom&&!roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
     renderRooms();
@@ -506,8 +509,8 @@
     const {error}=await client.from('chat_drafts').delete().eq('room_id',roomId).eq('user_id',user.id);
     if(error) console.warn('Draft clear:',error.message);
   }
-  async function signedImage(path) {
-    const {data,error}=await client.storage.from('chat-images').createSignedUrl(path, 3600);
+  async function signedImage(path,expiresIn=3600) {
+    const {data,error}=await client.storage.from('chat-images').createSignedUrl(path, expiresIn);
     return error ? '' : data.signedUrl;
   }
   async function signedAudio(path) {
@@ -533,7 +536,7 @@
     const nearBottom=previousBottom<100;
     const media=await Promise.all(roomMessages.map(async msg=>({
       id:msg.id,
-      imageUrl:msg.image_path?await signedImage(msg.image_path):'',
+      imageUrl:msg.image_path?(!msg.view_once||msg.sender_id===user.id?await signedImage(msg.image_path,msg.view_once?60:3600):''):'',
       audioUrl:msg.audio_path?await signedAudio(msg.audio_path):'',
       attachment:roomAttachments.find(item=>item.message_id===msg.id)||null,
       fileUrl:roomAttachments.find(item=>item.message_id===msg.id)
@@ -551,6 +554,7 @@
     let lastDay='';
     const now=Date.now();
     const visibleMessages=roomMessages.filter(msg=>{
+      if(msg.expires_at&&new Date(msg.expires_at).getTime()<=now)return false;
       const attachment=roomAttachments.find(item=>item.message_id===msg.id);
       const haystack=[msg.body,msg.caption,attachment?.file_name].filter(Boolean).join(' ').toLocaleLowerCase();
       if(searchTerm&&!haystack.includes(searchTerm))return false;
@@ -581,10 +585,14 @@
       const replyQuote=msg.reply_to?'<div class="chat-reply-quote"><strong>Replying to</strong><span>'+safe(replyText)+'</span></div>':'';
       const forwardedLabel=msg.forwarded_from_id?'<div class="chat-forwarded-label"><i class="fa-solid fa-share"></i> Forwarded</div>':'';
       const mediaItem=mediaById.get(msg.id)||{};
+      const viewReceipt=roomMessageViews.find(item=>item.message_id===msg.id&&item.user_id===user.id);
+      const imageContent=msg.view_once&&!mine
+        ? (viewReceipt?'<div class="chat-view-once-state"><i class="fa-solid fa-eye-slash"></i><span>View-once photo opened</span></div>':'<button type="button" class="chat-view-once-button" data-view-once="'+safe(msg.id)+'"><i class="fa-solid fa-eye"></i><span>View photo once</span><small>Opens once · short-lived access</small></button>')
+        : '<img class="chat-image" src="'+safe(mediaItem.imageUrl||'')+'" alt="Shared image" loading="lazy" data-image-view="'+safe(msg.id)+'">';
       const content=msg.deleted_at
         ? '<p class="chat-deleted">Message deleted</p>'
         : forwardedLabel+replyQuote+(msg.image_path
-          ? '<img class="chat-image" src="'+safe(mediaItem.imageUrl||'')+'" alt="Shared image" loading="lazy" data-image-view="'+safe(msg.id)+'">'+(msg.caption?'<p class="chat-caption">'+safe(msg.caption)+'</p>':'')
+          ? imageContent+(msg.caption?'<p class="chat-caption">'+safe(msg.caption)+'</p>':'')
           : msg.audio_path
             ? '<div class="chat-audio-player"><div class="chat-audio-label"><i class="fa-solid fa-microphone"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small></div><audio controls preload="none" src="'+safe(mediaItem.audioUrl||'')+'" aria-label="Voice message audio"></audio></div>'
             : mediaItem.attachment
@@ -613,12 +621,16 @@
       return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+editButton+deleteButton+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
+    if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
+    const nextExpiry=roomMessages.map(m=>m.expires_at?new Date(m.expires_at).getTime():0).filter(t=>t>Date.now()).sort((a,b)=>a-b)[0];
+    if(nextExpiry)messageExpiryTimer=window.setTimeout(()=>{if(activeRoom)fetchMessages().catch(error=>console.warn('Expiry refresh:',error.message));},Math.max(1000,nextExpiry-Date.now()+150));
   }
   async function fetchMessages() {
     if(!activeRoom) return;
     let query=client.from('chat_messages').select('*').eq('room_id',activeRoom.id);
     query=activeThreadId?query.eq('thread_id',activeThreadId):query.is('thread_id',null);
     if(activeRoom.hiddenBefore) query=query.gt('created_at',activeRoom.hiddenBefore);
+    query=query.or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
     roomMessages=data||[];
@@ -634,6 +646,8 @@
     if(bookmarkError){console.warn('Message bookmarks:',bookmarkError.message);roomBookmarks=[];}else roomBookmarks=bookmarks||[];
     const {data:pins,error:pinError}=await client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',activeRoom.id).order('created_at',{ascending:false});
     if(pinError){console.warn('Room pins:',pinError.message);roomPins=[];}else roomPins=pins||[];
+    const {data:viewRows,error:viewError}=await client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',activeRoom.id).eq('user_id',user.id);
+    if(viewError){console.warn('View-once receipts:',viewError.message);roomMessageViews=[];}else roomMessageViews=viewRows||[];
     if(activeRoom.roomType==='group') await loadGroupBoard();
     senderProfiles=new Map();
     if(activeRoom.roomType==='group'){
@@ -664,6 +678,7 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_join_requests',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupAdminPanel();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_invite_links',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupAdminPanel();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_bookmarks',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_views',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
         if(who && who!==user.id && payload.payload?.stopped){typingUsers.delete(who);$('chat-typing').textContent=typingUsers.size?'Typing…':'';}
@@ -812,7 +827,35 @@
     }catch(error){notify(error.message,true);}
     finally{sending=false;$('chat-send-btn').disabled=false;input.focus();}
   }
-  async function sendImage(file,caption) {
+  async function setMessageRetention(){
+    if(!activeRoom)return;
+    const current=activeRoom.messageRetentionSeconds||0;
+    const options='0 = Off, 60 = 1 minute, 3600 = 1 hour, 86400 = 1 day, 604800 = 7 days';
+    const raw=prompt('New messages kitni der baad chat se disappear hon?\\n'+options,String(current));
+    if(raw===null)return;
+    const seconds=Number(raw);
+    if(![0,60,3600,86400,604800].includes(seconds)){notify('Valid option: 0, 60, 3600, 86400 ya 604800.',true);return;}
+    const {error}=await client.rpc('set_room_message_retention',{p_room_id:activeRoom.id,p_seconds:seconds});
+    if(error){notify(error.message||'Privacy setting save nahi hui.',true);return;}
+    activeRoom.messageRetentionSeconds=seconds;
+    const room=roomList.find(x=>x.id===activeRoom.id);if(room)room.messageRetentionSeconds=seconds;
+    $('chat-retention-btn')?.classList.toggle('is-active',seconds>0);
+    notify(seconds?'New messages '+(seconds===60?'1 minute':seconds===3600?'1 hour':seconds===86400?'1 day':'7 days')+' baad disappear hongay.':'Message expiry off kar di.');
+  }
+  async function openViewOnceMessage(id){
+    const msg=roomMessages.find(x=>x.id===id);
+    if(!msg||!msg.view_once||!msg.image_path||msg.sender_id===user.id)return;
+    const {data:claimed,error}=await client.rpc('claim_view_once_message',{p_message_id:id});
+    if(error){notify(error.message||'Photo unavailable hai.',true);return;}
+    if(!claimed){notify('Ye view-once photo pehle open ho chuki hai.',true);await fetchMessages();return;}
+    const {data,error:urlError}=await client.storage.from('chat-images').createSignedUrl(msg.image_path,45);
+    if(urlError||!data?.signedUrl){notify(urlError?.message||'Photo load nahi hui.',true);await fetchMessages();return;}
+    roomMessageViews.push({message_id:id,user_id:user.id,viewed_at:new Date().toISOString()});
+    const viewer=$('chat-image-viewer');const image=$('chat-image-viewer-img');
+    image.src=data.signedUrl;viewer.classList.remove('hidden');viewer.classList.add('is-view-once');
+    await fetchMessages();
+  }
+  async function sendImage(file,caption,viewOnce=false) {
     if(!activeRoom||!file) return;
     if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){
       notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
@@ -824,11 +867,12 @@
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,view_once:!!viewOnce,reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
       if(error){await client.storage.from('chat-images').remove([path]);throw error;}
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       replyingTo=null; renderReplyComposer();
       $('chat-image-caption').value='';
+      $('chat-image-view-once').checked=false;viewOnceNextImage=false;
       $('chat-image-preview-wrap').classList.add('hidden');
       $('chat-image-input').value='';
       await fetchMessages();
@@ -1149,6 +1193,8 @@
       const file=e.target.files?.[0];
       if(file) sendDocument(file);
     });
+    $('chat-retention-btn')?.addEventListener('click',setMessageRetention);
+    $('chat-image-view-once')?.addEventListener('change',e=>{viewOnceNextImage=!!e.target.checked;});
     $('chat-image-input')?.addEventListener('change',e=>{
       const file=e.target.files?.[0];if(!file)return;
       if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);e.target.value='';return;}
@@ -1156,7 +1202,7 @@
       $('chat-image-preview-wrap').classList.remove('hidden');
     });
     $('chat-image-cancel')?.addEventListener('click',()=>{$('chat-image-preview-wrap').classList.add('hidden');$('chat-image-input').value='';});
-    $('chat-image-send')?.addEventListener('click',()=>sendImage($('chat-image-input').files?.[0],$('chat-image-caption').value.trim()));
+    $('chat-image-send')?.addEventListener('click',()=>sendImage($('chat-image-input').files?.[0],$('chat-image-caption').value.trim(),viewOnceNextImage));
     const pinBanner=document.createElement('div');pinBanner.id='chat-pin-banner';pinBanner.className='chat-pin-banner hidden';
     messagesEl?.parentElement?.insertBefore(pinBanner,messagesEl);
     pinBanner.addEventListener('click',e=>{const b=e.target.closest('[data-pin-jump]');if(b)jumpToPinned(b.dataset.pinJump);});
@@ -1171,9 +1217,10 @@
       const reply=e.target.closest('[data-reply]');if(reply){startReply(reply.dataset.reply);return;}
       const edit=e.target.closest('[data-edit]');if(edit){editMessage(edit.dataset.edit);return;}
       const del=e.target.closest('[data-delete]');if(del){deleteMessage(del.dataset.delete);return;}
-      const img=e.target.closest('[data-image-view]');if(img){const src=img.src;const viewer=$('chat-image-viewer');$('chat-image-viewer-img').src=src;viewer.classList.remove('hidden');}
+      const once=e.target.closest('[data-view-once]');if(once){openViewOnceMessage(once.dataset.viewOnce);return;}
+      const img=e.target.closest('[data-image-view]');if(img){const src=img.src;const viewer=$('chat-image-viewer');$('chat-image-viewer-img').src=src;viewer.classList.remove('hidden');viewer.classList.remove('is-view-once');}
     });
-    $('chat-image-viewer-close')?.addEventListener('click',()=>$('chat-image-viewer').classList.add('hidden'));
+    $('chat-image-viewer-close')?.addEventListener('click',()=>{const viewer=$('chat-image-viewer');viewer.classList.add('hidden');viewer.classList.remove('is-view-once');$('chat-image-viewer-img').removeAttribute('src');});
     window.addEventListener('beforeunload',()=>{stopVoiceTracks();if(pendingVoiceUrl)URL.revokeObjectURL(pendingVoiceUrl);});
     client.auth.onAuthStateChange((event,session)=>{
       if(event==='PASSWORD_RECOVERY'){passwordRecovery=true;window.setTimeout(()=>onSession(session),0);return;}
