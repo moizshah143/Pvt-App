@@ -85,6 +85,8 @@
     $('chat-user-email').textContent = user?.email || '';
   }
   function disconnectChannels() {
+    if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
+    messageExpiryTimer=null;
     if (messageChannel) client?.removeChannel(messageChannel);
     if (presenceChannel) client?.removeChannel(presenceChannel);
     messageChannel = null;
@@ -712,7 +714,11 @@
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
-    $('chat-retention-btn')?.classList.toggle('is-active',(activeRoom.messageRetentionSeconds||0)>0);
+    const retentionSeconds=activeRoom.messageRetentionSeconds||0;
+    const retentionLabel=retentionSeconds===60?'1 minute':retentionSeconds===3600?'1 hour':retentionSeconds===86400?'1 day':retentionSeconds===604800?'7 days':'Off';
+    const retentionButton=$('chat-retention-btn');
+    retentionButton?.classList.toggle('is-active',retentionSeconds>0);
+    if(retentionButton)retentionButton.title='Disappearing messages: '+retentionLabel;
     window.pvtCallSetRoom?.({roomId:activeRoom.id,roomType:activeRoom.roomType||'invite',memberCount:activeRoom.memberCount||0,title:activeRoom.groupName||'Private contact'});
     renderRooms();
     $('chat-inbox-panel')?.classList.add('hidden');
@@ -843,7 +849,9 @@
     if(error){notify(error.message||'Privacy setting save nahi hui.',true);return;}
     activeRoom.messageRetentionSeconds=seconds;
     const room=roomList.find(x=>x.id===activeRoom.id);if(room)room.messageRetentionSeconds=seconds;
-    $('chat-retention-btn')?.classList.toggle('is-active',seconds>0);
+    const retentionButton=$('chat-retention-btn');
+    retentionButton?.classList.toggle('is-active',seconds>0);
+    if(retentionButton)retentionButton.title='Disappearing messages: '+(seconds===60?'1 minute':seconds===3600?'1 hour':seconds===86400?'1 day':seconds===604800?'7 days':'Off');
     notify(seconds?'New messages '+(seconds===60?'1 minute':seconds===3600?'1 hour':seconds===86400?'1 day':'7 days')+' baad disappear hongay.':'Message expiry off kar di.');
   }
   async function openViewOnceMessage(id){
