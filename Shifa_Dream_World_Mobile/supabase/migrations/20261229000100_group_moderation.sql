@@ -67,7 +67,7 @@ begin
  if v_user is null then raise exception 'Authentication required'; end if;
  select * into v_link from public.chat_group_invite_links where code=upper(trim(coalesce(p_code,''))) and revoked_at is null and expires_at>now() for update;
  if not found or (v_link.max_uses is not null and v_link.uses_count>=v_link.max_uses) then raise exception 'Invite link is invalid, expired or full'; end if;
- if exists(select 1 from public.room_members where room_id=v_link.room_id and user_id=v_user) then return 'joined'; end if;
+ if exists(select 1 from public.room_members where room_id=v_link.room_id and user_id=v_user) then return v_link.room_id::text; end if;
  select require_approval into v_requires from public.chat_rooms where id=v_link.room_id and room_type='group' for update;
  if not found then raise exception 'Group not found'; end if;
  if v_requires then
