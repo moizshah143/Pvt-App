@@ -473,8 +473,9 @@
     try{
       const {error:uploadError}=await client.storage.from('chat-audio').upload(path,pendingVoiceBlob,{contentType:pendingVoiceMime,upsert:false});
       if(uploadError)throw uploadError;
-      const {error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(pendingVoiceDuration),reply_to:replyingTo?.id||null});
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(pendingVoiceDuration),reply_to:replyingTo?.id||null}).select('id').single();
       if(error){await client.storage.from('chat-audio').remove([path]);throw error;}
+      window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       replyingTo=null;renderReplyComposer();clearPendingVoice();await fetchMessages();notify('Voice message send ho gaya.');
     }catch(error){notify(error.message||'Voice message send nahi hua.',true);}
     finally{sending=false;if(sendButton)sendButton.disabled=!pendingVoiceBlob;setStatus('Messages are private to this room');}
@@ -486,8 +487,9 @@
     sending=true;
     $('chat-send-btn').disabled=true;
     try{
-      const {error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null});
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null}).select('id').single();
       if(error) throw error;
+      window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       input.value='';
       input.style.height='auto';
       replyingTo=null; renderReplyComposer();
@@ -507,8 +509,9 @@
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
-      const {error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,reply_to:replyingTo?.id||null});
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,reply_to:replyingTo?.id||null}).select('id').single();
       if(error){await client.storage.from('chat-images').remove([path]);throw error;}
+      window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       replyingTo=null; renderReplyComposer();
       $('chat-image-caption').value='';
       $('chat-image-preview-wrap').classList.add('hidden');
