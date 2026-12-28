@@ -75,18 +75,18 @@
     if (!chatRoomList) return;
     chatRoomList.innerHTML = roomList.length ? roomList.map(room => {
       const selected = activeRoom?.id === room.id;
-      return '<button class="chat-room-chip '+(selected?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-room-orb">✿</span><span><strong>Private Room</strong><small>'+safe(room.memberCount)+'/2 members</small></span><i class="fa-solid fa-chevron-right"></i></button>';
+      return '<button class="chat-room-chip '+(selected?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-room-orb"><i class="fa-solid fa-user-group"></i></span><span><strong>'+(room.roomType==='direct'?'Friend chat':'Private room')+'</strong><small>'+safe(room.memberCount)+'/2 members</small></span><i class="fa-solid fa-chevron-right"></i></button>';
     }).join('') : '<p class="chat-empty-hint">Abhi koi room nahi. Naya room banao ya invite code se join karo.</p>';
   }
   async function loadRooms() {
     const {data, error} = await client.from('room_members')
-      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code)')
+      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type)')
       .eq('user_id', user.id).order('joined_at', {ascending:false});
     if (error) throw error;
     const valid = (data || []).filter(row => row.chat_rooms);
     roomList = await Promise.all(valid.map(async row => {
       const {count} = await client.from('room_members').select('*',{count:'exact',head:true}).eq('room_id',row.room_id);
-      return {id:row.room_id, role:row.role, lastReadAt:row.last_read_at, createdAt:row.chat_rooms.created_at, inviteCode:row.chat_rooms.invite_code, memberCount:count || 1};
+      return {id:row.room_id, role:row.role, lastReadAt:row.last_read_at, createdAt:row.chat_rooms.created_at, inviteCode:row.chat_rooms.invite_code, roomType:row.chat_rooms.room_type||'invite', memberCount:count || 1};
     }));
     renderRooms();
     if (activeRoom && !roomList.some(r=>r.id===activeRoom.id)) activeRoom=null;
@@ -96,6 +96,18 @@
       $('chat-no-room')?.classList.remove('hidden');
       $('chat-conversation')?.classList.add('hidden');
     }
+  }
+  async function openFriendChat(friendId) {
+    if(!user){notify('Pehle Friends tab se sign in karo.',true);return;}
+    if(!friendId){notify('Friend details nahi milin.',true);return;}
+    try{
+      const {data:roomId,error}=await client.rpc('create_or_get_friend_chat',{p_friend_id:friendId});
+      if(error) throw error;
+      await loadRooms();
+      await openRoom(roomId);
+      if(typeof window.switchTab==='function') window.switchTab('chat');
+      notify('Friend chat ready hai.');
+    }catch(error){notify(error.message||'Friend chat open nahi hui.',true);}
   }
   async function createRoom() {
     const {data,error}=await client.rpc('create_private_chat_room');
@@ -354,6 +366,8 @@
     $('chat-join-room')?.addEventListener('click',async()=>{const code=$('chat-join-code').value.trim();if(!code){notify('Invite code likho.',true);return;}try{await joinRoom(code);$('chat-join-code').value='';}catch(e){notify(e.message,true);}});
     $('chat-copy-invite')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('chat-invite-code').textContent);notify('Invite code copied.');}catch{notify('Code select karke copy karo.');}});
     chatRoomList?.addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room);});
+    window.addEventListener('pvt:open-friend-chat',event=>openFriendChat(event.detail?.userId));
+    window.addEventListener('pvt:friend-removed',async()=>{if(user){try{activeRoom=null;await loadRooms();}catch(error){notify(error.message,true);}}});
     $('chat-send-btn')?.addEventListener('click',sendText);
     $('chat-clear-history')?.addEventListener('click',clearMyHistory);
     const search=document.createElement('input');
