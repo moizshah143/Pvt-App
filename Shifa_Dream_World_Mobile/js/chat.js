@@ -603,7 +603,11 @@
     }
     if(!user){showAuth();setStatus('Sign in to open your private chat');return;}
     showApp();
-    try{await loadRooms();}catch(error){notify(error.message,true);}
+    try{
+      await loadRooms();
+      const requestedRoom=new URLSearchParams(location.search).get('room');
+      if(requestedRoom && roomList.some(room=>room.id===requestedRoom)) await openRoom(requestedRoom);
+    }catch(error){notify(error.message,true);}
   }
   function init() {
     if(!client){notify('Supabase library load nahi hui.',true);return;}
