@@ -22,6 +22,9 @@
   let roomAttachments = [];
   let roomBookmarks = [];
   let roomPins = [];
+  let groupItems = [];
+  let groupVotes = [];
+  let activeThreadId = null;
   let selectedMessageIds = new Set();
   let senderProfiles = new Map();
   let sending = false;
@@ -211,6 +214,94 @@
     const photo=$('chat-group-photo-preview');
     if(photo){if(activeRoom.groupAvatarPath){photo.src=SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath;photo.classList.remove('hidden');}else{photo.removeAttribute('src');photo.classList.add('hidden');}}
     $('chat-group-info')?.classList.remove('hidden');
+  }
+  async function loadGroupBoard(){
+    if(!activeRoom||activeRoom.roomType!=='group')return;
+    const {data,error}=await client.from('chat_group_items').select('*').eq('room_id',activeRoom.id).order('created_at',{ascending:false}).limit(100);
+    if(error){console.warn('Group board:',error.message);return;}
+    groupItems=data||[];
+    const pollIds=groupItems.filter(x=>x.item_type==='poll').map(x=>x.id);
+    if(pollIds.length){
+      const {data:votes,error:voteError}=await client.from('chat_group_item_votes').select('id,item_id,user_id,choice').in('item_id',pollIds);
+      if(voteError)console.warn('Poll votes:',voteError.message);
+      groupVotes=votes||[];
+    }else groupVotes=[];
+    renderGroupBoard();
+  }
+  function updateThreadBanner(){
+    const banner=$('chat-thread-banner');
+    if(!banner)return;
+    const thread=groupItems.find(x=>x.id===activeThreadId);
+    banner.classList.toggle('hidden',!activeThreadId);
+    banner.innerHTML=thread?'<span><i class="fa-solid fa-comments"></i> Thread: <strong>'+safe(thread.title)+'</strong></span><button type="button" data-thread-back>All group messages</button>':'';
+    const input=$('chat-message-input');
+    if(input)input.placeholder=thread?'Reply in '+thread.title+'…':'Write a message…';
+  }
+  function renderGroupBoard(){
+    const list=$('chat-group-board-list');
+    if(!list)return;
+    const rows=groupItems.map(item=>{
+      if(item.item_type==='thread'){
+        return '<article class="chat-board-item chat-board-thread"><div><span class="chat-board-kind">DISCUSSION THREAD</span><strong>'+safe(item.title)+'</strong><small>'+safe(item.description||'Separate group discussion')+'</small></div><button type="button" data-thread-open="'+safe(item.id)+'">Open</button></article>';
+      }
+      if(item.item_type==='task'){
+        const due=item.due_at?new Date(item.due_at).toLocaleString():'No deadline';
+        return '<article class="chat-board-item"><div><span class="chat-board-kind">TASK</span><strong>'+safe(item.title)+'</strong><small>'+safe(item.description||'')+' · Due: '+safe(due)+'</small></div><span class="chat-board-status">'+(item.due_at&&new Date(item.due_at)<new Date()?'Past due':'Open')+'</span></article>';
+      }
+      const options=Array.isArray(item.options)?item.options:[];
+      const total=groupVotes.filter(v=>v.item_id===item.id).length;
+      return '<article class="chat-board-item chat-board-poll"><div class="chat-board-poll-head"><span class="chat-board-kind">POLL · '+total+' vote(s)</span><strong>'+safe(item.title)+'</strong></div><div class="chat-board-options">'+options.map(option=>{
+        const count=groupVotes.filter(v=>v.item_id===item.id&&v.choice===option).length;
+        const mine=groupVotes.some(v=>v.item_id===item.id&&v.user_id===user.id);
+        return '<button type="button" data-poll-vote="'+safe(item.id)+'" data-poll-choice="'+safe(option)+'" '+(mine?'disabled':'')+'><span>'+safe(option)+'</span><b>'+count+'</b></button>';
+      }).join('')+'</div></article>';
+    }).join('');
+    list.innerHTML=rows||'<p class="chat-empty-hint">Abhi group board khaali hai. Thread, poll ya task create karein.</p>';
+    updateThreadBanner();
+  }
+  async function createGroupItem(type){
+    if(!activeRoom||activeRoom.roomType!=='group')return;
+    const title=prompt(type==='thread'?'Thread ka title':type==='poll'?'Poll ka question':'Task ka title');
+    if(title===null)return;
+    const clean=title.trim();
+    if(clean.length<2||clean.length>120){notify('Title 2 se 120 characters ka hona chahiye.',true);return;}
+    const row={room_id:activeRoom.id,author_id:user.id,item_type:type,title:clean,description:null,options:[]};
+    if(type==='thread'){
+      row.description=(prompt('Thread ka short topic (optional)')||'').trim().slice(0,300)||null;
+    }else if(type==='poll'){
+      const raw=prompt('Poll options comma se separate karein (2–6 options).');
+      if(raw===null)return;
+      const opts=[...new Set(raw.split(',').map(x=>x.trim()).filter(Boolean))];
+      if(opts.length<2||opts.length>6||opts.some(x=>x.length>100)){notify('2 se 6 unique options enter karein.',true);return;}
+      row.options=opts;
+    }else{
+      row.description=(prompt('Task details (optional)')||'').trim().slice(0,500)||null;
+      const due=prompt('Deadline ISO date/time mein (optional), example 2027-01-15T18:00');
+      if(due){
+        const parsed=new Date(due);
+        if(Number.isNaN(parsed.getTime())){notify('Deadline date valid nahi.',true);return;}
+        row.due_at=parsed.toISOString();
+      }
+    }
+    const {error}=await client.from('chat_group_items').insert(row);
+    if(error){notify(error.message||'Group item create nahi hua.',true);return;}
+    await loadGroupBoard();notify(type==='thread'?'Discussion thread create ho gaya.':type==='poll'?'Poll create ho gaya.':'Task create ho gaya.');
+  }
+  async function voteOnGroupPoll(itemId,choice){
+    if(groupVotes.some(v=>v.item_id===itemId&&v.user_id===user.id)){notify('Aap is poll par pehle vote kar chuke hain.');return;}
+    const item=groupItems.find(x=>x.id===itemId);
+    if(!item||!item.options?.includes(choice))return;
+    const {error}=await client.from('chat_group_item_votes').insert({item_id:itemId,room_id:activeRoom.id,user_id:user.id,choice});
+    if(error){notify(error.message||'Vote save nahi hua.',true);return;}
+    await loadGroupBoard();notify('Vote record ho gaya.');
+  }
+  async function openGroupThread(id){
+    const thread=groupItems.find(x=>x.id===id&&x.item_type==='thread');
+    if(!thread)return;
+    activeThreadId=id;updateThreadBanner();await fetchMessages();notify('Thread open ho gaya.');
+  }
+  async function closeGroupThread(){
+    activeThreadId=null;updateThreadBanner();await fetchMessages();
   }
   async function removeGroupMember(id){
     if(!confirm('Is member ko group se remove karna hai?')) return;
@@ -431,6 +522,7 @@
   async function fetchMessages() {
     if(!activeRoom) return;
     let query=client.from('chat_messages').select('*').eq('room_id',activeRoom.id);
+    query=activeThreadId?query.eq('thread_id',activeThreadId):query.is('thread_id',null);
     if(activeRoom.hiddenBefore) query=query.gt('created_at',activeRoom.hiddenBefore);
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
@@ -447,6 +539,7 @@
     if(bookmarkError){console.warn('Message bookmarks:',bookmarkError.message);roomBookmarks=[];}else roomBookmarks=bookmarks||[];
     const {data:pins,error:pinError}=await client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',activeRoom.id).order('created_at',{ascending:false});
     if(pinError){console.warn('Room pins:',pinError.message);roomPins=[];}else roomPins=pins||[];
+    if(activeRoom.roomType==='group') await loadGroupBoard();
     senderProfiles=new Map();
     if(activeRoom.roomType==='group'){
       const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
@@ -471,6 +564,8 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_items',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_item_votes',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_bookmarks',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
@@ -497,6 +592,7 @@
     await renderMessages();
   }
   async function openRoom(id) {
+    activeThreadId=null; groupItems=[]; groupVotes=[];
     replyingTo=null; searchTerm=''; searchFilter='all'; searchDateFilter='any';
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
@@ -508,6 +604,7 @@
     $('chat-invite-card')?.classList.add('hidden');
     const title=$('chat-conversation-title');
     if(title) title.textContent=activeRoom.roomType==='group'?(activeRoom.groupName||'Group chat'):activeRoom.roomType==='direct'?'Friend chat':'Private conversation';
+    updateThreadBanner();
     $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
     $('chat-group-info')?.classList.add('hidden');
     const avatar=$('chat-conversation-avatar');
@@ -592,7 +689,7 @@
     try{
       const {error:uploadError}=await client.storage.from('chat-audio').upload(path,pendingVoiceBlob,{contentType:pendingVoiceMime,upsert:false});
       if(uploadError)throw uploadError;
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(pendingVoiceDuration),reply_to:replyingTo?.id||null}).select('id').single();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(pendingVoiceDuration),reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
       if(error){await client.storage.from('chat-audio').remove([path]);throw error;}
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       replyingTo=null;renderReplyComposer();clearPendingVoice();await fetchMessages();notify('Voice message send ho gaya.');
@@ -606,7 +703,7 @@
     sending=true;
     $('chat-send-btn').disabled=true;
     try{
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null}).select('id').single();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
       if(error) throw error;
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       input.value='';
@@ -629,7 +726,7 @@
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,reply_to:replyingTo?.id||null}).select('id').single();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
       if(error){await client.storage.from('chat-images').remove([path]);throw error;}
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       replyingTo=null; renderReplyComposer();
@@ -663,7 +760,7 @@
       const {error:uploadError}=await client.storage.from('chat-files').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
       const {data:sentMessage,error:messageError}=await client.from('chat_messages')
-        .insert({room_id:activeRoom.id,sender_id:user.id,body:'📎 Shared a file',reply_to:replyingTo?.id||null})
+        .insert({room_id:activeRoom.id,sender_id:user.id,body:'📎 Shared a file',reply_to:replyingTo?.id||null,thread_id:activeThreadId})
         .select('id').single();
       if(messageError){await client.storage.from('chat-files').remove([path]);throw messageError;}
       messageId=sentMessage.id;
@@ -908,6 +1005,11 @@
     $('chat-group-avatar-trigger')?.addEventListener('click',()=>$('chat-group-avatar-file')?.click());
     $('chat-group-avatar-file')?.addEventListener('change',e=>uploadGroupAvatar(e.target.files?.[0]));
     $('chat-group-members')?.addEventListener('click',e=>{const b=e.target.closest('[data-group-remove]');if(b)removeGroupMember(b.dataset.groupRemove);});
+    $('chat-create-thread')?.addEventListener('click',()=>createGroupItem('thread'));
+    $('chat-create-poll')?.addEventListener('click',()=>createGroupItem('poll'));
+    $('chat-create-task')?.addEventListener('click',()=>createGroupItem('task'));
+    $('chat-group-board-list')?.addEventListener('click',e=>{const t=e.target.closest('[data-thread-open]');if(t){openGroupThread(t.dataset.threadOpen);return;}const v=e.target.closest('[data-poll-vote]');if(v)voteOnGroupPoll(v.dataset.pollVote,v.dataset.pollChoice);});
+    $('chat-thread-banner')?.addEventListener('click',e=>{if(e.target.closest('[data-thread-back]'))closeGroupThread();});
     $('chat-join-room')?.addEventListener('click',async()=>{const code=$('chat-join-code').value.trim();if(!code){notify('Invite code likho.',true);return;}try{await joinRoom(code);$('chat-join-code').value='';}catch(e){notify(e.message,true);}});
     $('chat-copy-invite')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('chat-invite-code').textContent);notify('Invite code copied.');}catch{notify('Code select karke copy karo.');}});
     chatRoomList?.addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room);});
