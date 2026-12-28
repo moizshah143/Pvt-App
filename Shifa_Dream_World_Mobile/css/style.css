@@ -1144,3 +1144,19 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 @media(min-width:700px){.chat-inbox-panel{max-width:620px;margin:0 auto;width:100%}}
 
 .chat-inbox-panel.hidden,.chat-inbox-empty.hidden{display:none!important}
+
+.chat-group-join-row{display:flex;gap:8px;padding:10px 0}
+.chat-group-join-row input{flex:1;min-width:0;padding:11px 13px;border:1px solid rgba(196,165,255,.18);border-radius:12px;background:#211C35;color:#F5F1FF;font-size:11px}
+.chat-group-join-row button,.chat-group-role{padding:8px 11px;border-radius:10px;background:rgba(139,92,246,.18);color:#C4A5FF;font-size:10px;font-weight:800}
+.chat-group-admin-panel{margin-top:14px;padding:13px;border:1px solid rgba(196,165,255,.17);border-radius:15px;background:rgba(16,16,28,.5);display:flex;flex-direction:column;gap:10px}
+.chat-group-admin-heading{display:flex;flex-direction:column;gap:4px}
+.chat-group-admin-heading strong,.chat-admin-section-title{font-size:12px;color:#F5F1FF;font-weight:900}
+.chat-group-admin-heading small,.chat-admin-muted{font-size:10px;color:#A9A1BB}
+.chat-admin-request,.chat-admin-invite{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px solid rgba(196,165,255,.1);font-size:10px;color:#F5F1FF}
+.chat-admin-request span{flex:1;min-width:110px}
+.chat-admin-request small,.chat-admin-invite small{color:#A9A1BB}
+.chat-admin-request button,.chat-admin-invite button{padding:6px 9px;border-radius:9px;background:rgba(139,92,246,.18);color:#C4A5FF;font-size:9px;font-weight:800}
+.chat-admin-invite code{font-size:11px;letter-spacing:.1em;color:#F0A5D5}
+.chat-admin-invite small{flex:1;min-width:140px}
+.chat-group-member{flex-wrap:wrap}
+.chat-group-role{margin-left:auto}
