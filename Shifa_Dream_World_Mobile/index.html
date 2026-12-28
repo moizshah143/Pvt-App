@@ -133,8 +133,20 @@
             <div id="chat-status" class="chat-status">Messages are private to this room</div>
             <div class="chat-composer">
               <label class="chat-attach-btn" for="chat-image-input" title="Share image"><i class="fa-regular fa-image"></i></label>
+              <button id="chat-voice-record" class="chat-voice-record" type="button" aria-label="Record voice message" title="Record voice message"><i class="fa-solid fa-microphone"></i></button>
               <textarea id="chat-message-input" rows="1" maxlength="4000" placeholder="Write a message…" aria-label="Message"></textarea>
               <button id="chat-send-btn" class="chat-send-btn" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+            <div id="chat-voice-recording" class="hidden chat-voice-recording" aria-live="polite">
+              <span id="chat-voice-record-status">Recording 0:00 / 2:00</span>
+              <button id="chat-voice-cancel-recording" type="button" class="chat-quiet-btn">Cancel</button>
+              <button id="chat-voice-stop" type="button" class="chat-primary-btn" onclick="document.getElementById('chat-voice-record')?.click()">Stop</button>
+            </div>
+            <div id="chat-voice-preview-wrap" class="hidden chat-voice-preview-wrap">
+              <div class="chat-voice-preview-main"><i class="fa-solid fa-wave-square"></i><span>Voice message <small id="chat-voice-duration">0:00</small></span></div>
+              <audio id="chat-voice-preview" controls preload="metadata" aria-label="Preview voice message"></audio>
+              <button id="chat-voice-discard" type="button" class="chat-quiet-btn" aria-label="Discard voice message"><i class="fa-solid fa-xmark"></i></button>
+              <button id="chat-voice-send" type="button" class="chat-primary-btn" disabled>Send</button>
             </div>
             <input id="chat-image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
             <div id="chat-image-preview-wrap" class="hidden chat-image-preview-wrap">
