@@ -35,6 +35,19 @@ using (
   )
 );
 grant select on public.chat_message_views to authenticated;
+drop policy if exists "Members claim view-once messages once" on public.chat_message_views;
+create policy "Members claim view-once messages once"
+on public.chat_message_views for insert to authenticated
+with check (
+  user_id=(select auth.uid())
+  and exists(select 1 from public.room_members rm where rm.room_id=chat_message_views.room_id and rm.user_id=(select auth.uid()))
+  and exists(
+    select 1 from public.chat_messages m
+    where m.id=chat_message_views.message_id and m.room_id=chat_message_views.room_id
+      and m.view_once=true and m.image_path is not null and m.deleted_at is null
+      and (m.expires_at is null or m.expires_at>now()) and m.sender_id<>(select auth.uid())
+  )
+);
 
 create or replace function public.set_room_message_retention(p_room_id uuid,p_seconds integer)
 returns void language plpgsql security definer set search_path=''
@@ -72,7 +85,7 @@ before insert on public.chat_messages
 for each row execute function public.apply_message_retention();
 
 create or replace function public.claim_view_once_message(p_message_id uuid)
-returns boolean language plpgsql security definer set search_path=''
+returns boolean language plpgsql set search_path=''
 as $$
 declare v_room uuid; v_sender uuid; v_path text; v_once boolean; v_expiry timestamptz; v_rows integer;
 begin
