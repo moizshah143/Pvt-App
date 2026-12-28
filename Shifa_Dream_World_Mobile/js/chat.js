@@ -514,12 +514,12 @@
     const {data,error}=await client.storage.from('chat-images').createSignedUrl(path, expiresIn);
     return error ? '' : data.signedUrl;
   }
-  async function signedAudio(path) {
-    const {data,error}=await client.storage.from('chat-audio').createSignedUrl(path,3600);
+  async function signedAudio(path,expiresIn=3600) {
+    const {data,error}=await client.storage.from('chat-audio').createSignedUrl(path,expiresIn);
     return error ? '' : data.signedUrl;
   }
-  async function signedFile(path) {
-    const {data,error}=await client.storage.from('chat-files').createSignedUrl(path,3600);
+  async function signedFile(path,expiresIn=3600) {
+    const {data,error}=await client.storage.from('chat-files').createSignedUrl(path,expiresIn);
     return error ? '' : data.signedUrl;
   }
   function fileSizeLabel(bytes) {
@@ -535,14 +535,16 @@
     if(!messagesEl) return;
     const previousBottom=messagesEl.scrollHeight-messagesEl.scrollTop-messagesEl.clientHeight;
     const nearBottom=previousBottom<100;
-    const media=await Promise.all(roomMessages.map(async msg=>({
-      id:msg.id,
-      imageUrl:msg.image_path?(!msg.view_once||msg.sender_id===user.id?await signedImage(msg.image_path,msg.view_once?60:3600):''):'',
-      audioUrl:msg.audio_path?await signedAudio(msg.audio_path):'',
-      attachment:roomAttachments.find(item=>item.message_id===msg.id)||null,
-      fileUrl:roomAttachments.find(item=>item.message_id===msg.id)
-        ? await signedFile(roomAttachments.find(item=>item.message_id===msg.id).file_path) : ''
-    })));
+    const media=await Promise.all(roomMessages.map(async msg=>{
+      const remaining=msg.expires_at?Math.max(1,Math.min(3600,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):3600;
+      const attachment=roomAttachments.find(item=>item.message_id===msg.id)||null;
+      return {id:msg.id,
+        imageUrl:msg.image_path?(!msg.view_once||msg.sender_id===user.id?await signedImage(msg.image_path,msg.view_once?Math.min(45,remaining):remaining):''):'',
+        audioUrl:msg.audio_path?await signedAudio(msg.audio_path,remaining):'',
+        attachment,
+        fileUrl:attachment?await signedFile(attachment.file_path,remaining):''
+      };
+    }));
     const mediaById=new Map(media.map(item=>[item.id,item]));
     const pinBanner=$('chat-pin-banner');
     const visiblePins=roomPins.filter(pin=>roomMessages.some(msg=>msg.id===pin.message_id&&!msg.deleted_at));
@@ -833,7 +835,7 @@
     if(!activeRoom)return;
     const current=activeRoom.messageRetentionSeconds||0;
     const options='0 = Off, 60 = 1 minute, 3600 = 1 hour, 86400 = 1 day, 604800 = 7 days';
-    const raw=prompt('New messages kitni der baad chat se disappear hon?\\n'+options,String(current));
+    const raw=prompt('New messages kitni der baad chat se disappear hon?\n'+options,String(current));
     if(raw===null)return;
     const seconds=Number(raw);
     if(![0,60,3600,86400,604800].includes(seconds)){notify('Valid option: 0, 60, 3600, 86400 ya 604800.',true);return;}
@@ -850,7 +852,8 @@
     const {data:claimed,error}=await client.rpc('claim_view_once_message',{p_message_id:id});
     if(error){notify(error.message||'Photo unavailable hai.',true);return;}
     if(!claimed){notify('Ye view-once photo pehle open ho chuki hai.',true);await fetchMessages();return;}
-    const {data,error:urlError}=await client.storage.from('chat-images').createSignedUrl(msg.image_path,45);
+    const remaining=msg.expires_at?Math.max(1,Math.min(45,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):45;
+    const {data,error:urlError}=await client.storage.from('chat-images').createSignedUrl(msg.image_path,remaining);
     if(urlError||!data?.signedUrl){notify(urlError?.message||'Photo load nahi hui.',true);await fetchMessages();return;}
     roomMessageViews.push({message_id:id,user_id:user.id,viewed_at:new Date().toISOString()});
     const viewer=$('chat-image-viewer');const image=$('chat-image-viewer-img');
