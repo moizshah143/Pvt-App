@@ -190,7 +190,8 @@
       reasons: '100 Reasons',
       garden: 'Flower Garden',
       more: 'Aur Bhi Kuch',
-      chat: 'Private Chat'
+      chat: 'Private Chat',
+      social: 'Friends Network'
     };
 
     function switchTab(tab) {
