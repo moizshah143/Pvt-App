@@ -27,17 +27,9 @@
   <!-- App Shell -->
   <div id="app-shell">
 
-    <!-- Subtle Falling Rose Petals -->
-    <div id="petal-layer"></div>
-
-    <!-- Tiny Floating Play/Mute Button (Top-Right) -->
-    <button id="music-toggle-btn" aria-label="Toggle music" class="fixed top-4 right-4 z-50 w-10 h-10 rounded-full bg-white/90 border border-[#403451] text-[#8B5CF6] shadow-md flex items-center justify-center active:scale-90 transition" style="right: max(1rem, calc(50% - 224px));">
-      <i id="music-icon" class="fa-solid fa-music text-sm"></i>
-    </button>
-
     <!-- Toast Notification -->
     <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full bg-white/95 border border-[#403451] text-[#F5F1FF] text-xs font-bold shadow-lg flex items-center gap-2 whitespace-nowrap">
-      <i class="fa-solid fa-heart text-[#8B5CF6]"></i>
+      <i class="fa-solid fa-circle-check text-[#8B5CF6]"></i>
       <span id="toast-msg">Saved</span>
     </div>
 
@@ -50,9 +42,7 @@
       <h1 class="font-serif-soft text-5xl font-bold text-[#F5F1FF] leading-tight mb-3">
         Pvt App
       </h1>
-      <p class="text-sm text-[#AAA2BD] max-w-xs leading-relaxed mb-8">
-        Your private space to connect with friends, share moments and stay in touch.
-      </p>
+      <p class="text-sm text-[#AAA2BD] max-w-xs leading-relaxed mb-8">Your private space to connect with friends, share messages and stay in touch.</p>
       <button id="btn-enter" class="w-full max-w-xs py-4 rounded-full bg-[#8B5CF6] hover:bg-[#7544D5] text-white font-bold text-sm shadow-lg shadow-pink-200/80 active:scale-95 transition flex items-center justify-center gap-2">
         <span>Enter</span>
         <i class="fa-solid fa-arrow-right"></i>
@@ -60,124 +50,30 @@
       <p class="mt-6 text-[11px] font-medium text-[#AAA2BD]">Private chats • Your profile • Your connections</p>
     </section>
 
-    <!-- ==================== 2. PASSCODE SCREEN ==================== -->
-    <section id="passcode-screen" class="hidden relative z-10 min-h-screen flex flex-col justify-center items-center px-6 py-10 text-center view-fade">
-      <div class="soft-card w-full p-7 space-y-5">
-        <div class="w-14 h-14 mx-auto rounded-full bg-[#211C35] border border-[#403451] text-[#8B5CF6] flex items-center justify-center text-xl">
-          <i class="fa-solid fa-lock"></i>
-        </div>
-        <div>
-          <h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF]">App Lock</h2>
-          <p class="text-xs text-[#AAA2BD] mt-1">Enter your screen passcode to continue.</p>
-        </div>
-        <form id="passcode-form" class="space-y-3">
-          <input id="passcode-input" type="password" inputmode="text" autocomplete="off" placeholder="Enter your passcode" class="w-full px-4 py-3.5 rounded-2xl bg-[#10101C] border border-[#403451] text-center text-sm font-bold text-[#F5F1FF] focus:outline-none focus:ring-2 focus:ring-[#8B5CF6]" />
-          <button type="submit" class="w-full py-3.5 rounded-2xl bg-[#8B5CF6] hover:bg-[#7544D5] text-white font-bold text-sm shadow-md active:scale-95 transition">
-            Open Karo
-          </button>
-        </form>
-        <p class="text-[11px] text-[#AAA2BD]">This is an optional local screen lock, not account security.</p>
-        <button id="btn-back-welcome" class="text-xs font-semibold text-[#AAA2BD] underline">Back</button>
-      </div>
-    </section>
-
     <!-- ==================== 3. MAIN APP ==================== -->
     <div id="main-app" class="hidden relative z-10 flex-1 flex flex-col">
 
       <!-- Top App Bar -->
-      <header class="sticky top-0 z-30 bg-[#10101C]/90 backdrop-blur-md border-b border-[#403451]/60 px-4 py-3.5 flex items-center justify-between pr-16">
-        <div>
-          <h1 id="header-title" class="font-serif-soft text-2xl font-bold text-[#F5F1FF] leading-none">Pvt App</h1>
-          <p class="text-[10px] font-semibold text-[#AAA2BD] mt-0.5">Private messaging • Real connections</p>
-        </div>
-        <div class="px-3 py-1 rounded-full bg-[#211C35] border border-[#403451] text-xs font-bold text-[#F5F1FF] flex items-center gap-1.5">
-          <i class="fa-solid fa-heart text-[#8B5CF6] text-[11px]"></i>
-          <span id="top-hearts">25</span>
-        </div>
+      <header class="sticky top-0 z-30 bg-[#10101C]/90 backdrop-blur-md border-b border-[#403451]/60 px-4 py-3.5 flex items-center justify-between">
+        <div><h1 id="header-title" class="font-serif-soft text-2xl font-bold text-[#F5F1FF] leading-none">Pvt App</h1><p class="text-[10px] font-semibold text-[#AAA2BD] mt-0.5">Private messaging • Real connections</p></div>
       </header>
 
       <!-- TAB: HOME -->
       <main id="tab-home" class="app-tab content-pad space-y-5 view-fade">
-        <!-- Greeting Card -->
-        <div class="pink-card hero-glow p-5 space-y-2">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-[#AAA2BD]">YOUR PRIVATE SPACE</p>
-          <h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF]">Stay close to your people.</h2>
-          <p class="text-sm text-[#F5F1FF]/90 leading-relaxed">
-            Find friends, manage your profile and continue your private conversations — all in one place.
-          </p>
-        </div>
-
-        <section class="soft-card p-4 space-y-3">
-          <div><p class="social-kicker">QUICK ACCESS</p><h3 class="text-base font-extrabold text-white">Your connections</h3><p class="text-xs text-[#AAA2BD]">Everything important, one tap away.</p></div>
-          <div class="grid grid-cols-2 gap-2">
+        <section class="pink-card hero-glow p-6 space-y-3">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-[#C4A5FF]">PRIVATE MESSAGING</p>
+          <h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF]">Your people. Your conversations.</h2>
+          <p class="text-sm text-[#E8E1F5] leading-relaxed">Find friends, build your profile and keep every conversation in one private place.</p>
+        </section>
+        <section class="soft-card p-5 space-y-3">
+          <div><p class="social-kicker">QUICK ACCESS</p><h3 class="text-base font-extrabold text-white">Stay connected</h3><p class="text-xs text-[#AAA2BD]">Everything you need, one tap away.</p></div>
+          <div class="grid grid-cols-2 gap-3">
             <button onclick="switchTab('social')" class="more-shortcuts-button"><i class="fa-solid fa-user-group"></i><span>Find Friends</span></button>
             <button onclick="switchTab('chat')" class="more-shortcuts-button"><i class="fa-solid fa-message"></i><span>Open Chats</span></button>
-            <button onclick="switchTab('profile')" class="more-shortcuts-button"><i class="fa-solid fa-user"></i><span>My Profile</span></button>
-            <button onclick="switchTab('more')" class="more-shortcuts-button"><i class="fa-solid fa-grid-2"></i><span>More Features</span></button>
+            <button onclick="switchTab('profile')" class="more-shortcuts-button col-span-2"><i class="fa-solid fa-user"></i><span>My Profile</span></button>
           </div>
         </section>
-
-        <!-- Live Love Counter -->
-        <div class="soft-card p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-[#F5F1FF]">Saath Guzra Waqt</h3>
-            <i class="fa-solid fa-heart-pulse text-[#8B5CF6]"></i>
-          </div>
-          <label class="block text-[11px] font-semibold text-[#AAA2BD]">Start date
-            <input id="start-date-input" type="date" class="mt-1 w-full px-3 py-2 rounded-xl bg-[#10101C] border border-[#403451] text-sm text-[#F5F1FF]" aria-label="Choose start date" />
-          </label>
-          <div class="grid grid-cols-4 gap-2 text-center">
-            <div class="py-3 rounded-2xl bg-[#10101C] border border-[#403451]/70">
-              <div id="cnt-days" class="text-xl font-bold text-[#8B5CF6]">0</div>
-              <div class="text-[10px] font-semibold text-[#AAA2BD]">Days</div>
-            </div>
-            <div class="py-3 rounded-2xl bg-[#10101C] border border-[#403451]/70">
-              <div id="cnt-hours" class="text-xl font-bold text-[#8B5CF6]">00</div>
-              <div class="text-[10px] font-semibold text-[#AAA2BD]">Hrs</div>
-            </div>
-            <div class="py-3 rounded-2xl bg-[#10101C] border border-[#403451]/70">
-              <div id="cnt-mins" class="text-xl font-bold text-[#8B5CF6]">00</div>
-              <div class="text-[10px] font-semibold text-[#AAA2BD]">Min</div>
-            </div>
-            <div class="py-3 rounded-2xl bg-[#10101C] border border-[#403451]/70">
-              <div id="cnt-secs" class="text-xl font-bold text-[#8B5CF6]">00</div>
-              <div class="text-[10px] font-semibold text-[#AAA2BD]">Sec</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Daily Surprise Card -->
-        <div class="soft-card p-5 space-y-3 text-center">
-          <p class="text-xs font-bold uppercase tracking-wider text-[#AAA2BD]">Aaj Ka Chhota Note</p>
-          <p id="daily-note-text" class="text-sm text-[#F5F1FF] min-h-[42px] flex items-center justify-center font-medium">
-            Tap karo aur dekho aaj kya likha hai.
-          </p>
-          <button id="btn-daily-note" class="w-full py-3 rounded-2xl bg-[#8B5CF6] hover:bg-[#7544D5] text-white text-xs font-bold shadow active:scale-95 transition">
-            Note Kholo (+5 Hearts)
-          </button>
-        </div>
-
-        <!-- Daily Mood -->
-        <button onclick="openSheet('mood')" class="soft-card mood-shortcut w-full p-4 flex items-center justify-between text-left">
-          <span><span class="block text-[10px] uppercase tracking-wider font-bold text-[#AAA2BD]">Aaj ka mood</span><strong id="home-mood" class="text-sm text-[#F5F1FF]">Apna mood select karo</strong></span>
-          <span class="mood-orb">🌷</span>
-        </button>
-
-        <!-- Quick Stats -->
-        <div class="grid grid-cols-3 gap-3 text-center">
-          <button onclick="switchTab('reasons')" class="soft-card p-3.5 active:scale-95 transition">
-            <div id="stat-favs" class="text-xl font-bold text-[#8B5CF6]">0</div>
-            <div class="text-[10px] font-semibold text-[#AAA2BD] mt-0.5">Favorites</div>
-          </button>
-          <button onclick="openSheet('diary')" class="soft-card p-3.5 active:scale-95 transition">
-            <div id="stat-diary" class="text-xl font-bold text-[#8B5CF6]">0</div>
-            <div class="text-[10px] font-semibold text-[#AAA2BD] mt-0.5">Diary Notes</div>
-          </button>
-          <button onclick="openSheet('shop')" class="soft-card p-3.5 active:scale-95 transition">
-            <div id="stat-hearts" class="text-xl font-bold text-[#8B5CF6]">25</div>
-            <div class="text-[10px] font-semibold text-[#AAA2BD] mt-0.5">Hearts</div>
-          </button>
-        </div>
+        <button id="btn-install-app" class="chat-secondary-btn w-full hidden" type="button"><i class="fa-solid fa-download mr-2"></i>Install Pvt App</button>
       </main>
 
       <!-- TAB: PRIVATE CHAT -->
@@ -308,7 +204,7 @@
 
       <!-- TAB: PROFILE -->
       <main id="tab-profile" class="app-tab hidden content-pad space-y-4 view-fade">
-        <div class="section-heading"><p class="social-kicker">YOUR PERSONAL SPACE</p><h2 class="text-2xl font-extrabold">My Profile</h2><p class="text-sm social-muted">Manage your identity and privacy.</p></div>
+        <div class="section-heading"><p class="social-kicker">PROFILE</p><h2 class="text-2xl font-extrabold">My Profile</h2><p class="text-sm social-muted">Manage your identity and privacy.</p></div>
         <section id="social-profile-auth" class="social-panel space-y-3"><div class="social-avatar-mark"><i class="fa-solid fa-user-lock"></i></div><h3 class="text-center font-bold">Sign in to manage your profile</h3><p class="text-center text-xs social-muted">Your profile, username and settings will appear here after login.</p><button type="button" class="social-primary" onclick="switchTab('social')">Go to Friends &amp; Sign in</button></section>
         <section id="social-profile-card" class="hidden"><div class="social-profile-card">
             <div class="social-profile-top">
@@ -321,140 +217,10 @@
               <label class="social-label">Username <span class="social-muted">(3–24 letters, numbers or _)</span><input name="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" placeholder="your_username"></label>
               <label class="social-label">Bio <span class="social-muted">(up to 160 characters)</span><textarea name="bio" rows="2" maxlength="160" placeholder="A little about you…"></textarea></label>
               <label class="social-label">Profile photo<input id="social-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
-              <label class="social-toggle"><input name="is_private" type="checkbox" checked><span><strong>Private profile</strong><small>Only approved friends will be able to see your future posts.</small></span></label>
+              <label class="social-toggle"><input name="is_private" type="checkbox" checked><span><strong>Private profile</strong><small>Only approved friends can see your profile details.</small></span></label>
               <button class="social-primary" type="submit">Save profile <i class="fa-solid fa-check"></i></button>
             </form>
           </div></section>
-      </main>
-
-      <!-- TAB: LETTER -->
-      <main id="tab-letter" class="app-tab hidden content-pad space-y-6 view-fade">
-        <div class="text-center space-y-1">
-          <h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF]">Tumhare Liye Ek Khat</h2>
-          <p class="text-xs text-[#AAA2BD]">Seal par tap karo aur aaram se parho.</p>
-        </div>
-
-        <div id="envelope-trigger" class="envelope-wrap py-2 cursor-pointer">
-          <div id="envelope-box" class="envelope-box">
-            <div class="envelope-flap"></div>
-            <div class="wax-seal"><i class="fa-solid fa-heart"></i></div>
-            <div class="absolute inset-0 flex items-end justify-center pb-5 font-serif-soft text-2xl font-bold text-[#F5F1FF]">
-              Shifa Ke Naam
-            </div>
-          </div>
-        </div>
-
-        <div id="letter-paper" class="hidden blush-paper p-6 rounded-2xl space-y-4">
-          <div class="flex justify-between items-center border-b border-[#403451] pb-2">
-            <span class="font-serif-soft text-2xl font-bold text-[#8B5CF6]">Oye Mootiii,</span>
-            <span class="text-[10px] font-bold uppercase text-[#AAA2BD]">Dil se</span>
-          </div>
-          <p id="letter-body" class="font-hand text-2xl leading-relaxed text-[#F5F1FF] whitespace-pre-line min-h-[160px]"></p>
-          <div class="pt-3 border-t border-[#403451] flex items-center justify-between">
-            <span class="font-serif-soft text-xl font-bold text-[#F5F1FF]">Hamesha Tumhara</span>
-            <button id="btn-replay-letter" class="px-3.5 py-1.5 rounded-full bg-[#211C35] text-[#F5F1FF] text-xs font-bold border border-[#403451]">Phir Se</button>
-          </div>
-        </div>
-      </main>
-
-      <!-- TAB: REASONS (100 Reasons) -->
-      <main id="tab-reasons" class="app-tab hidden content-pad space-y-4 view-fade">
-        <div class="space-y-3">
-          <div class="relative">
-            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B5CF6] text-xs"></i>
-            <input id="reason-search" type="text" placeholder="Search 100 reasons..." class="w-full pl-9 pr-4 py-3 rounded-2xl bg-white border border-[#403451] text-sm text-[#F5F1FF] focus:outline-none focus:ring-2 focus:ring-[#34284A]" />
-          </div>
-          <div class="flex gap-2">
-            <button id="filter-all" class="flex-1 py-2.5 rounded-xl bg-[#8B5CF6] text-white text-xs font-bold">All (100)</button>
-            <button id="filter-fav" class="flex-1 py-2.5 rounded-xl bg-[#211C35] text-[#F5F1FF] border border-[#403451] text-xs font-bold">Favorites (<span id="fav-num">0</span>)</button>
-          </div>
-        </div>
-        <div id="reasons-list" class="space-y-2.5"></div>
-      </main>
-
-      <!-- TAB: GARDEN -->
-      <main id="tab-garden" class="app-tab hidden content-pad space-y-4 view-fade">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF] leading-none">Flower Garden</h2>
-            <p class="text-[11px] text-[#AAA2BD] mt-1">Kahin bhi tap kar ke phool lagao.</p>
-          </div>
-          <div class="flex gap-2">
-            <button id="btn-bouquet" class="px-3.5 py-2 rounded-xl bg-[#8B5CF6] text-white text-xs font-bold shadow active:scale-95 transition">Bouquet</button>
-            <button id="btn-clear-garden" class="px-3.5 py-2 rounded-xl bg-[#211C35] border border-[#403451] text-[#F5F1FF] text-xs font-bold active:scale-95 transition">Clear</button>
-          </div>
-        </div>
-        <div class="soft-card p-2">
-          <div class="relative w-full h-[60vh] max-h-[460px] rounded-xl overflow-hidden bg-gradient-to-b from-[#10101C] via-[#211C35] to-[#E6F4EA]">
-            <canvas id="garden-canvas" class="w-full h-full block touch-none"></canvas>
-          </div>
-        </div>
-      </main>
-
-      <!-- TAB: MORE -->
-      <main id="tab-more" class="app-tab hidden content-pad space-y-4 view-fade">
-        <div><p class="social-kicker">YOUR PERSONAL SPACE</p><h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF]">More Features</h2><p class="text-xs text-[#AAA2BD] mt-1">Your saved spaces and activities.</p></div><div class="grid grid-cols-3 gap-2 more-shortcuts"><button onclick="switchTab('letter')">Letter</button><button onclick="switchTab('reasons')">Reasons</button><button onclick="switchTab('garden')">Garden</button></div>
-        <div class="grid grid-cols-2 gap-3">
-          <button onclick="openSheet('openWhen')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-            <span class="text-2xl">💌</span>
-            <div class="text-sm font-bold text-[#F5F1FF]">Open When...</div>
-            <div class="text-[10px] text-[#AAA2BD]">Alag moods ke notes</div>
-          </button>
-          <button onclick="openSheet('aquarium')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-            <span class="text-2xl">🐠</span>
-            <div class="text-sm font-bold text-[#F5F1FF]">Aquarium</div>
-            <div class="text-[10px] text-[#AAA2BD]">Touch follow karti fish</div>
-          </button>
-          <button onclick="openSheet('universe')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-            <span class="text-2xl">✨</span>
-            <div class="text-sm font-bold text-[#F5F1FF]">Constellation</div>
-            <div class="text-[10px] text-[#AAA2BD]">Mootiii ke sitaray</div>
-          </button>
-          <button onclick="openSheet('gallery')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-            <span class="text-2xl">📸</span>
-            <div class="text-sm font-bold text-[#F5F1FF]">Polaroid Gallery</div>
-            <div class="text-[10px] text-[#AAA2BD]">Photos add karo</div>
-          </button>
-          <button onclick="openSheet('wall')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-            <span class="text-2xl">📌</span>
-            <div class="text-sm font-bold text-[#F5F1FF]">Memory Wall</div>
-            <div class="text-[10px] text-[#AAA2BD]">Sticky notes pinboard</div>
-          </button>
-          <button onclick="openSheet('diary')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-            <span class="text-2xl">📔</span>
-            <div class="text-sm font-bold text-[#F5F1FF]">Private Diary</div>
-            <div class="text-[10px] text-[#AAA2BD]">Sirf tumhare notes</div>
-          </button>
-          <button onclick="openSheet('quiz')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-            <span class="text-2xl">🧩</span>
-            <div class="text-sm font-bold text-[#F5F1FF]">Cute Quiz</div>
-            <div class="text-[10px] text-[#AAA2BD]">Hearts jeetne ka game</div>
-          </button>
-          <button onclick="openSheet('shop')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-            <span class="text-2xl">🎁</span>
-            <div class="text-sm font-bold text-[#F5F1FF]">Gift Shop</div>
-            <div class="text-[10px] text-[#AAA2BD]">Surprise box & gifts</div>
-          </button>
-          <button onclick="openSheet('timeline')" class="soft-card p-4 text-left space-y-2 col-span-2 flex items-center gap-3 active:scale-95 transition">
-            <span class="text-2xl">📅</span>
-            <div>
-              <div class="text-sm font-bold text-[#F5F1FF]">Timeline & Special Days</div>
-              <div class="text-[10px] text-[#AAA2BD]">Hamari kahani aur calendar</div>
-            </div>
-          </button>
-        </div>
-        <button onclick="openSheet('mood')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-          <span class="text-2xl">🌈</span><div class="text-sm font-bold text-[#F5F1FF]">Mood Garden</div><div class="text-[10px] text-[#AAA2BD]">Daily mood journal</div>
-        </button>
-        <button onclick="openSheet('settings')" class="soft-card p-4 text-left space-y-2 active:scale-95 transition">
-          <span class="text-2xl">⚙️</span><div class="text-sm font-bold text-[#F5F1FF]">Settings & Backup</div><div class="text-[10px] text-[#AAA2BD]">Themes, export and restore</div>
-        </button>
-        <button id="btn-install-app" class="soft-card p-4 text-left space-y-2 active:scale-95 transition col-span-2 hidden">
-          <span class="text-2xl">📲</span><div class="text-sm font-bold text-[#F5F1FF]">Install Pvt App</div><div class="text-[10px] text-[#AAA2BD]">Add it to your home screen</div>
-        </button>
-        <button id="btn-lock-app" class="w-full py-3 rounded-2xl bg-[#211C35] border border-[#403451] text-[#F5F1FF] text-xs font-bold mt-2">
-          <i class="fa-solid fa-lock mr-1"></i> Screen Lock (Casual)
-        </button>
       </main>
 
       <!-- Fixed Bottom Navigation Bar -->
@@ -472,16 +238,7 @@
     </div>
     <div id="chat-image-viewer" class="hidden" role="dialog" aria-modal="true" aria-label="Image preview"><button id="chat-image-viewer-close" aria-label="Close image"><i class="fa-solid fa-xmark"></i></button><img id="chat-image-viewer-img" alt="Shared image full view"></div>
 
-    <!-- Reusable Slide-Up Sheet Container -->
-    <div id="sheet-root" class="hidden sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <div class="sheet-panel" tabindex="-1">
-        <div class="w-10 h-1 bg-[#403451] rounded-full mx-auto mb-3"></div>
-        <div class="flex items-center justify-between mb-4">
-          <h3 id="sheet-title" class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Title</h3>
-          <button id="sheet-close" aria-label="Close dialog" class="w-8 h-8 rounded-full bg-[#211C35] text-[#F5F1FF] flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div id="sheet-content"></div>
-      </div>
+
     </div>
 
   </div>
