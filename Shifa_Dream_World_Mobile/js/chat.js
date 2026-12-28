@@ -193,6 +193,9 @@
     await renderMessages();
   }
   async function openRoom(id) {
+    replyingTo=null; searchTerm='';
+    const search=$('chat-search-input'); if(search) search.value='';
+    renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
     renderRooms();
     $('chat-no-room')?.classList.add('hidden');
@@ -271,7 +274,10 @@
     if(!activeRoom||!confirm('Sirf aapki screen se purani chat hide hogi. Doosre member ki chat safe rahegi. Continue?')) return;
     const {error}=await client.rpc('clear_private_chat_history',{p_room_id:activeRoom.id});
     if(error){notify(error.message,true);return;}
-    activeRoom.hiddenBefore=new Date().toISOString();
+    const {data:membership,error:readError}=await client.from('room_members').select('hidden_before').eq('room_id',activeRoom.id).eq('user_id',user.id).single();
+    if(readError){notify(readError.message,true);return;}
+    activeRoom.hiddenBefore=membership.hidden_before;
+    const room=roomList.find(item=>item.id===activeRoom.id); if(room) room.hiddenBefore=membership.hidden_before;
     replyingTo=null;renderReplyComposer();await fetchMessages();notify('Aapki chat history clear ho gayi.');
   }
   async function deleteMessage(id) {
