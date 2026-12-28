@@ -22,6 +22,7 @@
   let roomAttachments = [];
   let roomBookmarks = [];
   let roomPins = [];
+  let selectedMessageIds = new Set();
   let senderProfiles = new Map();
   let sending = false;
   let searchTerm = '';
@@ -387,6 +388,9 @@
       const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'';
       const deleteButton=mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'';
+      const selectable=mine&&!msg.deleted_at;
+      const selected=selectedMessageIds.has(msg.id);
+      const selectButton=selectable?'<button type="button" class="chat-select-message '+(selected?'active':'')+'" data-select-message="'+safe(msg.id)+'" aria-label="Select message"><i class="fa-'+(selected?'solid':'regular')+' fa-square-check"></i></button>':'';
       const bookmarked=roomBookmarks.some(item=>item.message_id===msg.id&&item.user_id===user.id);
       const pinned=visiblePins.some(item=>item.message_id===msg.id);
       const bookmarkButton=!msg.deleted_at?'<button type="button" class="chat-save-message '+(bookmarked?'active':'')+'" data-bookmark="'+safe(msg.id)+'" aria-label="'+(bookmarked?'Remove saved message':'Save message')+'" title="'+(bookmarked?'Saved':'Save message')+'"><i class="fa-'+(bookmarked?'solid':'regular')+' fa-bookmark"></i></button>':'';
@@ -397,7 +401,7 @@
         const active=matches.some(item=>item.user_id===user.id);
         return '<button type="button" class="chat-reaction-chip '+(active?'active':'')+'" data-react="'+safe(msg.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'">'+emoji+(matches.length?' <span>'+matches.length+'</span>':'')+'</button>';
       }).join('')+'</div>':'';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+editButton+deleteButton+bookmarkButton+pinButton+'</div>'+reactionMarkup+'</div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+editButton+deleteButton+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
   }
@@ -682,6 +686,31 @@
     window.pvtPush?.send('chat_message',{room_id:target.id});
     notify('Message forward ho gaya.');
   }
+  function renderSelectionToolbar(){
+    let bar=$('chat-selection-toolbar');
+    if(!bar&&messagesEl?.parentElement){bar=document.createElement('div');bar.id='chat-selection-toolbar';bar.className='chat-selection-toolbar hidden';messagesEl.parentElement.insertBefore(bar,messagesEl);}
+    if(!bar)return;
+    const count=selectedMessageIds.size;
+    bar.classList.toggle('hidden',count===0);
+    bar.innerHTML=count?'<strong>'+count+' selected</strong><button type="button" data-selection-clear>Cancel</button><button type="button" data-selection-delete><i class="fa-solid fa-trash"></i> Delete selected</button>':'';
+  }
+  async function bulkDeleteSelected(){
+    const ids=[...selectedMessageIds];
+    const owned=ids.map(id=>roomMessages.find(m=>m.id===id)).filter(m=>m&&m.sender_id===user.id&&!m.deleted_at);
+    if(!owned.length)return;
+    if(!confirm(owned.length+' selected message(s) ko delete karna hai?'))return;
+    for(const msg of owned){
+      const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null}).eq('id',msg.id).eq('sender_id',user.id);
+      if(error){notify('Kuch messages delete nahi huay: '+error.message,true);break;}
+      if(msg.image_path)await client.storage.from('chat-images').remove([msg.image_path]);
+      if(msg.audio_path)await client.storage.from('chat-audio').remove([msg.audio_path]);
+      for(const file of roomAttachments.filter(x=>x.message_id===msg.id&&x.user_id===user.id)){
+        await client.storage.from('chat-files').remove([file.file_path]);
+        await client.from('chat_message_attachments').delete().eq('id',file.id).eq('user_id',user.id);
+      }
+    }
+    selectedMessageIds.clear();renderSelectionToolbar();await fetchMessages();notify('Selected messages delete ho gaye.');
+  }
   async function toggleBookmark(messageId) {
     if(!user||!activeRoom||!messageId)return;
     const existing=roomBookmarks.find(item=>item.message_id===messageId&&item.user_id===user.id);
@@ -876,7 +905,9 @@
     const pinBanner=document.createElement('div');pinBanner.id='chat-pin-banner';pinBanner.className='chat-pin-banner hidden';
     messagesEl?.parentElement?.insertBefore(pinBanner,messagesEl);
     pinBanner.addEventListener('click',e=>{const b=e.target.closest('[data-pin-jump]');if(b)jumpToPinned(b.dataset.pinJump);});
+    const selectionToolbar=document.createElement('div');selectionToolbar.id='chat-selection-toolbar';selectionToolbar.className='chat-selection-toolbar hidden';messagesEl?.parentElement?.insertBefore(selectionToolbar,messagesEl);selectionToolbar.addEventListener('click',e=>{if(e.target.closest('[data-selection-clear]')){selectedMessageIds.clear();renderSelectionToolbar();renderMessages();}if(e.target.closest('[data-selection-delete]'))bulkDeleteSelected();});
     messagesEl?.addEventListener('click',e=>{
+      const select=e.target.closest('[data-select-message]');if(select){const id=select.dataset.selectMessage;selectedMessageIds.has(id)?selectedMessageIds.delete(id):selectedMessageIds.add(id);renderSelectionToolbar();renderMessages();return;}
       const forward=e.target.closest('[data-forward]');if(forward){forwardMessage(forward.dataset.forward);return;}
       const bookmark=e.target.closest('[data-bookmark]');if(bookmark){toggleBookmark(bookmark.dataset.bookmark);return;}
       const pin=e.target.closest('[data-pin]');if(pin){togglePin(pin.dataset.pin);return;}
