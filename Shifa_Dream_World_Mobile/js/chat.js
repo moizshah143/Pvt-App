@@ -20,6 +20,8 @@
   let roomMessages = [];
   let roomReactions = [];
   let roomAttachments = [];
+  let roomBookmarks = [];
+  let roomPins = [];
   let senderProfiles = new Map();
   let sending = false;
   let searchTerm = '';
@@ -349,6 +351,14 @@
         ? await signedFile(roomAttachments.find(item=>item.message_id===msg.id).file_path) : ''
     })));
     const mediaById=new Map(media.map(item=>[item.id,item]));
+    const pinBanner=$('chat-pin-banner');
+    const visiblePins=roomPins.filter(pin=>roomMessages.some(msg=>msg.id===pin.message_id&&!msg.deleted_at));
+    if(pinBanner){
+      const pinned=visiblePins[0];
+      const pinnedMessage=pinned&&roomMessages.find(msg=>msg.id===pinned.message_id);
+      pinBanner.classList.toggle('hidden',!pinnedMessage);
+      pinBanner.innerHTML=pinnedMessage?'<span class="chat-pin-banner-icon"><i class="fa-solid fa-thumbtack"></i></span><span class="chat-pin-banner-copy"><strong>Pinned message</strong><small>'+safe((pinnedMessage.body||pinnedMessage.caption||(pinnedMessage.image_path?'Photo':pinnedMessage.audio_path?'Voice message':'Attachment')).slice(0,90))+'</small></span><button type="button" data-pin-jump="'+safe(pinnedMessage.id)+'">View</button>':'';
+    }
     let lastDay='';
     const visibleMessages=searchTerm?roomMessages.filter(msg=>(msg.body||'').toLocaleLowerCase().includes(searchTerm)||(msg.caption||'').toLocaleLowerCase().includes(searchTerm)):roomMessages;
     messagesEl.innerHTML=visibleMessages.map(msg=>{
@@ -375,13 +385,17 @@
       const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'';
       const deleteButton=mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'';
+      const bookmarked=roomBookmarks.some(item=>item.message_id===msg.id&&item.user_id===user.id);
+      const pinned=visiblePins.some(item=>item.message_id===msg.id);
+      const bookmarkButton=!msg.deleted_at?'<button type="button" class="chat-save-message '+(bookmarked?'active':'')+'" data-bookmark="'+safe(msg.id)+'" aria-label="'+(bookmarked?'Remove saved message':'Save message')+'" title="'+(bookmarked?'Saved':'Save message')+'"><i class="fa-'+(bookmarked?'solid':'regular')+' fa-bookmark"></i></button>':'';
+      const pinButton=!msg.deleted_at?'<button type="button" class="chat-pin-message '+(pinned?'active':'')+'" data-pin="'+safe(msg.id)+'" aria-label="'+(pinned?'Unpin message':'Pin message')+'" title="'+(pinned?'Unpin':'Pin message')+'"><i class="fa-solid fa-thumbtack"></i></button>':'';
       const reactions=roomReactions.filter(item=>item.message_id===msg.id);
       const reactionMarkup=!msg.deleted_at?'<div class="chat-reaction-row">'+['❤️','😂','👍','😮','🎉'].map(emoji=>{
         const matches=reactions.filter(item=>item.emoji===emoji);
         const active=matches.some(item=>item.user_id===user.id);
         return '<button type="button" class="chat-reaction-chip '+(active?'active':'')+'" data-react="'+safe(msg.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'">'+emoji+(matches.length?' <span>'+matches.length+'</span>':'')+'</button>';
       }).join('')+'</div>':'';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+replyButton+editButton+deleteButton+'</div>'+reactionMarkup+'</div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt +replyButton+editButton+deleteButton+bookmarkButton+pinButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
   }
@@ -400,6 +414,10 @@
       .select('id,message_id,user_id,file_path,file_name,file_size,mime_type').eq('room_id',activeRoom.id);
     if(attachmentError){console.warn('Chat attachments:',attachmentError.message);roomAttachments=[];}
     else roomAttachments=attachments||[];
+    const {data:bookmarks,error:bookmarkError}=await client.from('chat_message_bookmarks').select('id,message_id,user_id').eq('room_id',activeRoom.id).eq('user_id',user.id);
+    if(bookmarkError){console.warn('Message bookmarks:',bookmarkError.message);roomBookmarks=[];}else roomBookmarks=bookmarks||[];
+    const {data:pins,error:pinError}=await client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',activeRoom.id).order('created_at',{ascending:false});
+    if(pinError){console.warn('Room pins:',pinError.message);roomPins=[];}else roomPins=pins||[];
     senderProfiles=new Map();
     if(activeRoom.roomType==='group'){
       const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
@@ -423,6 +441,8 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'room_members',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadRoomReadState();if(activeRoom?.roomType==='group')await loadGroupDetails();await loadRooms();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_bookmarks',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
         if(who && who!==user.id && payload.payload?.stopped){typingUsers.delete(who);$('chat-typing').textContent=typingUsers.size?'Typing…':'';}
@@ -644,6 +664,31 @@
     if(result.error){notify(result.error.message||'Reaction save nahi hui.',true);return;}
     await fetchMessages();
   }
+  async function toggleBookmark(messageId) {
+    if(!user||!activeRoom||!messageId)return;
+    const existing=roomBookmarks.find(item=>item.message_id===messageId&&item.user_id===user.id);
+    const result=existing
+      ? await client.from('chat_message_bookmarks').delete().eq('id',existing.id).eq('user_id',user.id)
+      : await client.from('chat_message_bookmarks').insert({message_id:messageId,room_id:activeRoom.id,user_id:user.id});
+    if(result.error){notify(result.error.message||'Bookmark update nahi hua.',true);return;}
+    await fetchMessages();
+  }
+  async function togglePin(messageId) {
+    if(!user||!activeRoom||!messageId)return;
+    const existing=roomPins.find(item=>item.message_id===messageId);
+    const result=existing
+      ? await client.from('chat_room_pins').delete().eq('id',existing.id)
+      : await client.from('chat_room_pins').insert({message_id:messageId,room_id:activeRoom.id,pinned_by:user.id});
+    if(result.error){notify(result.error.message||'Pin update nahi hua.',true);return;}
+    await fetchMessages();
+    notify(existing?'Message unpin ho gaya.':'Message pin ho gaya.');
+  }
+  function jumpToPinned(messageId){
+    const target=messagesEl?.querySelector('[data-message="'+CSS.escape(messageId)+'"]');
+    target?.scrollIntoView({behavior:'smooth',block:'center'});
+    target?.classList.add('chat-message-highlight');
+    setTimeout(()=>target?.classList.remove('chat-message-highlight'),1300);
+  }
   async function editMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
     if(!msg||msg.sender_id!==user.id||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===id)||msg.deleted_at) return;
@@ -810,7 +855,12 @@
     });
     $('chat-image-cancel')?.addEventListener('click',()=>{$('chat-image-preview-wrap').classList.add('hidden');$('chat-image-input').value='';});
     $('chat-image-send')?.addEventListener('click',()=>sendImage($('chat-image-input').files?.[0],$('chat-image-caption').value.trim()));
+    const pinBanner=document.createElement('div');pinBanner.id='chat-pin-banner';pinBanner.className='chat-pin-banner hidden';
+    messagesEl?.parentElement?.insertBefore(pinBanner,messagesEl);
+    pinBanner.addEventListener('click',e=>{const b=e.target.closest('[data-pin-jump]');if(b)jumpToPinned(b.dataset.pinJump);});
     messagesEl?.addEventListener('click',e=>{
+      const bookmark=e.target.closest('[data-bookmark]');if(bookmark){toggleBookmark(bookmark.dataset.bookmark);return;}
+      const pin=e.target.closest('[data-pin]');if(pin){togglePin(pin.dataset.pin);return;}
       const reaction=e.target.closest('[data-react]');
       if(reaction){toggleReaction(reaction.dataset.react,reaction.dataset.emoji);return;}
       const reply=e.target.closest('[data-reply]');if(reply){startReply(reply.dataset.reply);return;}
