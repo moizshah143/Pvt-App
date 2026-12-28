@@ -120,13 +120,13 @@
       const ids=data.map(f=>f.user_low===user.id?f.user_high:f.user_low);
       const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
       if(profileError)throw profileError;
-      out.innerHTML=people.map(p=>'<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username)+'</span></div><button class="social-action secondary" data-remove="'+safe(p.user_id)+'">Remove</button></article>').join('');
+      out.innerHTML=people.map(p=>'<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-chat-friend="'+safe(p.user_id)+'" data-chat-name="'+safe(p.display_name||p.username||'Friend')+'"><i class="fa-solid fa-message"></i> Chat</button><button class="social-action secondary" data-remove="'+safe(p.user_id)+'">Remove</button></article>').join('');
     }catch(error){out.innerHTML='<p class="social-empty">Friends load nahi huay: '+safe(error.message)+'</p>';}
   }
   async function removeFriend(id){
     if(!confirm('Is friend ko remove karna hai?'))return;
     const {error}=await client.rpc('remove_friend',{p_user_id:id});
-    if(error)notice(error.message,true);else{notice('Friend remove ho gaya.');await loadFriends();await loadProfile();}
+    if(error)notice(error.message,true);else{window.dispatchEvent(new CustomEvent('pvt:friend-removed',{detail:{userId:id}}));notice('Friend remove ho gaya. Chat access bhi band kar diya gaya.');await loadFriends();await loadProfile();}
   }
   async function authSubmit(event){
     event.preventDefault();const form=event.currentTarget;const button=form.querySelector('button[type=submit]');button.disabled=true;
@@ -165,6 +165,7 @@
       const add=e.target.closest('[data-add]');if(add)sendRequest(add.dataset.add);
       const accept=e.target.closest('[data-accept]');if(accept)acceptRequest(accept.dataset.accept);
       const reject=e.target.closest('[data-reject]');if(reject)rejectRequest(reject.dataset.reject);
+      const chatFriend=e.target.closest('[data-chat-friend]');if(chatFriend)window.dispatchEvent(new CustomEvent('pvt:open-friend-chat',{detail:{userId:chatFriend.dataset.chatFriend,name:chatFriend.dataset.chatName||'Friend'}}));
       const remove=e.target.closest('[data-remove]');if(remove)removeFriend(remove.dataset.remove);
     });
     client.auth.getSession().then(({data})=>onSession(data.session));
