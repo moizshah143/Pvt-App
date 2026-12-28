@@ -18,6 +18,7 @@
   let typingUsers = new Set();
   let roomMessages = [];
   let roomReactions = [];
+  let roomAttachments = [];
   let senderProfiles = new Map();
   let sending = false;
   let searchTerm = '';
@@ -286,6 +287,15 @@
     const {data,error}=await client.storage.from('chat-audio').createSignedUrl(path,3600);
     return error ? '' : data.signedUrl;
   }
+  async function signedFile(path) {
+    const {data,error}=await client.storage.from('chat-files').createSignedUrl(path,3600);
+    return error ? '' : data.signedUrl;
+  }
+  function fileSizeLabel(bytes) {
+    if(bytes<1024) return bytes+' B';
+    if(bytes<1048576) return (bytes/1024).toFixed(1)+' KB';
+    return (bytes/1048576).toFixed(1)+' MB';
+  }
   function audioDurationLabel(milliseconds) {
     const seconds=Math.max(0,Math.ceil((milliseconds||0)/1000));
     return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
@@ -297,7 +307,10 @@
     const media=await Promise.all(roomMessages.map(async msg=>({
       id:msg.id,
       imageUrl:msg.image_path?await signedImage(msg.image_path):'',
-      audioUrl:msg.audio_path?await signedAudio(msg.audio_path):''
+      audioUrl:msg.audio_path?await signedAudio(msg.audio_path):'',
+      attachment:roomAttachments.find(item=>item.message_id===msg.id)||null,
+      fileUrl:roomAttachments.find(item=>item.message_id===msg.id)
+        ? await signedFile(roomAttachments.find(item=>item.message_id===msg.id).file_path) : ''
     })));
     const mediaById=new Map(media.map(item=>[item.id,item]));
     let lastDay='';
@@ -317,7 +330,9 @@
           ? '<img class="chat-image" src="'+safe(mediaItem.imageUrl||'')+'" alt="Shared image" loading="lazy" data-image-view="'+safe(msg.id)+'">'+(msg.caption?'<p class="chat-caption">'+safe(msg.caption)+'</p>':'')
           : msg.audio_path
             ? '<div class="chat-audio-player"><div class="chat-audio-label"><i class="fa-solid fa-microphone"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small></div><audio controls preload="none" src="'+safe(mediaItem.audioUrl||'')+'" aria-label="Voice message audio"></audio></div>'
-            : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>');
+            : mediaItem.attachment
+              ? '<a class="chat-file-card" href="'+safe(mediaItem.fileUrl||'#')+'" target="_blank" rel="noopener noreferrer" download="'+safe(mediaItem.attachment.file_name)+'"><span class="chat-file-icon"><i class="fa-solid fa-file-arrow-down"></i></span><span class="chat-file-details"><strong>'+safe(mediaItem.attachment.file_name)+'</strong><small>'+safe(fileSizeLabel(mediaItem.attachment.file_size))+' · '+safe(mediaItem.attachment.mime_type)+'</small></span><i class="fa-solid fa-download chat-file-download"></i></a>'
+              : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>');
       const senderLabel=activeRoom.roomType==='group'&&!mine&&!msg.deleted_at?'<span class="chat-sender-name">'+safe(sender?.display_name||sender?.username||'Group member')+'</span>':'';
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
@@ -345,6 +360,10 @@
       .select('id,message_id,user_id,emoji').eq('room_id',activeRoom.id);
     if(reactionError){console.warn('Message reactions:',reactionError.message);roomReactions=[];}
     else roomReactions=reactions||[];
+    const {data:attachments,error:attachmentError}=await client.from('chat_message_attachments')
+      .select('id,message_id,user_id,file_path,file_name,file_size,mime_type').eq('room_id',activeRoom.id);
+    if(attachmentError){console.warn('Chat attachments:',attachmentError.message);roomAttachments=[];}
+    else roomAttachments=attachments||[];
     senderProfiles=new Map();
     if(activeRoom.roomType==='group'){
       const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
@@ -534,6 +553,49 @@
     }catch(error){notify(error.message,true);}
     finally{setStatus('Messages are private to this room');}
   }
+  async function sendDocument(file) {
+    if(!activeRoom||!file||sending) return;
+    const allowedTypes=[
+      'application/pdf','application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'text/plain','text/csv','application/zip'
+    ];
+    if(!allowedTypes.includes(file.type)){notify('PDF, Word, Excel, PowerPoint, TXT, CSV ya ZIP file choose karo.',true);return;}
+    if(file.size<1||file.size>10*1024*1024){notify('File 10 MB se chhoti honi chahiye.',true);return;}
+    sending=true;
+    const input=$('chat-file-input'), sendButton=$('chat-send-btn');
+    if(sendButton) sendButton.disabled=true;
+    const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,10)||'file';
+    const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    setStatus('Document uploading…');
+    let messageId=null;
+    try{
+      const {error:uploadError}=await client.storage.from('chat-files').upload(path,file,{contentType:file.type,upsert:false});
+      if(uploadError) throw uploadError;
+      const {data:sentMessage,error:messageError}=await client.from('chat_messages')
+        .insert({room_id:activeRoom.id,sender_id:user.id,body:'📎 Shared a file',reply_to:replyingTo?.id||null})
+        .select('id').single();
+      if(messageError){await client.storage.from('chat-files').remove([path]);throw messageError;}
+      messageId=sentMessage.id;
+      const {error:attachmentError}=await client.from('chat_message_attachments').insert({
+        message_id:messageId,room_id:activeRoom.id,user_id:user.id,file_path:path,
+        file_name:file.name,file_size:file.size,mime_type:file.type
+      });
+      if(attachmentError){
+        await client.from('chat_messages').delete().eq('id',messageId).eq('sender_id',user.id);
+        await client.storage.from('chat-files').remove([path]);
+        throw attachmentError;
+      }
+      window.pvtPush?.send('chat_message',{message_id:messageId});
+      replyingTo=null;renderReplyComposer();
+      if(input) input.value='';
+      await fetchMessages();
+      notify('Document send ho gaya.');
+    }catch(error){notify(error.message||'Document send nahi hua.',true);}
+    finally{sending=false;if(sendButton)sendButton.disabled=false;setStatus('Messages are private to this room');}
+  }
   async function toggleReaction(messageId,emoji) {
     if(!user||!activeRoom||!messageId||!['❤️','😂','👍','😮','🎉'].includes(emoji)) return;
     const existing=roomReactions.find(item=>item.message_id===messageId&&item.user_id===user.id&&item.emoji===emoji);
@@ -690,6 +752,10 @@
     $('chat-message-input')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
     $('chat-message-input')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';updateTyping();});
     $('chat-message-input')?.addEventListener('blur',()=>{if(messageChannel)messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user?.id,stopped:true}});});
+    $('chat-file-input')?.addEventListener('change',e=>{
+      const file=e.target.files?.[0];
+      if(file) sendDocument(file);
+    });
     $('chat-image-input')?.addEventListener('change',e=>{
       const file=e.target.files?.[0];if(!file)return;
       if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);e.target.value='';return;}
