@@ -972,3 +972,22 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-group-modal.hidden{display:none!important}
 
 .chat-sender-name{display:block;margin:0 0 5px;color:#C4A5FF;font-size:10px;font-weight:900;letter-spacing:.02em}.chat-avatar{overflow:hidden}
+
+/* PHASE 4.1 — PRIVATE VOICE MESSAGES */
+.chat-voice-record{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border:1px solid rgba(196,165,255,.22);border-radius:14px;background:rgba(139,92,246,.14);color:#C4A5FF}
+.chat-voice-record.is-recording{background:rgba(240,165,213,.18);border-color:#F0A5D5;color:#F0A5D5;animation:voicePulse 1.2s ease-in-out infinite}
+@keyframes voicePulse{50%{box-shadow:0 0 0 6px rgba(240,165,213,.10)}}
+.chat-voice-recording,.chat-voice-preview-wrap{display:flex;align-items:center;gap:9px;margin:0 10px 10px;padding:11px 12px;border:1px solid rgba(196,165,255,.18);border-radius:15px;background:rgba(16,16,28,.82);color:#E8DEFF;font-size:11px}
+.chat-voice-recording span{flex:1;font-weight:800;color:#F0A5D5}
+.chat-voice-recording button,.chat-voice-preview-wrap button{font-size:10px;padding:8px 10px}
+.chat-voice-preview-main{display:flex;align-items:center;gap:8px;color:#C4A5FF;font-size:11px;font-weight:800;white-space:nowrap}
+.chat-voice-preview-main span{display:grid;gap:2px}
+.chat-voice-preview-main small{font-size:9px;color:#A9A1BB}
+.chat-voice-preview-wrap audio{min-width:0;flex:1;height:34px;max-width:190px}
+.chat-audio-player{display:grid;gap:8px;min-width:min(240px,65vw);padding:10px;border-radius:14px;background:rgba(16,16,28,.2)}
+.chat-audio-label{display:flex;align-items:center;gap:7px;color:#EDE5FF;font-size:11px;font-weight:800}
+.chat-audio-label i{color:#C4A5FF}
+.chat-audio-label small{margin-left:auto;color:#D5C6F0;font-size:10px;font-variant-numeric:tabular-nums}
+.chat-audio-player audio{width:100%;height:34px;max-width:260px}
+.chat-message.theirs .chat-audio-player{background:rgba(16,16,28,.45)}
+@media(max-width:420px){.chat-voice-preview-wrap{flex-wrap:wrap}.chat-voice-preview-wrap audio{order:2;flex-basis:100%;max-width:none}.chat-voice-preview-main{flex:1}}
