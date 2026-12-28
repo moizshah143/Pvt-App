@@ -170,6 +170,71 @@
         </div>
       </main>
 
+      <!-- TAB: PRIVATE CHAT -->
+      <main id="tab-chat" class="app-tab hidden content-pad space-y-4 view-fade">
+        <div class="chat-heading">
+          <div><p class="chat-eyebrow">A PRIVATE CORNER</p><h2 class="font-serif-soft text-3xl font-bold text-[#7A4458]">Private Chat</h2><p class="text-xs text-[#A66E83]">A room for two • Secure access</p></div>
+          <div class="chat-heading-icon">✿</div>
+        </div>
+        <div id="chat-error" class="chat-alert hidden" role="status"></div>
+
+        <section id="chat-auth" class="chat-glass-card p-5 space-y-4">
+          <div class="chat-auth-mark"><i class="fa-solid fa-lock"></i></div>
+          <div class="text-center"><h3 class="font-serif-soft text-2xl font-bold text-[#7A4458]">Welcome to your chat</h3><p class="text-xs text-[#A66E83] mt-1">Sign in or create an account to continue.</p></div>
+          <form id="chat-signin-form" class="space-y-3" data-mode="signin">
+            <label class="chat-label">Email<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com" class="chat-input"></label>
+            <label class="chat-label">Password<input name="password" type="password" autocomplete="current-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label>
+            <button type="submit" class="chat-primary-btn w-full">Sign in <i class="fa-solid fa-arrow-right ml-1"></i></button>
+            <p class="text-center text-xs text-[#A66E83]">New here? <button id="chat-show-signup" type="button" class="font-bold underline">Create account</button></p>
+          </form>
+          <form id="chat-signup-form" class="hidden space-y-3" data-mode="signup">
+            <label class="chat-label">Email<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com" class="chat-input"></label>
+            <label class="chat-label">Password<input name="password" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label>
+            <button type="submit" class="chat-primary-btn w-full">Create account <i class="fa-solid fa-sparkles ml-1"></i></button>
+            <p class="text-center text-xs text-[#A66E83]">Already registered? <button id="chat-show-signin" type="button" class="font-bold underline">Sign in</button></p>
+          </form>
+          <p class="chat-footnote"><i class="fa-solid fa-shield-halved mr-1"></i> Your chat is separate from your local diary and gallery.</p>
+        </section>
+
+        <section id="chat-room-panel" class="hidden space-y-3">
+          <div id="chat-user-bar" class="chat-glass-card p-3 flex items-center justify-between">
+            <div class="min-w-0"><p class="text-[10px] uppercase tracking-wider text-[#A66E83] font-bold">Signed in</p><p id="chat-user-email" class="text-xs font-bold text-[#7A4458] truncate"></p></div>
+            <button id="chat-signout" class="chat-quiet-btn"><i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Sign out</button>
+          </div>
+          <div class="chat-glass-card p-4 space-y-3">
+            <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-[#7A4458]">Your private rooms</h3><span class="chat-count-pill">MAX 2</span></div>
+            <div id="chat-room-list" class="space-y-2"></div>
+            <button id="chat-create-room" class="chat-primary-btn w-full"><i class="fa-solid fa-plus mr-1"></i> Create private room</button>
+            <div class="chat-join-row"><input id="chat-join-code" class="chat-input" maxlength="20" autocomplete="off" placeholder="Enter invite code"><button id="chat-join-room" class="chat-secondary-btn">Join</button></div>
+            <div id="chat-invite-card" class="hidden chat-invite-card"><div><p class="text-[10px] uppercase tracking-wider font-bold text-[#A66E83]">Your invite code</p><strong id="chat-invite-code" class="text-lg tracking-[0.18em] text-[#7A4458]"></strong></div><button id="chat-copy-invite" class="chat-copy-btn"><i class="fa-regular fa-copy"></i> Copy</button></div>
+          </div>
+
+          <div id="chat-no-room" class="chat-glass-card p-7 text-center space-y-2">
+            <div class="text-4xl">💌</div><h3 class="font-serif-soft text-2xl font-bold text-[#7A4458]">Your room is waiting</h3><p class="text-xs text-[#A66E83]">Create a private room or enter an invite code to join one.</p>
+          </div>
+
+          <section id="chat-conversation" class="hidden chat-glass-card chat-conversation">
+            <header class="chat-conversation-head"><div class="chat-avatar">✿</div><div class="min-w-0 flex-1"><strong class="block text-sm text-[#7A4458]">Private conversation</strong><span id="chat-presence" class="block text-[10px] text-[#A66E83]">Private room</span></div><span class="chat-lock-tag"><i class="fa-solid fa-lock"></i> PRIVATE</span></header>
+            <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+            <div id="chat-typing" class="chat-typing" aria-live="polite"></div>
+            <div id="chat-status" class="chat-status">Messages are private to this room</div>
+            <div class="chat-composer">
+              <label class="chat-attach-btn" for="chat-image-input" title="Share image"><i class="fa-regular fa-image"></i></label>
+              <textarea id="chat-message-input" rows="1" maxlength="4000" placeholder="Write a message…" aria-label="Message"></textarea>
+              <button id="chat-send-btn" class="chat-send-btn" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+            <input id="chat-image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
+            <div id="chat-image-preview-wrap" class="hidden chat-image-preview-wrap">
+              <img id="chat-image-preview" alt="Image preview">
+              <div class="flex-1 min-w-0"><input id="chat-image-caption" maxlength="500" class="chat-input" placeholder="Add a caption (optional)"></div>
+              <button id="chat-image-cancel" class="chat-quiet-btn" aria-label="Cancel image"><i class="fa-solid fa-xmark"></i></button>
+              <button id="chat-image-send" class="chat-primary-btn">Send</button>
+            </div>
+            <p class="chat-footnote px-3 pb-3">Images: JPG, PNG, WEBP or GIF • up to 5 MB</p>
+          </section>
+        </section>
+      </main>
+
       <!-- TAB: LETTER -->
       <main id="tab-letter" class="app-tab hidden content-pad space-y-6 view-fade">
         <div class="text-center space-y-1">
@@ -304,7 +369,7 @@
       <nav id="bottom-nav">
         <button class="bnav-btn active" data-tab="home"><i class="fa-solid fa-house"></i><span>Home</span></button>
         <button class="bnav-btn" data-tab="letter"><i class="fa-solid fa-envelope-open-text"></i><span>Letter</span></button>
-        <button class="bnav-btn" data-tab="reasons"><i class="fa-solid fa-heart"></i><span>Reasons</span></button>
+        <button class="bnav-btn" data-tab="chat"><i class="fa-solid fa-comments"></i><span>Chat</span></button>\n        <button class="bnav-btn" data-tab="reasons"><i class="fa-solid fa-heart"></i><span>Reasons</span></button>
         <button class="bnav-btn" data-tab="garden"><i class="fa-solid fa-seedling"></i><span>Garden</span></button>
         <button class="bnav-btn" data-tab="more"><i class="fa-solid fa-grid-2"></i><i class="fa-solid fa-table-cells-large"></i><span>More</span></button>
       </nav>
@@ -324,6 +389,6 @@
 
   </div>
 
-  <script src="js/app.js" defer></script>
+  <script src="js/app.js" defer></script>\n  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>\n  <script src="js/chat.js" defer></script>
 </body>
 </html>
