@@ -117,12 +117,18 @@
           <div class="chat-glass-card p-4 space-y-3">
             <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-[#F5F1FF]">Your private rooms</h3><span class="chat-count-pill">MAX 2</span></div>
             <div id="chat-room-list" class="space-y-2"></div>
+            <button id="chat-open-saved" type="button" class="chat-secondary-btn w-full"><i class="fa-solid fa-bookmark mr-2"></i> Saved Messages</button>
             <button id="chat-create-room" class="chat-primary-btn w-full"><i class="fa-solid fa-plus mr-1"></i> Create private room</button>
             <button id="chat-create-group" class="chat-secondary-btn w-full"><i class="fa-solid fa-people-group mr-1"></i> Create group chat</button>
             <div class="chat-join-row"><input id="chat-join-code" class="chat-input" maxlength="20" autocomplete="off" placeholder="Enter invite code"><button id="chat-join-room" class="chat-secondary-btn">Join</button></div>
             <div id="chat-invite-card" class="hidden chat-invite-card"><div><p class="text-[10px] uppercase tracking-wider font-bold text-[#AAA2BD]">Your invite code</p><strong id="chat-invite-code" class="text-lg tracking-[0.18em] text-[#F5F1FF]"></strong></div><button id="chat-copy-invite" class="chat-copy-btn"><i class="fa-regular fa-copy"></i> Copy</button></div>
           </div>
 
+          <section id="chat-saved-panel" class="hidden chat-glass-card p-4 space-y-3">
+            <div class="flex items-center justify-between gap-3"><div><p class="chat-eyebrow">YOUR PRIVATE COLLECTION</p><h3 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Saved Messages</h3></div><button id="chat-saved-back" type="button" class="chat-secondary-btn"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button></div>
+            <p class="text-xs text-[#AAA2BD]">Messages you bookmark from any private room appear here.</p>
+            <div id="chat-saved-list" class="space-y-2"><p class="chat-empty-hint">Loading saved messages…</p></div>
+          </section>
           <div id="chat-no-room" class="chat-glass-card p-7 text-center space-y-2">
             <div class="text-4xl">💌</div><h3 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Your room is waiting</h3><p class="text-xs text-[#AAA2BD]">Create a private room or enter an invite code to join one.</p>
           </div>
