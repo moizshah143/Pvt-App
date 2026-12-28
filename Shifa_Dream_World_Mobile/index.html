@@ -138,6 +138,7 @@
             <div id="chat-status" class="chat-status">Messages are private to this room</div>
             <div class="chat-composer">
               <label class="chat-attach-btn" for="chat-image-input" title="Share image"><i class="fa-regular fa-image"></i></label>
+              <label class="chat-attach-btn chat-file-attach-btn" for="chat-file-input" title="Share document"><i class="fa-solid fa-paperclip"></i></label>
               <button id="chat-voice-record" class="chat-voice-record" type="button" aria-label="Record voice message" title="Record voice message"><i class="fa-solid fa-microphone"></i></button>
               <textarea id="chat-message-input" rows="1" maxlength="4000" placeholder="Write a message…" aria-label="Message"></textarea>
               <button id="chat-send-btn" class="chat-send-btn" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
@@ -154,13 +155,14 @@
               <button id="chat-voice-send" type="button" class="chat-primary-btn" disabled>Send</button>
             </div>
             <input id="chat-image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
+            <input id="chat-file-input" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" class="hidden">
             <div id="chat-image-preview-wrap" class="hidden chat-image-preview-wrap">
               <img id="chat-image-preview" alt="Image preview">
               <div class="flex-1 min-w-0"><input id="chat-image-caption" maxlength="500" class="chat-input" placeholder="Add a caption (optional)"></div>
               <button id="chat-image-cancel" class="chat-quiet-btn" aria-label="Cancel image"><i class="fa-solid fa-xmark"></i></button>
               <button id="chat-image-send" class="chat-primary-btn">Send</button>
             </div>
-            <p class="chat-footnote px-3 pb-3">Images: JPG, PNG, WEBP or GIF • up to 5 MB</p>
+            <p class="chat-footnote px-3 pb-3">Images: up to 5 MB · Documents: PDF, Office, TXT, CSV, ZIP · up to 10 MB</p>
           </section>
         </section>
       </main>
