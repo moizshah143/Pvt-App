@@ -883,7 +883,7 @@ Jab bhi koi baat pareshan kare, apna khayal rakhna aur kisi bharosemand insan se
           <div class="border-l-2 border-[#F8BBD0] pl-4 space-y-4 mb-5">
             <div><div class="text-[10px] font-bold text-[#E97FA3]">Shuruwat</div><div class="text-sm font-bold">Pehli Baat</div><p class="text-xs text-[#A66E83]">Itni aam si baat kab aadat ban gayi pata nahi chala.</p></div>
             <div><div class="text-[10px] font-bold text-[#E97FA3]">Nickname</div><div class="text-sm font-bold">"Mootiii"</div><p class="text-xs text-[#A66E83]">Tang karne ke liye rakha tha, ab sabse pyara lagta hai.</p></div>
-            <div><div class="text-[10px] font-bold text-[#E97FA3]">Aaj</div><div class="text-sm font-bold">Shifa Dream World</div><p class="text-xs text-[#A66E83]">Bas tumhare liye ek soft si baby pink jagah.</p></div>
+            <div><div class="text-[10px] font-bold text-[#E97FA3]">Aaj</div><div class="text-sm font-bold">Pvt App</div><p class="text-xs text-[#A66E83]">Bas tumhare liye ek soft si baby pink jagah.</p></div>
           </div>
           <div class="pink-card p-3.5">
             <div class="text-xs font-bold text-center mb-2">${now.toLocaleString('default', { month: 'long', year: 'numeric' })}</div>
