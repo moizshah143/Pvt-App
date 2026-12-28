@@ -337,7 +337,7 @@
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
       const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
-      const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'';
+      const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'';
       const deleteButton=mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'';
       const reactions=roomReactions.filter(item=>item.message_id===msg.id);
       const reactionMarkup=!msg.deleted_at?'<div class="chat-reaction-row">'+['❤️','😂','👍','😮','🎉'].map(emoji=>{
@@ -386,6 +386,7 @@
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'room_members',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadRoomReadState();if(activeRoom?.roomType==='group')await loadGroupDetails();await loadRooms();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
         if(who && who!==user.id && payload.payload?.stopped){typingUsers.delete(who);$('chat-typing').textContent=typingUsers.size?'Typing…':'';}
@@ -607,7 +608,7 @@
   }
   async function editMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
-    if(!msg||msg.sender_id!==user.id||msg.image_path||msg.audio_path||msg.deleted_at) return;
+    if(!msg||msg.sender_id!==user.id||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===id)||msg.deleted_at) return;
     const next=prompt('Edit your message',msg.body||'');
     if(next===null) return;
     const body=next.trim();
@@ -642,10 +643,17 @@
     if(!msg||msg.sender_id!==user.id||!confirm('Is message ko delete karna hai?')) return;
     const oldImage=msg.image_path;
     const oldAudio=msg.audio_path;
+    const oldAttachments=roomAttachments.filter(item=>item.message_id===id&&item.user_id===user.id);
     const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null}).eq('id',id).eq('sender_id',user.id);
     if(error) notify(error.message,true); else {
       if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError) console.warn('Image cleanup:',storageError.message); }
       if(oldAudio) { const {error:storageError}=await client.storage.from('chat-audio').remove([oldAudio]); if(storageError) console.warn('Voice cleanup:',storageError.message); }
+      for(const attachment of oldAttachments){
+        const {error:storageError}=await client.storage.from('chat-files').remove([attachment.file_path]);
+        if(storageError) console.warn('Document cleanup:',storageError.message);
+        const {error:rowError}=await client.from('chat_message_attachments').delete().eq('id',attachment.id).eq('user_id',user.id);
+        if(rowError) console.warn('Document metadata cleanup:',rowError.message);
+      }
       await fetchMessages();
     }
   }
