@@ -82,7 +82,7 @@
         if (target) target.disabled = false;
       }
     });
-    if (Notification?.permission === 'granted') {
+    if ('Notification' in window && Notification.permission === 'granted') {
       navigator.serviceWorker?.ready.then(async registration => {
         const active = await registration.pushManager.getSubscription();
         if (active) setLabel('Notifications enabled');
