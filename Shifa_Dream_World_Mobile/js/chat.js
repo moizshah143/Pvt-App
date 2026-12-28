@@ -25,6 +25,7 @@
   let roomMessageViews = [];
   let messageExpiryTimer = null;
   let viewOnceNextImage = false;
+  let viewOnceCloseTimer = null;
   let groupItems = [];
   let groupVotes = [];
   let activeThreadId = null;
@@ -854,6 +855,8 @@
     roomMessageViews.push({message_id:id,user_id:user.id,viewed_at:new Date().toISOString()});
     const viewer=$('chat-image-viewer');const image=$('chat-image-viewer-img');
     image.src=data.signedUrl;viewer.classList.remove('hidden');viewer.classList.add('is-view-once');
+    if(viewOnceCloseTimer)window.clearTimeout(viewOnceCloseTimer);
+    viewOnceCloseTimer=window.setTimeout(()=>{viewer.classList.add('hidden');viewer.classList.remove('is-view-once');image.removeAttribute('src');},45000);
     await fetchMessages();
   }
   async function sendImage(file,caption,viewOnce=false) {
@@ -1221,7 +1224,7 @@
       const once=e.target.closest('[data-view-once]');if(once){openViewOnceMessage(once.dataset.viewOnce);return;}
       const img=e.target.closest('[data-image-view]');if(img){const src=img.src;const viewer=$('chat-image-viewer');$('chat-image-viewer-img').src=src;viewer.classList.remove('hidden');viewer.classList.remove('is-view-once');}
     });
-    $('chat-image-viewer-close')?.addEventListener('click',()=>{const viewer=$('chat-image-viewer');viewer.classList.add('hidden');viewer.classList.remove('is-view-once');$('chat-image-viewer-img').removeAttribute('src');});
+    $('chat-image-viewer-close')?.addEventListener('click',()=>{const viewer=$('chat-image-viewer');viewer.classList.add('hidden');viewer.classList.remove('is-view-once');$('chat-image-viewer-img').removeAttribute('src');if(viewOnceCloseTimer)window.clearTimeout(viewOnceCloseTimer);});
     window.addEventListener('beforeunload',()=>{stopVoiceTracks();if(pendingVoiceUrl)URL.revokeObjectURL(pendingVoiceUrl);});
     client.auth.onAuthStateChange((event,session)=>{
       if(event==='PASSWORD_RECOVERY'){passwordRecovery=true;window.setTimeout(()=>onSession(session),0);return;}
