@@ -188,7 +188,7 @@
             <button id="chat-forgot-password" type="button" class="chat-forgot-btn">Forgot password?</button>
             <p class="text-center text-xs text-[#A66E83]">New here? <button id="chat-show-signup" type="button" class="font-bold underline">Create account</button></p>
           </form>
-          <form id="chat-signup-form" class="hidden space-y-3" data-mode="signup">
+          <form id="chat-recovery-form" class="hidden space-y-3" data-mode="recovery"><p class="text-center text-xs text-[#A66E83]">Choose a new password for your account.</p><label class="chat-label">New password<input name="password" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label><button type="submit" class="chat-primary-btn w-full">Update password</button></form>\n          <form id="chat-signup-form" class="hidden space-y-3" data-mode="signup">
             <label class="chat-label">Email<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com" class="chat-input"></label>
             <label class="chat-label">Password<input name="password" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label>
             <button type="submit" class="chat-primary-btn w-full">Create account <i class="fa-solid fa-sparkles ml-1"></i></button>
@@ -215,7 +215,7 @@
           </div>
 
           <section id="chat-conversation" class="hidden chat-glass-card chat-conversation">
-            <header class="chat-conversation-head"><div class="chat-avatar">✿</div><div class="min-w-0 flex-1"><strong class="block text-sm text-[#7A4458]">Private conversation</strong><span id="chat-presence" class="block text-[10px] text-[#A66E83]">Private room</span></div><span class="chat-lock-tag"><i class="fa-solid fa-lock"></i> PRIVATE</span></header>
+            <header class="chat-conversation-head"><div class="chat-avatar">✿</div><div class="min-w-0 flex-1"><strong class="block text-sm text-[#7A4458]">Private conversation</strong><span id="chat-presence" class="block text-[10px] text-[#A66E83]">Private room</span></div><button id="chat-clear-history" class="chat-clear-btn" type="button" title="Clear my chat history"><i class="fa-regular fa-trash-can"></i></button><span class="chat-lock-tag"><i class="fa-solid fa-lock"></i> PRIVATE</span></header>
             <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
             <div id="chat-typing" class="chat-typing" aria-live="polite"></div>
             <div id="chat-status" class="chat-status">Messages are private to this room</div>
