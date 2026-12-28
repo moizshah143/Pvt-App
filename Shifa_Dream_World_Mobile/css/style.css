@@ -1142,3 +1142,5 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-inbox-back{display:grid!important;flex:0 0 34px}
 .chat-conversation-head{gap:9px}
 @media(min-width:700px){.chat-inbox-panel{max-width:620px;margin:0 auto;width:100%}}
+
+.chat-inbox-panel.hidden,.chat-inbox-empty.hidden{display:none!important}
