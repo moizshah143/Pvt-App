@@ -122,7 +122,7 @@
     roomList=await Promise.all(valid.map(async row=>{
       const [countResult,messageResult]=await Promise.all([
         client.from('room_members').select('*',{count:'exact',head:true}).eq('room_id',row.room_id),
-        client.from('chat_messages').select('body,caption,created_at,deleted_at').eq('room_id',row.room_id).is('thread_id',null).order('created_at',{ascending:false}).limit(1).maybeSingle()
+        client.from('chat_messages').select('body,caption,created_at,deleted_at,expires_at').eq('room_id',row.room_id).is('thread_id',null).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle()
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
@@ -709,6 +709,7 @@
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
+    $('chat-retention-btn')?.classList.toggle('is-active',(activeRoom.messageRetentionSeconds||0)>0);
     window.pvtCallSetRoom?.({roomId:activeRoom.id,roomType:activeRoom.roomType||'invite',memberCount:activeRoom.memberCount||0,title:activeRoom.groupName||'Private contact'});
     renderRooms();
     $('chat-inbox-panel')?.classList.add('hidden');
@@ -1201,7 +1202,7 @@
       $('chat-image-preview').src=URL.createObjectURL(file);
       $('chat-image-preview-wrap').classList.remove('hidden');
     });
-    $('chat-image-cancel')?.addEventListener('click',()=>{$('chat-image-preview-wrap').classList.add('hidden');$('chat-image-input').value='';});
+    $('chat-image-cancel')?.addEventListener('click',()=>{$('chat-image-preview-wrap').classList.add('hidden');$('chat-image-input').value='';$('chat-image-view-once').checked=false;viewOnceNextImage=false;});
     $('chat-image-send')?.addEventListener('click',()=>sendImage($('chat-image-input').files?.[0],$('chat-image-caption').value.trim(),viewOnceNextImage));
     const pinBanner=document.createElement('div');pinBanner.id='chat-pin-banner';pinBanner.className='chat-pin-banner hidden';
     messagesEl?.parentElement?.insertBefore(pinBanner,messagesEl);
