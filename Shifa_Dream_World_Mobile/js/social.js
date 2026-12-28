@@ -68,12 +68,9 @@
     out.innerHTML='<p class="social-empty">Searching…</p>';
     try{
       const pattern='%'+term+'%';
-      const [byName,byUser]=await Promise.all([
-        client.from('profiles').select('user_id,display_name,username,avatar_url').ilike('display_name',pattern).neq('user_id',user.id).limit(12),
-        client.from('profiles').select('user_id,display_name,username,avatar_url').ilike('username',pattern).neq('user_id',user.id).limit(12)
-      ]);
-      if(byName.error) throw byName.error;if(byUser.error) throw byUser.error;
-      const people=[...(byName.data||[]),...(byUser.data||[])].filter((p,i,a)=>a.findIndex(x=>x.user_id===p.user_id)===i).slice(0,15);
+      const {data: peopleData,error: searchError}=await client.rpc('search_social_profiles',{p_query:term});
+      if(searchError) throw searchError;
+      const people=peopleData||[];
       if(!people.length){out.innerHTML='<p class="social-empty">Koi user nahi mila. Username dobara check karo.</p>';return;}
       const ids=people.map(p=>p.user_id);
       const [requests,friends]=await Promise.all([
