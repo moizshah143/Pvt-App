@@ -291,7 +291,7 @@
       const replied=msg.reply_to ? roomMessages.find(item=>item.id===msg.reply_to) : null;
       const replyQuote=msg.reply_to ? '<div class="chat-reply-quote"><strong>Replying to</strong><span>'+safe(replied?.body||replied?.caption||'Earlier message')+'</span></div>' : '';
       const replyButton=!msg.deleted_at ? '<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>' : '';
-      const receipt=mine ? '<span class="chat-receipt">'+(activeRoom.lastReadAt && new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>' : '';
+      const receipt=mine && activeRoom.roomType!=='group' ? '<span class="chat-receipt">'+(activeRoom.lastReadAt && new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>' : '';
       return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+replyButton+(mine&&!msg.deleted_at?((!msg.image_path?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'')+'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>'):'')+'</div></div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
@@ -328,7 +328,7 @@
     presenceChannel.on('presence',{event:'sync'},()=>{
       const state=presenceChannel.presenceState();
       const online=Object.keys(state).filter(id=>id!==user.id).length;
-      $('chat-presence').textContent=online?'Partner online':'Private room';
+      $('chat-presence').textContent=activeRoom?.roomType==='group'?online+' member(s) online':online?'Partner online':'Private room';
     }).subscribe(async status=>{
       if(status==='SUBSCRIBED') await presenceChannel.track({online_at:new Date().toISOString()});
     });
