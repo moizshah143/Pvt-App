@@ -369,10 +369,11 @@
       const replied=msg.reply_to?roomMessages.find(item=>item.id===msg.reply_to):null;
       const replyText=replied?.body||replied?.caption||(replied?.audio_path?'Voice message':'Earlier message');
       const replyQuote=msg.reply_to?'<div class="chat-reply-quote"><strong>Replying to</strong><span>'+safe(replyText)+'</span></div>':'';
+      const forwardedLabel=msg.forwarded_from_id?'<div class="chat-forwarded-label"><i class="fa-solid fa-share"></i> Forwarded</div>':'';
       const mediaItem=mediaById.get(msg.id)||{};
       const content=msg.deleted_at
         ? '<p class="chat-deleted">Message deleted</p>'
-        : replyQuote+(msg.image_path
+        : forwardedLabel+replyQuote+(msg.image_path
           ? '<img class="chat-image" src="'+safe(mediaItem.imageUrl||'')+'" alt="Shared image" loading="lazy" data-image-view="'+safe(msg.id)+'">'+(msg.caption?'<p class="chat-caption">'+safe(msg.caption)+'</p>':'')
           : msg.audio_path
             ? '<div class="chat-audio-player"><div class="chat-audio-label"><i class="fa-solid fa-microphone"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small></div><audio controls preload="none" src="'+safe(mediaItem.audioUrl||'')+'" aria-label="Voice message audio"></audio></div>'
@@ -382,6 +383,7 @@
       const senderLabel=activeRoom.roomType==='group'&&!mine&&!msg.deleted_at?'<span class="chat-sender-name">'+safe(sender?.display_name||sender?.username||'Group member')+'</span>':'';
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
+      const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
       const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'';
       const deleteButton=mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'';
@@ -395,7 +397,7 @@
         const active=matches.some(item=>item.user_id===user.id);
         return '<button type="button" class="chat-reaction-chip '+(active?'active':'')+'" data-react="'+safe(msg.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'">'+emoji+(matches.length?' <span>'+matches.length+'</span>':'')+'</button>';
       }).join('')+'</div>':'';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt +replyButton+editButton+deleteButton+bookmarkButton+pinButton+'</div>'+reactionMarkup+'</div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+editButton+deleteButton+bookmarkButton+pinButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
   }
@@ -664,6 +666,22 @@
     if(result.error){notify(result.error.message||'Reaction save nahi hui.',true);return;}
     await fetchMessages();
   }
+  async function forwardMessage(messageId) {
+    const msg=roomMessages.find(item=>item.id===messageId);
+    if(!msg||msg.deleted_at||!msg.body||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===messageId))return;
+    const targets=roomList.filter(room=>room.id!==activeRoom?.id);
+    if(!targets.length){notify('Forward karne ke liye pehle doosri chat ya group banao.',true);return;}
+    const choices=targets.map((room,index)=>`${index+1}. ${room.roomType==='group'?(room.groupName||'Group chat'):room.roomType==='direct'?'Friend chat':'Private room'}`).join('\n');
+    const answer=prompt('Message kis chat mein forward karna hai? Number enter karo:\n'+choices);
+    if(answer===null)return;
+    const index=Number.parseInt(answer,10)-1;
+    if(!Number.isInteger(index)||index<0||index>=targets.length){notify('Valid chat number select karo.',true);return;}
+    const target=targets[index];
+    const {error}=await client.from('chat_messages').insert({room_id:target.id,sender_id:user.id,body:msg.body,forwarded_from_id:msg.id});
+    if(error){notify(error.message||'Message forward nahi hua.',true);return;}
+    window.pvtPush?.send('chat_message',{room_id:target.id});
+    notify('Message forward ho gaya.');
+  }
   async function toggleBookmark(messageId) {
     if(!user||!activeRoom||!messageId)return;
     const existing=roomBookmarks.find(item=>item.message_id===messageId&&item.user_id===user.id);
@@ -859,6 +877,7 @@
     messagesEl?.parentElement?.insertBefore(pinBanner,messagesEl);
     pinBanner.addEventListener('click',e=>{const b=e.target.closest('[data-pin-jump]');if(b)jumpToPinned(b.dataset.pinJump);});
     messagesEl?.addEventListener('click',e=>{
+      const forward=e.target.closest('[data-forward]');if(forward){forwardMessage(forward.dataset.forward);return;}
       const bookmark=e.target.closest('[data-bookmark]');if(bookmark){toggleBookmark(bookmark.dataset.bookmark);return;}
       const pin=e.target.closest('[data-pin]');if(pin){togglePin(pin.dataset.pin);return;}
       const reaction=e.target.closest('[data-react]');
