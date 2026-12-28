@@ -17,6 +17,7 @@
   let typingStopTimer = null;
   let typingUsers = new Set();
   let roomMessages = [];
+  let roomReactions = [];
   let senderProfiles = new Map();
   let sending = false;
   let searchTerm = '';
@@ -323,7 +324,13 @@
       const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'';
       const deleteButton=mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+replyButton+editButton+deleteButton+'</div></div></article>';
+      const reactions=roomReactions.filter(item=>item.message_id===msg.id);
+      const reactionMarkup=!msg.deleted_at?'<div class="chat-reaction-row">'+['❤️','😂','👍','😮','🎉'].map(emoji=>{
+        const matches=reactions.filter(item=>item.emoji===emoji);
+        const active=matches.some(item=>item.user_id===user.id);
+        return '<button type="button" class="chat-reaction-chip '+(active?'active':'')+'" data-react="'+safe(msg.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'">'+emoji+(matches.length?' <span>'+matches.length+'</span>':'')+'</button>';
+      }).join('')+'</div>':'';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt+replyButton+editButton+deleteButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
   }
@@ -334,6 +341,10 @@
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
     roomMessages=data||[];
+    const {data:reactions,error:reactionError}=await client.from('chat_message_reactions')
+      .select('id,message_id,user_id,emoji').eq('room_id',activeRoom.id);
+    if(reactionError){console.warn('Message reactions:',reactionError.message);roomReactions=[];}
+    else roomReactions=reactions||[];
     senderProfiles=new Map();
     if(activeRoom.roomType==='group'){
       const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
@@ -355,6 +366,7 @@
         await fetchMessages();
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'room_members',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadRoomReadState();if(activeRoom?.roomType==='group')await loadGroupDetails();await loadRooms();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
         if(who && who!==user.id && payload.payload?.stopped){typingUsers.delete(who);$('chat-typing').textContent=typingUsers.size?'Typing…':'';}
@@ -522,6 +534,15 @@
     }catch(error){notify(error.message,true);}
     finally{setStatus('Messages are private to this room');}
   }
+  async function toggleReaction(messageId,emoji) {
+    if(!user||!activeRoom||!messageId||!['❤️','😂','👍','😮','🎉'].includes(emoji)) return;
+    const existing=roomReactions.find(item=>item.message_id===messageId&&item.user_id===user.id&&item.emoji===emoji);
+    const result=existing
+      ? await client.from('chat_message_reactions').delete().eq('id',existing.id).eq('user_id',user.id)
+      : await client.from('chat_message_reactions').insert({message_id:messageId,room_id:activeRoom.id,user_id:user.id,emoji});
+    if(result.error){notify(result.error.message||'Reaction save nahi hui.',true);return;}
+    await fetchMessages();
+  }
   async function editMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
     if(!msg||msg.sender_id!==user.id||msg.image_path||msg.audio_path||msg.deleted_at) return;
@@ -678,6 +699,8 @@
     $('chat-image-cancel')?.addEventListener('click',()=>{$('chat-image-preview-wrap').classList.add('hidden');$('chat-image-input').value='';});
     $('chat-image-send')?.addEventListener('click',()=>sendImage($('chat-image-input').files?.[0],$('chat-image-caption').value.trim()));
     messagesEl?.addEventListener('click',e=>{
+      const reaction=e.target.closest('[data-react]');
+      if(reaction){toggleReaction(reaction.dataset.react,reaction.dataset.emoji);return;}
       const reply=e.target.closest('[data-reply]');if(reply){startReply(reply.dataset.reply);return;}
       const edit=e.target.closest('[data-edit]');if(edit){editMessage(edit.dataset.edit);return;}
       const del=e.target.closest('[data-delete]');if(del){deleteMessage(del.dataset.delete);return;}
