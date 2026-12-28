@@ -947,3 +947,22 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .more-shortcuts-button{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:52px;padding:12px;border-radius:15px;background:rgba(16,16,28,.66);border:1px solid rgba(196,165,255,.15);color:#E8DEFF;font-size:11px;font-weight:800;text-align:left}
 .more-shortcuts-button i{width:18px;text-align:center;color:#C4A5FF;font-size:14px}
 .more-shortcuts-button:active{transform:scale(.98);background:rgba(139,92,246,.18)}
+
+/* GROUP CHAT — MIDNIGHT AURORA */
+.chat-group-modal{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:18px;background:rgba(5,5,14,.78);backdrop-filter:blur(14px)}
+.chat-group-modal-card{width:min(100%,440px);max-height:min(82dvh,720px);overflow:auto;padding:20px;border:1px solid rgba(196,165,255,.22);border-radius:24px;background:linear-gradient(155deg,#29213f,#151321);box-shadow:0 28px 90px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:14px}
+.chat-group-modal-head,.chat-group-info-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chat-group-modal-head h3{font-size:20px;font-weight:900;color:#F5F1FF}
+.chat-group-friends,.chat-group-members{display:grid;gap:8px;max-height:280px;overflow:auto}
+.chat-group-option,.chat-group-member{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #403451;border-radius:14px;background:rgba(16,16,28,.65)}
+.chat-group-option input{width:18px;height:18px;accent-color:#8B5CF6}
+.chat-group-option span,.chat-group-member-name{display:grid;gap:2px;min-width:0;flex:1}
+.chat-group-option strong,.chat-group-member-name strong{font-size:12px;color:#F5F1FF}
+.chat-group-option small,.chat-group-member-name small{font-size:10px;color:#A9A1BB}
+.chat-group-info{padding:12px;border-bottom:1px solid rgba(196,165,255,.13);background:rgba(16,16,28,.5)}
+.chat-group-info-head{margin-bottom:10px;flex-wrap:wrap}
+.chat-group-info-head strong{font-size:12px;color:#F5F1FF;margin-right:auto}
+.chat-group-member-avatar{width:34px;height:34px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#8B5CF6,#E58CCB);color:#fff;font-weight:900}
+.chat-group-remove{font-size:10px;color:#F0A5D5;padding:6px 8px;border-radius:9px;background:rgba(240,165,213,.1)}
+.chat-group-modal .chat-label{display:grid;gap:7px}
+@media(max-width:420px){.chat-group-modal{padding:10px}.chat-group-modal-card{padding:16px;border-radius:20px}}
