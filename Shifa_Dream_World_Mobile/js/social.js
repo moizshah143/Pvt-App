@@ -87,7 +87,7 @@
     }catch(error){out.innerHTML='<p class="social-empty">Search error: '+safe(error.message)+'</p>';}
   }
   async function sendRequest(username){
-    try{const {error}=await client.rpc('send_friend_request',{p_username:username});if(error)throw error;notice('Friend request send ho gayi.');await searchUsers();}
+    try{const {error}=await client.rpc('send_friend_request',{p_username:username});if(error)throw error;window.pvtPush?.send('friend_request',{recipient_username:username});notice('Friend request send ho gayi.');await searchUsers();}
     catch(error){notice(error.message||'Request send nahi hui.',true);}
   }
   async function acceptRequest(id){
@@ -146,7 +146,11 @@
     user=session?.user||null;
     if(!user){profile=null;showAuth();return;}
     showWorkspace();
-    try{await loadProfile();await loadRequests();}
+    try{
+      await loadProfile();await loadRequests();
+      const params=new URLSearchParams(location.search);
+      if(params.get('view')==='requests') showView('requests');
+    }
     catch(error){notice(error.message+' — agar naya account hai to email confirmation ke baad dobara sign in karo.',true);}
   }
   function init(){
