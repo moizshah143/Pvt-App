@@ -384,6 +384,7 @@
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
+    window.pvtCallSetRoom?.({roomId:activeRoom.id,roomType:activeRoom.roomType||'invite',memberCount:activeRoom.memberCount||0,title:activeRoom.groupName||'Private contact'});
     renderRooms();
     $('chat-no-room')?.classList.add('hidden');
     $('chat-conversation')?.classList.remove('hidden');
