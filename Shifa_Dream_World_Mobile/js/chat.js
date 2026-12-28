@@ -658,6 +658,8 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_items',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_item_votes',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_join_requests',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupAdminPanel();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_invite_links',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupAdminPanel();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_bookmarks',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
