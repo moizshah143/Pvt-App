@@ -161,7 +161,8 @@
       .on('postgres_changes',{event:'UPDATE',schema:'public',table:'room_members',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadRoomReadState();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
-        if(who && who!==user.id && !payload.payload?.stopped){
+        if(who && who!==user.id && payload.payload?.stopped){typingUsers.delete(who);$('chat-typing').textContent=typingUsers.size?'Typing…':'';}
+        else if(who && who!==user.id){
           typingUsers.add(who); $('chat-typing').textContent='Typing…';
           clearTimeout(typingStopTimer);
           typingStopTimer=setTimeout(()=>{$('chat-typing').textContent='';typingUsers.clear();},2200);
