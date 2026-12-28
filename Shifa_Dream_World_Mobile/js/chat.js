@@ -15,6 +15,7 @@
   let presenceChannel = null;
   let typingTimer = null;
   let typingStopTimer = null;
+  let draftSaveTimer = null;
   let typingUsers = new Set();
   let roomMessages = [];
   let roomReactions = [];
@@ -279,6 +280,41 @@
     const {error}=await client.rpc('mark_private_chat_read',{p_room_id:activeRoom.id});
     if(error) console.warn('Read receipt:',error.message);
   }
+  async function loadDraft(roomId) {
+    const input=$('chat-message-input');
+    if(!input||!user||!roomId) return;
+    const {data,error}=await client.from('chat_drafts').select('body').eq('room_id',roomId).eq('user_id',user.id).maybeSingle();
+    if(error){console.warn('Draft load:',error.message);return;}
+    if(activeRoom?.id===roomId){
+      input.value=data?.body||'';
+      input.style.height='auto';
+      input.style.height=Math.min(input.scrollHeight,110)+'px';
+    }
+  }
+  function saveDraft() {
+    if(!user||!activeRoom) return;
+    const roomId=activeRoom.id,userId=user.id,body=$('chat-message-input')?.value||'';
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer=setTimeout(async()=>{
+      try{
+        if(!body.trim()){
+          const {error}=await client.from('chat_drafts').delete().eq('room_id',roomId).eq('user_id',userId);
+          if(error) console.warn('Draft clear:',error.message);
+        }else{
+          const {error}=await client.from('chat_drafts').upsert({
+            room_id:roomId,user_id:userId,body:body.slice(0,4000),updated_at:new Date().toISOString()
+          },{onConflict:'room_id,user_id'});
+          if(error) console.warn('Draft save:',error.message);
+        }
+      }catch(error){console.warn('Draft save:',error?.message||error);}
+    },450);
+  }
+  async function clearDraft(roomId) {
+    clearTimeout(draftSaveTimer);
+    if(!user||!roomId) return;
+    const {error}=await client.from('chat_drafts').delete().eq('room_id',roomId).eq('user_id',user.id);
+    if(error) console.warn('Draft clear:',error.message);
+  }
   async function signedImage(path) {
     const {data,error}=await client.storage.from('chat-images').createSignedUrl(path, 3600);
     return error ? '' : data.signedUrl;
@@ -429,6 +465,7 @@
     if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
     setStatus('Connecting…');
     try{
+      await loadDraft(activeRoom.id);
       await fetchMessages();
       await loadRoomReadState();
       if(activeRoom.roomType==='group') await loadGroupDetails();
@@ -525,6 +562,7 @@
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       input.value='';
       input.style.height='auto';
+      await clearDraft(activeRoom.id);
       replyingTo=null; renderReplyComposer();
       await fetchMessages();
     }catch(error){notify(error.message,true);}
@@ -758,7 +796,7 @@
     }
     emojiBar.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(!b)return;const input=$('chat-message-input');const start=input.selectionStart,end=input.selectionEnd;input.value=input.value.slice(0,start)+b.dataset.emoji+input.value.slice(end);input.focus();input.setSelectionRange(start+b.dataset.emoji.length,start+b.dataset.emoji.length);input.dispatchEvent(new Event('input',{bubbles:true}));});
     $('chat-message-input')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
-    $('chat-message-input')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';updateTyping();});
+    $('chat-message-input')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';updateTyping();saveDraft();});
     $('chat-message-input')?.addEventListener('blur',()=>{if(messageChannel)messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user?.id,stopped:true}});});
     $('chat-file-input')?.addEventListener('change',e=>{
       const file=e.target.files?.[0];
