@@ -246,7 +246,7 @@
       }
       if(item.item_type==='task'){
         const due=item.due_at?new Date(item.due_at).toLocaleString():'No deadline';
-        return '<article class="chat-board-item"><div><span class="chat-board-kind">TASK</span><strong>'+safe(item.title)+'</strong><small>'+safe(item.description||'')+' · Due: '+safe(due)+'</small></div><span class="chat-board-status">'+(item.due_at&&new Date(item.due_at)<new Date()?'Past due':'Open')+'</span></article>';
+        return '<article class="chat-board-item"><div><span class="chat-board-kind">TASK · '+safe(item.status==='done'?'COMPLETED':'OPEN')+'</span><strong>'+safe(item.title)+'</strong><small>'+safe(item.description||'')+' · Due: '+safe(due)+'</small></div>'+(item.author_id===user.id?'<button type="button" data-task-toggle="'+safe(item.id)+'">'+(item.status==='done'?'Reopen':'Mark done')+'</button>':'<span class="chat-board-status">'+(item.due_at&&new Date(item.due_at)<new Date()&&item.status!=='done'?'Past due':safe(item.status||'Open'))+'</span>')+'</article>';
       }
       const options=Array.isArray(item.options)?item.options:[];
       const total=groupVotes.filter(v=>v.item_id===item.id).length;
@@ -286,6 +286,13 @@
     const {error}=await client.from('chat_group_items').insert(row);
     if(error){notify(error.message||'Group item create nahi hua.',true);return;}
     await loadGroupBoard();notify(type==='thread'?'Discussion thread create ho gaya.':type==='poll'?'Poll create ho gaya.':'Task create ho gaya.');
+  }
+  async function toggleGroupTask(itemId){
+    const item=groupItems.find(x=>x.id===itemId&&x.item_type==='task'&&x.author_id===user.id);
+    if(!item)return;
+    const {error}=await client.from('chat_group_items').update({status:item.status==='done'?'open':'done',updated_at:new Date().toISOString()}).eq('id',itemId).eq('author_id',user.id);
+    if(error){notify(error.message||'Task status update nahi hua.',true);return;}
+    await loadGroupBoard();notify(item.status==='done'?'Task reopen ho gaya.':'Task complete mark ho gaya.');
   }
   async function voteOnGroupPoll(itemId,choice){
     if(groupVotes.some(v=>v.item_id===itemId&&v.user_id===user.id)){notify('Aap is poll par pehle vote kar chuke hain.');return;}
@@ -1008,7 +1015,7 @@
     $('chat-create-thread')?.addEventListener('click',()=>createGroupItem('thread'));
     $('chat-create-poll')?.addEventListener('click',()=>createGroupItem('poll'));
     $('chat-create-task')?.addEventListener('click',()=>createGroupItem('task'));
-    $('chat-group-board-list')?.addEventListener('click',e=>{const t=e.target.closest('[data-thread-open]');if(t){openGroupThread(t.dataset.threadOpen);return;}const v=e.target.closest('[data-poll-vote]');if(v)voteOnGroupPoll(v.dataset.pollVote,v.dataset.pollChoice);});
+    $('chat-group-board-list')?.addEventListener('click',e=>{const t=e.target.closest('[data-thread-open]');if(t){openGroupThread(t.dataset.threadOpen);return;}const v=e.target.closest('[data-poll-vote]');if(v){voteOnGroupPoll(v.dataset.pollVote,v.dataset.pollChoice);return;}const task=e.target.closest('[data-task-toggle]');if(task)toggleGroupTask(task.dataset.taskToggle);});
     $('chat-thread-banner')?.addEventListener('click',e=>{if(e.target.closest('[data-thread-back]'))closeGroupThread();});
     $('chat-join-room')?.addEventListener('click',async()=>{const code=$('chat-join-code').value.trim();if(!code){notify('Invite code likho.',true);return;}try{await joinRoom(code);$('chat-join-code').value='';}catch(e){notify(e.message,true);}});
     $('chat-copy-invite')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('chat-invite-code').textContent);notify('Invite code copied.');}catch{notify('Code select karke copy karo.');}});
