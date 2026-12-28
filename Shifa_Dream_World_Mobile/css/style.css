@@ -943,3 +943,7 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 @media(min-width:700px){#app-shell{margin:18px auto;min-height:calc(100dvh - 36px);border-radius:28px;overflow:hidden}#main-app{min-height:calc(100dvh - 36px)}#bottom-nav{bottom:18px;border-radius:22px;border-bottom:1px solid rgba(196,165,255,.15)}.content-pad{padding-left:30px;padding-right:30px}}
 @media(max-width:420px){.content-pad{padding:16px 13px 26px}#bottom-nav{border-radius:20px 20px 0 0;padding-left:8px;padding-right:8px}.bnav-btn{min-height:50px;font-size:9px}.bnav-btn i{font-size:18px}.social-profile-top{align-items:flex-start;flex-wrap:wrap}.social-private-pill{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.more-shortcuts-button{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:52px;padding:12px;border-radius:15px;background:rgba(16,16,28,.66);border:1px solid rgba(196,165,255,.15);color:#E8DEFF;font-size:11px;font-weight:800;text-align:left}
+.more-shortcuts-button i{width:18px;text-align:center;color:#C4A5FF;font-size:14px}
+.more-shortcuts-button:active{transform:scale(.98);background:rgba(139,92,246,.18)}
