@@ -82,19 +82,19 @@
   }
   async function loadRooms() {
     const {data, error} = await client.from('room_members')
-      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type, group_name)')
+      .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type, group_name, group_avatar_path)')
       .eq('user_id', user.id).order('joined_at', {ascending:false});
     if (error) throw error;
     const valid = (data || []).filter(row => row.chat_rooms);
     roomList = await Promise.all(valid.map(async row => {
       const {count} = await client.from('room_members').select('*',{count:'exact',head:true}).eq('room_id',row.room_id);
-      return {id:row.room_id, role:row.role, lastReadAt:row.last_read_at, createdAt:row.chat_rooms.created_at, inviteCode:row.chat_rooms.invite_code, roomType:row.chat_rooms.room_type||'invite', groupName:row.chat_rooms.group_name||'', memberCount:count || 1};
+      return {id:row.room_id, role:row.role, lastReadAt:row.last_read_at, createdAt:row.chat_rooms.created_at, inviteCode:row.chat_rooms.invite_code, roomType:row.chat_rooms.room_type||'invite', groupName:row.chat_rooms.group_name||'', groupAvatarPath:row.chat_rooms.group_avatar_path||null, memberCount:count || 1};
     }));
     renderRooms();
-    if (activeRoom && !roomList.some(r=>r.id===activeRoom.id)) activeRoom=null;
+    if (activeRoom && !roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
     if (!activeRoom && roomList.length) await openRoom(roomList[0].id);
     if (!roomList.length) {
-      activeRoom=null;
+      activeRoom=null;disconnectChannels();
       $('chat-no-room')?.classList.remove('hidden');
       $('chat-conversation')?.classList.add('hidden');
     }
@@ -185,7 +185,12 @@
       return '<div class="chat-group-member"><span class="chat-group-member-avatar">'+safe((p.display_name||p.username||'U').slice(0,1).toUpperCase())+'</span><span class="chat-group-member-name"><strong>'+safe(p.display_name||p.username||'Member')+'</strong><small>@'+safe(p.username||'member')+(m.role==='owner'?' · Owner':'')+'</small></span>'+remove+'</div>';
     }).join('');
     $('chat-group-add')?.classList.toggle('hidden',!owner);
+    $('chat-group-avatar-trigger')?.classList.toggle('hidden',!owner);
+    $('chat-group-rename')?.classList.toggle('hidden',!owner);
+    $('chat-group-delete')?.classList.toggle('hidden',!owner);
     $('chat-group-leave')?.classList.toggle('hidden',owner);
+    const photo=$('chat-group-photo-preview');
+    if(photo){if(activeRoom.groupAvatarPath){photo.src=SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath;photo.classList.remove('hidden');}else{photo.removeAttribute('src');photo.classList.add('hidden');}}
     $('chat-group-info')?.classList.remove('hidden');
   }
   async function removeGroupMember(id){
@@ -193,6 +198,44 @@
     const {error}=await client.rpc('remove_group_chat_member',{p_room_id:activeRoom.id,p_member_id:id});
     if(error){notify(error.message,true);return;}
     await loadGroupDetails();await loadRooms();notify('Member remove ho gaya.');
+  }
+  async function renameGroup(){
+    if(!activeRoom||activeRoom.role!=='owner') return;
+    const next=prompt('New group name',activeRoom.groupName||'');
+    if(next===null) return;
+    const name=next.trim();if(name.length<2||name.length>40){notify('Group name 2–40 characters ka hona chahiye.',true);return;}
+    const {error}=await client.rpc('rename_group_chat',{p_room_id:activeRoom.id,p_name:name});
+    if(error){notify(error.message,true);return;}
+    activeRoom.groupName=name;const item=roomList.find(r=>r.id===activeRoom.id);if(item)item.groupName=name;
+    $('chat-conversation-title').textContent=name;renderRooms();notify('Group name update ho gaya.');
+  }
+  async function uploadGroupAvatar(file){
+    if(!activeRoom||activeRoom.role!=='owner'||!file)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2*1024*1024){notify('JPG, PNG ya WEBP image 2 MB se chhoti choose karo.',true);return;}
+    const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[file.type];
+    const path=user.id+'/groups/'+activeRoom.id+'.'+ext;
+    try{
+      const {error:uploadError}=await client.storage.from('social-avatars').upload(path,file,{contentType:file.type,upsert:true});
+      if(uploadError) throw uploadError;
+      const {error}=await client.rpc('set_group_avatar',{p_room_id:activeRoom.id,p_avatar_path:path});
+      if(error) throw error;
+      const old=activeRoom.groupAvatarPath;
+      activeRoom.groupAvatarPath=path;const item=roomList.find(r=>r.id===activeRoom.id);if(item)item.groupAvatarPath=path;
+      if(old&&old!==path) await client.storage.from('social-avatars').remove([old]);
+      const url=SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+path;
+      $('chat-conversation-avatar').innerHTML='<img src="'+safe(url)+'" alt="Group photo">';
+      $('chat-group-photo-preview').src=url;$('chat-group-photo-preview').classList.remove('hidden');
+      renderRooms();notify('Group photo update ho gayi.');
+    }catch(error){notify(error.message||'Group photo update nahi hui.',true);}
+    finally{$('chat-group-avatar-file').value='';}
+  }
+  async function deleteGroup(){
+    if(!activeRoom||activeRoom.role!=='owner'||!confirm('Group aur iski messages sab members ke liye delete ho jayengi. Continue?'))return;
+    const room=activeRoom;
+    const {error}=await client.rpc('delete_group_chat',{p_room_id:room.id});
+    if(error){notify(error.message,true);return;}
+    if(room.groupAvatarPath) await client.storage.from('social-avatars').remove([room.groupAvatarPath]);
+    activeRoom=null;disconnectChannels();$('chat-group-info')?.classList.add('hidden');await loadRooms();notify('Group delete ho gaya.');
   }
   async function leaveGroup(){
     if(!activeRoom||!confirm('Kya aap group leave karna chahte hain?')) return;
@@ -309,6 +352,8 @@
     if(title) title.textContent=activeRoom.roomType==='group'?(activeRoom.groupName||'Group chat'):activeRoom.roomType==='direct'?'Friend chat':'Private conversation';
     $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
     $('chat-group-info')?.classList.add('hidden');
+    const avatar=$('chat-conversation-avatar');
+    if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
     setStatus('Connecting…');
     try{
       await fetchMessages();
@@ -466,6 +511,10 @@
     $('chat-group-manage')?.addEventListener('click',async()=>{try{if(activeRoom?.roomType==='group')$('chat-group-info')?.classList.toggle('hidden');if(!$('chat-group-info')?.classList.contains('hidden'))await loadGroupDetails();}catch(e){notify(e.message,true);}});
     $('chat-group-add')?.addEventListener('click',async()=>{try{await openGroupModal('add');}catch(e){notify(e.message,true);}});
     $('chat-group-leave')?.addEventListener('click',leaveGroup);
+    $('chat-group-rename')?.addEventListener('click',renameGroup);
+    $('chat-group-delete')?.addEventListener('click',deleteGroup);
+    $('chat-group-avatar-trigger')?.addEventListener('click',()=>$('chat-group-avatar-file')?.click());
+    $('chat-group-avatar-file')?.addEventListener('change',e=>uploadGroupAvatar(e.target.files?.[0]));
     $('chat-group-members')?.addEventListener('click',e=>{const b=e.target.closest('[data-group-remove]');if(b)removeGroupMember(b.dataset.groupRemove);});
     $('chat-join-room')?.addEventListener('click',async()=>{const code=$('chat-join-code').value.trim();if(!code){notify('Invite code likho.',true);return;}try{await joinRoom(code);$('chat-join-code').value='';}catch(e){notify(e.message,true);}});
     $('chat-copy-invite')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('chat-invite-code').textContent);notify('Invite code copied.');}catch{notify('Code select karke copy karo.');}});
