@@ -92,7 +92,7 @@
       }
       const {error}=await client.from('profiles').update({display_name,username,bio,avatar_url,is_private:form.elements.is_private.checked,updated_at:new Date().toISOString()}).eq('user_id',user.id);
       if(error) throw error;
-      $('social-avatar-file').value=''; await loadProfile(); notice('Profile save ho gayi!');
+      $('social-avatar-file').value=''; await loadProfile(); $('social-profile-editor')?.classList.add('hidden'); notice('Profile save ho gayi!');
     }catch(error){notice(error.message||'Profile save nahi ho saki.',true);}
     finally{button.disabled=false;}
   }
