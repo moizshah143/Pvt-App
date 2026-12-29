@@ -1481,15 +1481,16 @@
   }
   async function copyMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
-    if(!msg||msg.deleted_at||!msg.body)return;
-    try{await navigator.clipboard.writeText(msg.body);notify('Message copied.');}
+    const text=msg?.displayBody||msg?.body||'';
+    if(!msg||msg.deleted_at||!text)return;
+    try{await navigator.clipboard.writeText(text);notify('Message copied.');}
     catch{notify('Copy permission available nahi hai.',true);}
   }
   function renderReplyComposer(){
     const bar=$('chat-reply-preview'); if(!bar) return;
     if(!replyingTo){bar.classList.add('hidden');bar.innerHTML='';return;}
     const msg=roomMessages.find(item=>item.id===replyingTo.id);
-    bar.innerHTML='<div><strong>Replying to</strong><span>'+safe((msg?.body||msg?.caption||'Image').slice(0,100))+'</span></div><button type="button" id="chat-cancel-reply" aria-label="Cancel reply"><i class="fa-solid fa-xmark"></i></button>';
+    bar.innerHTML='<div><strong>Replying to</strong><span>'+safe((msg?.displayBody||msg?.body||msg?.caption||'Image').slice(0,100))+'</span></div><button type="button" id="chat-cancel-reply" aria-label="Cancel reply"><i class="fa-solid fa-xmark"></i></button>';
     bar.classList.remove('hidden');
     $('chat-cancel-reply')?.addEventListener('click',()=>{replyingTo=null;renderReplyComposer();});
   }
