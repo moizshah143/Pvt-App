@@ -276,6 +276,7 @@
       const {data:roomId,error}=await client.rpc('create_or_get_friend_chat',{p_friend_id:friendId});
       if(error) throw error;
       await loadRooms();
+      await flushOfflineTextQueue();
       await openRoom(roomId);
       if(typeof window.switchTab==='function') window.switchTab('chat');
       notify('Friend chat ready hai.');
@@ -963,6 +964,74 @@
     }catch(error){notify(error.message||'Voice message send nahi hua.',true);}
     finally{sending=false;if(sendButton)sendButton.disabled=!pendingVoiceBlob;setStatus('Messages are private to this room');}
   }
+  const OFFLINE_DB_NAME='pvt-app-offline-v1';
+  function offlineDb(){
+    return new Promise((resolve,reject)=>{
+      if(!('indexedDB' in window)){reject(new Error('Offline queue supported nahi hai.'));return;}
+      const request=indexedDB.open(OFFLINE_DB_NAME,1);
+      request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('messages'))db.createObjectStore('messages',{keyPath:'id'});};
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||new Error('Offline storage open nahi hua.'));
+    });
+  }
+  async function currentOfflineSession(){
+    const {data,error}=await client.auth.getSession();
+    if(error||!data.session?.access_token)throw new Error('Secure session unavailable.');
+    const token=data.session.access_token.split('.')[1];
+    const payload=JSON.parse(atob(token.replace(/-/g,'+').replace(/_/g,'/')));
+    const sessionId=payload.session_id||payload.sub;
+    if(!sessionId)throw new Error('Session binding unavailable.');
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pvt-app-offline-v1:'+sessionId));
+    const key=await crypto.subtle.importKey('raw',digest,{name:'AES-GCM'},false,['encrypt','decrypt']);
+    return {sessionId,userId:data.session.user.id,key};
+  }
+  async function queueOfflineText(roomId,body,replyTo,threadId){
+    const session=await currentOfflineSession();
+    const id=crypto.randomUUID();
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const plaintext=new TextEncoder().encode(JSON.stringify({body,replyTo,threadId}));
+    const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},session.key,plaintext);
+    const db=await offlineDb();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('messages','readwrite');
+      tx.objectStore('messages').put({id,userId:session.userId,sessionId:session.sessionId,roomId,iv,ciphertext,createdAt:Date.now()});
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Offline message save nahi hua.'));
+    });
+    db.close();
+    return id;
+  }
+  async function flushOfflineTextQueue(){
+    if(!navigator.onLine||!user||!client)return;
+    let session,db;
+    try{session=await currentOfflineSession();db=await offlineDb();}catch(error){console.warn('Offline queue:',error.message);return;}
+    const entries=await new Promise((resolve,reject)=>{
+      const tx=db.transaction('messages','readonly'),request=tx.objectStore('messages').getAll();
+      request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error);
+    });
+    for(const entry of entries.filter(item=>item.userId===session.userId&&item.sessionId===session.sessionId).sort((a,b)=>a.createdAt-b.createdAt)){
+      try{
+        const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:entry.iv},session.key,entry.ciphertext);
+        const payload=JSON.parse(new TextDecoder().decode(plain));
+        const {data:sentMessage,error}=await client.from('chat_messages').insert({
+          room_id:entry.roomId,sender_id:session.userId,body:payload.body,
+          reply_to:payload.replyTo||null,thread_id:payload.threadId||null,client_message_id:entry.id
+        }).select('id').single();
+        let messageId=sentMessage?.id;
+        if(error){
+          const existing=await client.from('chat_messages').select('id').eq('client_message_id',entry.id).maybeSingle();
+          if(existing.error||!existing.data)throw error;
+          messageId=existing.data.id;
+        }
+        if(messageId)window.pvtPush?.send('chat_message',{message_id:messageId});
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction('messages','readwrite');tx.objectStore('messages').delete(entry.id);
+          tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+        });
+      }catch(error){console.warn('Offline sync paused:',error.message||error);break;}
+    }
+    db.close();
+    if(activeRoom)await fetchMessages();
+  }
   async function sendText() {
     const input=$('chat-message-input');
     const body=input.value.trim();
@@ -970,7 +1039,15 @@
     sending=true;
     $('chat-send-btn').disabled=true;
     try{
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
+      if(!navigator.onLine){
+        await queueOfflineText(activeRoom.id,body,replyingTo?.id||null,activeThreadId);
+        input.value='';input.style.height='auto';replyingTo=null;renderReplyComposer();
+        notify('Message is device par securely save ho gaya. Internet aate hi send hoga.');
+        setStatus('Offline · message queued securely on this device');
+        return;
+      }
+      const clientMessageId=crypto.randomUUID();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null,thread_id:activeThreadId,client_message_id:clientMessageId}).select('id').single();
       if(error) throw error;
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       input.value='';
@@ -1489,6 +1566,8 @@
     }catch(error){notify(error.message,true);}
   }
   function init() {
+    window.addEventListener('online',()=>{setStatus('Back online · syncing queued messages…');flushOfflineTextQueue();});
+    window.addEventListener('offline',()=>setStatus('Offline · new text messages will be queued securely'));
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveLastSeen();});
     window.addEventListener('pagehide',saveLastSeen);
     if(!client){notify('Supabase library load nahi hui.',true);return;}
