@@ -1244,3 +1244,14 @@ html[dir="rtl"] .fa-solid,html[dir="rtl"] .fa-regular{direction:ltr}
 .chat-account-delete-card{border-color:rgba(240,165,213,.26)}
 .chat-danger-btn{border:1px solid rgba(240,110,145,.45);border-radius:12px;padding:12px;background:rgba(170,45,90,.18);color:#FFD9E7;font-weight:700}
 .chat-danger-btn:disabled{opacity:.55}
+
+/* Accessibility and motion safety */
+:focus-visible{outline:3px solid #C4A5FF!important;outline-offset:3px!important}
+button,[role="button"],a,input,select,textarea{touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media (forced-colors:active){
+  .chat-glass-card,.pvt-call-card{border:1px solid CanvasText}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid Highlight!important}
+}
