@@ -2044,6 +2044,23 @@
     }catch(error){notify(error.message||'Feedback submit nahi hua.',true);}
     finally{button.disabled=false;button.textContent='Submit feedback';}
   }
+  function applyAccessibilityPreferences(){
+    let prefs={fontSize:'normal',contrast:false,reduceMotion:false};
+    try{const saved=JSON.parse(localStorage.getItem('pvt-app-accessibility')||'{}');prefs={...prefs,...saved};}catch(_){}
+    const root=document.documentElement;
+    root.dataset.accessFont=prefs.fontSize;
+    root.classList.toggle('pvt-high-contrast',!!prefs.contrast);
+    root.classList.toggle('pvt-reduce-motion',!!prefs.reduceMotion);
+    const font=$('chat-access-font-size'),contrast=$('chat-access-contrast'),motion=$('chat-access-motion');
+    if(font)font.value=prefs.fontSize;
+    if(contrast)contrast.checked=!!prefs.contrast;
+    if(motion)motion.checked=!!prefs.reduceMotion;
+  }
+  function saveAccessibilityPreferences(){
+    const prefs={fontSize:$('chat-access-font-size')?.value||'normal',contrast:!!$('chat-access-contrast')?.checked,reduceMotion:!!$('chat-access-motion')?.checked};
+    try{localStorage.setItem('pvt-app-accessibility',JSON.stringify(prefs));}catch(_){}
+    applyAccessibilityPreferences();notify('Accessibility preferences saved.');
+  }
   async function openNotificationSettings(){
     $('chat-inbox-panel')?.classList.add('hidden');
     $('chat-saved-panel')?.classList.add('hidden');
@@ -2153,6 +2170,9 @@
     $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
     $('chat-privacy-save')?.addEventListener('click',savePrivacySettings);
     $('chat-feedback-form')?.addEventListener('submit',submitAppFeedback);
+    $('chat-access-font-size')?.addEventListener('change',saveAccessibilityPreferences);
+    $('chat-access-contrast')?.addEventListener('change',saveAccessibilityPreferences);
+    $('chat-access-motion')?.addEventListener('change',saveAccessibilityPreferences);
     $('chat-export-data')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await exportAccountData();}catch(error){notify(error.message||'Data export failed.',true);}finally{button.disabled=false;}});
     $('chat-create-backup-form')?.addEventListener('submit',async event=>{
       event.preventDefault();const form=event.currentTarget,pass=form.elements.backupPassword.value,confirm=form.elements.confirmPassword.value,button=form.querySelector('button[type=submit]');
