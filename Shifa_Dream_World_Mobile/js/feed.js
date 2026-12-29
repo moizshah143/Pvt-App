@@ -135,10 +135,38 @@
     if(result.error){notice(result.error.message||'Like update nahi hua.');return;}
     await renderPosts('feed-post-list',false);await renderPosts('feed-reels-list',true);
   }
-  async function addComment(id){
-    const body=(prompt('Write a comment (up to 1200 characters):')||'').trim();if(!body)return;
-    const {error}=await client.from('social_post_comments').insert({post_id:id,user_id:user.id,body});
-    if(error)notice(error.message||'Comment send nahi hua.');else notice('Comment added.');
+  let activeCommentPost=null,replyParentId=null;
+  async function loadComments(){
+    const modal=$('pvt-comments-modal'),list=$('pvt-comments-list');if(!modal||!list||!activeCommentPost)return;
+    list.innerHTML='<p class="pvt-feed-loading">Loading comments…</p>';
+    const {data:comments,error}=await client.from('social_post_comments').select('id,user_id,body,parent_comment_id,created_at').eq('post_id',activeCommentPost).order('created_at',{ascending:true}).limit(150);
+    if(error){list.innerHTML='<p class="pvt-feed-loading">Comments could not be loaded.</p>';return;}
+    if(!comments?.length){list.innerHTML='<p class="pvt-feed-loading">No comments yet. Start the conversation.</p>';return;}
+    const ids=[...new Set(comments.map(x=>x.user_id))],{data:profiles}=await client.from('profiles').select('user_id,username,display_name,avatar_url').in('user_id',ids);
+    const profileMap=new Map((profiles||[]).map(p=>[p.user_id,p]));
+    const roots=comments.filter(x=>!x.parent_comment_id),children=new Map();
+    comments.filter(x=>x.parent_comment_id).forEach(x=>{const arr=children.get(x.parent_comment_id)||[];arr.push(x);children.set(x.parent_comment_id,arr);});
+    const renderOne=x=>{const p=profileMap.get(x.user_id)||{};return '<article class="pvt-comment-row"><div><strong>'+safe(p.display_name||'Pvt App member')+'</strong> <small>@'+safe(p.username||'member')+'</small></div><p>'+safe(x.body)+'</p><button type="button" class="social-action secondary" data-reply-comment="'+safe(x.id)+'">Reply</button></article>';};
+    list.innerHTML=roots.map(root=>renderOne(root)+(children.get(root.id)||[]).map(reply=>'<div class="pvt-comment-reply">'+renderOne(reply)+'</div>').join('')).join('');
+  }
+  async function addComment(id,parentId=null){
+    if(!user){notice('Pehle sign in karo.');return;}
+    activeCommentPost=id;replyParentId=parentId;
+    let modal=$('pvt-comments-modal');
+    if(!modal){modal=document.createElement('section');modal.id='pvt-comments-modal';modal.className='social-panel';modal.style.cssText='position:fixed;inset:12px;z-index:10060;overflow:auto;max-width:620px;margin:auto;max-height:calc(100dvh - 24px);box-shadow:0 24px 80px #0009';document.body.appendChild(modal);}
+    modal.classList.remove('hidden');
+    modal.innerHTML='<div class="flex items-center justify-between"><strong class="text-lg">Comments</strong><button type="button" id="pvt-comments-close" class="social-action secondary">Close</button></div><div id="pvt-comments-list" class="space-y-3 py-4"></div><form id="pvt-comment-form" class="space-y-2"><p id="pvt-comment-reply-label" class="text-xs social-muted">'+(parentId?'Replying to a comment':'Add a comment')+'</p><textarea name="body" maxlength="1200" required placeholder="Write a comment…" class="w-full rounded-xl p-3 text-sm" rows="3"></textarea><div class="flex justify-end"><button type="submit" class="social-primary">Send comment</button></div></form>';
+    $('pvt-comments-close')?.addEventListener('click',()=>modal.classList.add('hidden'),{once:true});
+    $('pvt-comment-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type=submit]'),body=form.elements.body.value.trim();if(!body)return;
+      button.disabled=true;
+      const {error}=await client.from('social_post_comments').insert({post_id:activeCommentPost,user_id:user.id,body,parent_comment_id:replyParentId});
+      button.disabled=false;
+      if(error){notice(error.message||'Comment send nahi hua.');return;}
+      replyParentId=null;form.reset();$('pvt-comment-reply-label').textContent='Add a comment';notice('Comment added.');await loadComments();
+    });
+    $('pvt-comments-list')?.addEventListener('click',event=>{const reply=event.target.closest('[data-reply-comment]');if(reply){replyParentId=reply.dataset.replyComment;$('pvt-comment-reply-label').textContent='Replying to a comment';$('pvt-comment-form textarea')?.focus();}});
+    await loadComments();
   }
   async function toggleSave(id){
     const exists=await client.from('social_saved_posts').select('post_id').eq('post_id',id).eq('user_id',user.id).maybeSingle();
