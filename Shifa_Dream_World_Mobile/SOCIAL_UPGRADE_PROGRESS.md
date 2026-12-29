@@ -10,6 +10,9 @@ The production Supabase database has received the four backend migrations listed
 - Smoother tab transitions, reduced-motion handling, browser back/forward support, active-tab styling.
 - Instagram-inspired profile presentation with editable bio/avatar/name, privacy state, post/follower/following counts, follower/following lists, post/Reel grid, privacy-aware public profile previews and shareable profile deep links.
 - Dedicated private-profile follow requests with a separate inbox, accept/decline workflow, rate limiting and block checks.
+- Direct-message request inbox with rate-limited sending, accept/decline, direct-room creation and E2EE-aware initial-message handling.
+- In-app social activity notifications for follows, follow requests, friend requests, DM requests, likes, comments/replies and story reactions.
+- DM push notification support added to the branch Edge Function source; it is not yet deployed.
 - Fourteen new social feature/security migrations are tracked in the app migration directory with version prefixes matching the live database ledger, including privacy-aware profile counters, social notifications, and DM requests.
 - Nested comments/replies, clickable hashtag filters and @mention profile navigation.
 - Public-account follow/unfollow; private accounts continue using the existing friend-request approval flow.
@@ -45,11 +48,13 @@ Edge Functions: `push-notify` ACTIVE version 4; `turn-credentials` ACTIVE versio
 
 ## Not yet implemented / not yet verified
 
-- Post tagging and discovery ranking; hashtag filters and @mention profile navigation now work in captions.
 - Story highlights/archive and richer story navigation/viewer controls.
-- Story highlights/archive, post tagging and discovery ranking remain outstanding. DM push support is in the branch, but the deployed Edge Function and VAPID provider setup still need release-time rollout and testing.
-- Successful authenticated end-to-end tests for push, TURN, media privacy, and multi-account flows.
-- Real-device and load testing. No concurrent-user capacity guarantee is made.
+- Post tagging, discovery ranking and comment moderation.
+- DM push notification code is in the repair branch, but the deployed Edge Function remains v4 until the final rollout; VAPID secrets must be configured before delivery can be tested.
+- Cloudflare TURN provider secrets and authenticated call setup still need verification.
+- Leaked-password protection remains disabled in Supabase Auth.
+- Authenticated two-account tests for feed, stories, reels, follows, private follow requests, DM requests, comments/replies, likes, saves, private media and private-room limits.
+- iOS Safari, Android Chrome, offline/PWA, accessibility, performance and real load testing.
 
 ## Release gate
 
