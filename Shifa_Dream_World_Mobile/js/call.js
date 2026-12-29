@@ -26,6 +26,7 @@
   async function setupRoom(next){
     if(room?.roomId===next.roomId)return;
     if(callState!=='idle')await finishCall(false);
+    if(groupCallActive||groupCallId)await finishGroupCall(true);
     if(channel){await client.removeChannel(channel);channel=null;channelReady=null;}
     room=next;
     const isGroup=room?.roomType==='group';
@@ -396,6 +397,6 @@
     $('pvt-group-call-camera').innerHTML=groupCameraEnabled?'<i class="fa-solid fa-video-slash"></i><span>Camera off</span>':'<i class="fa-solid fa-video"></i><span>Camera on</span>';
   });
   window.pvtCallSetRoom=setupRoom;
-  window.addEventListener('beforeunload',()=>{if(localStream)localStream.getTracks().forEach(track=>track.stop());if(pc)pc.close();});
+  window.addEventListener('beforeunload',()=>{if(localStream)localStream.getTracks().forEach(track=>track.stop());if(pc)pc.close();if(groupLocalStream)groupLocalStream.getTracks().forEach(track=>track.stop());groupPeers.forEach(peer=>peer.close());});
   if(client)client.auth.getUser().then(({data})=>{user=data.user||null;}).catch(()=>{});
 })();
