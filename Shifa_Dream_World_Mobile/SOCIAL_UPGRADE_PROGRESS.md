@@ -10,7 +10,7 @@ The production Supabase database has received the four backend migrations listed
 - Smoother tab transitions, reduced-motion handling, browser back/forward support, active-tab styling.
 - Instagram-inspired profile presentation with editable bio/avatar/name, privacy state, post/follower/following counts, follower/following lists, post/Reel grid, privacy-aware public profile previews and shareable profile deep links.
 - Dedicated private-profile follow requests with a separate inbox, accept/decline workflow, rate limiting and block checks.
-- Seven new social migrations are tracked in the app migration directory with version prefixes matching the live database ledger.
+- Eight new social migrations are tracked in the app migration directory with version prefixes matching the live database ledger, including privacy-aware public profile counters.
 - Nested comments/replies, clickable hashtag filters and @mention profile navigation.
 - Public-account follow/unfollow; private accounts continue using the existing friend-request approval flow.
 - Friends list online/offline indicators using the existing privacy-aware private Realtime presence channels and last-seen data.
@@ -24,7 +24,7 @@ The production Supabase database has received the four backend migrations listed
 
 ## Live backend rollout
 
-Applied successfully to Supabase (73 ledger entries; 44 tracked migration files match the live ledger):
+Applied successfully to Supabase (74 ledger entries; 45 tracked migration files match the live ledger):
 
 1. `social_feed_stories_reels`
 2. `private_room_owner_limit`
