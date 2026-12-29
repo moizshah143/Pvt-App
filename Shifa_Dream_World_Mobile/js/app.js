@@ -27,15 +27,24 @@
   function switchTab(tab) {
     const allowed = ['home', 'social', 'chat', 'profile'];
     if (!allowed.includes(tab)) return;
-    document.querySelectorAll('.app-tab').forEach(section => section.classList.add('hidden'));
-    $('tab-' + tab)?.classList.remove('hidden');
-    document.querySelectorAll('.bnav-btn').forEach(button => {
-      const active = button.dataset.tab === tab;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-current', active ? 'page' : 'false');
-    });
-    $('header-title').textContent = ({home:'Pvt App',social:'Friends',chat:'Chats',profile:'Profile'})[tab];
-    window.scrollTo({top:0,behavior:'smooth'});
+    const renderTab = () => {
+      document.querySelectorAll('.app-tab').forEach(section => section.classList.add('hidden'));
+      $('tab-' + tab)?.classList.remove('hidden');
+      document.querySelectorAll('.bnav-btn').forEach(button => {
+        const active = button.dataset.tab === tab;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-current', active ? 'page' : 'false');
+      });
+      $('header-title').textContent = ({home:'Pvt App',social:'Friends',chat:'Chats',profile:'Profile'})[tab];
+      window.scrollTo({top:0,behavior:'auto'});
+    };
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion && typeof document.startViewTransition === 'function') {
+      try { document.startViewTransition(renderTab); }
+      catch { renderTab(); }
+    } else {
+      renderTab();
+    }
   }
   window.switchTab = switchTab;
   $('btn-enter')?.addEventListener('click', () => {
