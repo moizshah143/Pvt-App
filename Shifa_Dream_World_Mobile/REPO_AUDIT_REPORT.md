@@ -11,7 +11,7 @@ Production Vercel deployment: unchanged
 - The default branch is `main`; this repair branch contains the social-upgrade work plus the audit fixes.
 - The production frontend has not been merged to `main` or deployed to the Vercel production alias.
 - The repository contains the mobile PWA, chat, profile/social modules, feed/stories/reels module, push and TURN Edge Function sources, and database migrations.
-- The live database already had 62 migrations before this rollout. Eighteen new migrations have since been applied; the live ledger now contains 80 entries.
+- The live database already had 62 migrations before this rollout. Nineteen new migrations have since been applied; the live ledger now contains 81 entries.
 
 ## Backend rollout completed
 
@@ -60,7 +60,7 @@ The TURN function is active, but its provider credentials could not be verified 
 
 - 23 migration filenames were aligned to the applied database version IDs; 10 other tracked applied migrations already matched.
 - Seven superseded scripts were moved to `supabase/legacy-migrations/` to prevent accidental replay of old definitions.
-- The active migration folder now has 51 SQL files: 33 historical files, 4 social rollout migrations, and 14 additional social feature/security migrations. All 51 tracked versions match the live applied ledger.
+- The active migration folder now has 52 SQL files: 33 historical files, 4 social rollout migrations, and 14 additional social feature/security migrations. All 52 tracked versions match the live applied ledger.
 - The live ledger has 80 entries, so 29 historical migrations are not present in this repository. This repository alone is not a complete fresh-database bootstrap.
 - Do not run `db reset` or assume this folder alone can recreate production.
 
@@ -72,10 +72,12 @@ The latest successful GitHub Actions audit checked:
 - 274 HTML IDs with no duplicates.
 - 14 local asset references.
 - CSS brace balance and manifest JSON.
-- 51 SQL migration files for duplicate version prefixes and unbalanced dollar quotes.
+- 52 SQL migration files for duplicate version prefixes and unbalanced dollar quotes.
 - Browser-side source for common server-secret patterns.
 
-These are static checks. They do not prove real-device behavior, account-to-account flows, or production load capacity.
+These are static checks. The latest run passed after the authentication UI, profile trigger, and call cleanup changes. They do not prove real-device behavior, account-to-account flows, or production load capacity.
+
+The chat/call backend was also checked: chat message, room and room-member RLS policies restrict reads and writes to authenticated room members; private Realtime broadcast policies restrict call/chat signalling to room members. Four chat-related tables are in the Realtime publication. The Supabase project is `ACTIVE_HEALTHY`.
 
 ## Security review and remaining warnings
 
@@ -83,6 +85,7 @@ These are static checks. They do not prove real-device behavior, account-to-acco
 - The 40 authenticated-callable SECURITY DEFINER warnings remain visible. The reviewed functions use a pinned empty search_path, require an authenticated user, and are not executable by `anon`. Admin RPCs additionally check membership in `private.app_admins`. These warnings were not blindly silenced because the app relies on authenticated RPC operations; each function still needs ongoing authorization review.
 - Private tables `private.app_admins`, `private.internal_rpc_rate_limits`, and `private.push_notification_events` have RLS enabled with no client policies. Client roles have no direct access; this is intentional for these internal tables.
 - Supabase Auth leaked-password protection remains disabled and must be enabled in the project Auth settings.
+- Authenticated end-to-end signup/login/reset/resend and two-account chat/call tests have not been run because no test inbox/account credentials were supplied. Do not treat static CI as a live auth test.
 - Performance advisor warnings for unused indexes are not grounds for deleting indexes without workload evidence.
 
 ## Additional implementation completed on the repair branch
@@ -93,6 +96,9 @@ These are static checks. They do not prove real-device behavior, account-to-acco
 - Clickable hashtag filters and @mention profile navigation in captions.
 - In-app activity notifications for follows, follow requests, friend requests, DM requests, likes, comments/replies and story reactions.
 - Direct-message request inbox with rate-limited sending, accept/decline, secure direct-room creation and initial-message handling that avoids inserting plaintext into an E2EE-enabled room.
+- Simplified sign-in and account creation forms with name/email/password validation, password confirmation, clear auth feedback, email-confirmation resend, password recovery, and friendly credential errors.
+- Signup display names are now passed as Auth metadata and saved to the profile by the `auth.users` trigger.
+- Auth session initialization is idempotent; logout clears stale chat state and closes direct/group call media and signalling channels.
 - DM push notification support added to the repair-branch Edge Function source and push event idempotency schema. The live Edge Function remains version 4 until release-time deployment.
 
 ## Features and QA still outstanding
