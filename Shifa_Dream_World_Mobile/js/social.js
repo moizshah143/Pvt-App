@@ -79,8 +79,9 @@
   }
   async function sendDMRequest(id){
     const message=(prompt('Send a short message request (up to 500 characters):')||'').trim();if(!message)return;
-    const {error}=await client.rpc('send_chat_message_request',{p_recipient_id:id,p_message:message});
+    const {data,error}=await client.rpc('send_chat_message_request',{p_recipient_id:id,p_message:message});
     if(error){notice(error.message||'Message request send nahi hui.',true);return;}
+    window.pvtPush?.send('dm_request',{request_id:data});
     notice('Message request sent.');
   }
   async function loadProfile(){
