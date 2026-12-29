@@ -114,7 +114,7 @@
         client.from('friendships').select('user_low,user_high').or('user_low.in.('+ids.join(',')+'),user_high.in.('+ids.join(',')+')'),
         client.from('profiles').select('user_id,is_private').in('user_id',ids),
         client.from('social_follows').select('follower_id,following_id').eq('follower_id',user.id).in('following_id',ids),
-        client.from('social_follow_requests').select('id,requester_id,target_id,status').eq('requester_id',user.id).in('target_id',ids).eq('status','pending')
+        client.from('social_follow_requests').select('id,requester_id,target_id,status').or('requester_id.eq.'+user.id+',target_id.eq.'+user.id).eq('status','pending')
       ]);
       const privacyMap=new Map((privacyResult.data||[]).map(row=>[row.user_id,row.is_private]));
       const followed=new Set((followResult.data||[]).map(row=>row.following_id));
@@ -313,12 +313,13 @@
       window.pvtSocialLoadProfileGrid?.(button.dataset.profileGrid);
     }));
     $('social-share-profile')?.addEventListener('click',async()=>{
-      const textToShare='Find me on Pvt App: @'+(profile?.username||'');
-      try{if(navigator.share)await navigator.share({title:'Pvt App profile',text:textToShare});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToShare);notice('Profile username copied.');}else notice(textToShare);}
+      const username=profile?.username||'';if(!username)return;
+      const profileUrl=new URL(location.href);profileUrl.searchParams.set('profile',username);
+      const textToShare='Find me on Pvt App: @'+username;
+      try{if(navigator.share)await navigator.share({title:'Pvt App profile',text:textToShare,url:profileUrl.toString()});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(profileUrl.toString());notice('Profile link copied.');}else notice(profileUrl.toString());}
       catch(error){if(error?.name!=='AbortError')notice('Profile share nahi ho saka.',true);}
     });
     $('social-search-btn').addEventListener('click',searchUsers);
-    $('social-share-profile')?.addEventListener('click',async()=>{});
     $('social-load-blocked')?.addEventListener('click',loadBlockedUsers);
     $('social-search-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchUsers();}});
     $('social-search-input').addEventListener('input',()=>{clearTimeout(searchTimer);if($('social-search-input').value.trim().length>=3)searchTimer=setTimeout(searchUsers,450);});
