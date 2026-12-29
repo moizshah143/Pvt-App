@@ -187,7 +187,7 @@
       privacyChangesChannel=client.channel('privacy-settings:'+user.id)
         .on('postgres_changes',{event:'*',schema:'public',table:'user_privacy_settings'},payload=>{
           const changedId=payload.new?.user_id||payload.old?.user_id;
-          if(peerIds.includes(changedId))refreshFriendPresence();
+          if(roomList.some(item=>item.peerId===changedId))refreshFriendPresence();
         }).subscribe();
     }
   }
@@ -207,6 +207,7 @@
     await startOwnPrivacyPresence();
   }
   async function savePrivacySettings(){
+    await saveLastSeen();
     const payload={user_id:user.id,online_status_visibility:$('chat-online-visibility').value,last_seen_visibility:$('chat-lastseen-visibility').value,updated_at:new Date().toISOString()};
     const {data,error}=await client.from('user_privacy_settings').upsert(payload,{onConflict:'user_id'}).select('*').single();
     if(error){notify(error.message||'Privacy settings save nahi huin.',true);return;}
