@@ -1215,3 +1215,7 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-presence-label.is-online{color:#6EDBC2!important;font-weight:800}
 #chat-presence{transition:color .2s ease}
 #chat-presence:has(+ .is-online){color:#6EDBC2}
+
+/* Phase 5.12 — read receipt and typing privacy */
+#chat-read-receipts-enabled,#chat-typing-enabled{width:100%}
+.chat-receipt{color:#C4A5FF;font-size:10px;font-weight:700}
