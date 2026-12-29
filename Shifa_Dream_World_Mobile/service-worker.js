@@ -1,4 +1,4 @@
-const CACHE='pvt-app-midnight-aurora-v57';
+const CACHE='pvt-app-midnight-aurora-v58';
 const CORE=['./','./index.html','./css/style.css','./js/app.js','./js/i18n.js','./js/push.js','./js/chat.js','./js/call.js','./js/social.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const MAX_DYNAMIC_ASSETS=100;
 self.addEventListener('install',event=>{
@@ -59,7 +59,14 @@ self.addEventListener('push',event=>{
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
-  const target=new URL(event.notification.data?.url||'./index.html',self.location.origin).href;
+  const requestedUrl=event.notification.data?.url||'./index.html';
+  let target;
+  try{
+    const candidate=new URL(requestedUrl,self.location.origin);
+    target=candidate.origin===self.location.origin?candidate.href:new URL('./index.html',self.location.origin).href;
+  }catch{
+    target=new URL('./index.html',self.location.origin).href;
+  }
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     for(const client of windows)if(new URL(client.url).origin===self.location.origin){await client.navigate(target);return client.focus();}
