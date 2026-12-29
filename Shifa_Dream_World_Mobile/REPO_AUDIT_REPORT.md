@@ -87,21 +87,21 @@ These are static checks. They do not prove real-device behavior, account-to-acco
 
 ## Additional implementation completed on the repair branch
 
-- Added dedicated private-profile follow requests with a separate inbox, accept/decline flow, anti-spam rate limit, block checks, and authenticated RPCs.
-- Added privacy-aware public profile previews and shareable `?profile=username` links.
-- Added nested post-comment replies with a same-post foreign key constraint and supporting index.
-- Added clickable hashtag filters and @mention profile navigation in post captions.
-- Added seven migration files matching the live Supabase migration ledger versions.
+- Dedicated private-profile follow requests with a separate inbox, accept/decline workflow, anti-spam rate limiting and block checks.
+- Privacy-aware public profile previews, shareable `?profile=username` deep links, and counters that respect profile privacy.
+- Nested post-comment replies with same-post foreign-key enforcement and an index.
+- Clickable hashtag filters and @mention profile navigation in captions.
+- In-app activity notifications for follows, follow requests, friend requests, DM requests, likes, comments/replies and story reactions.
+- Direct-message request inbox with rate-limited sending, accept/decline, secure direct-room creation and initial-message handling that avoids inserting plaintext into an E2EE-enabled room.
+- DM push notification support added to the repair-branch Edge Function source and push event idempotency schema. The live Edge Function remains version 4 until release-time deployment.
 
 ## Features and QA still outstanding
 
-- Public profile deep links and full viewing of other users' profiles.
-- A dedicated follow-request workflow for private profiles (the existing friend-request approval path remains in place).
-- Full comment threads, nested replies, comment moderation, post tagging, hashtags, mentions, and discovery ranking.
 - Story highlights/archive and richer story navigation/viewer controls.
-- DM request inbox and expanded push/in-app social notification types remain outstanding.
-- Authenticated two-account tests for feed, stories, reels, private follow requests, comments/replies, likes, saves, private media, and private-room limits.
-- A successful VAPID push test and Cloudflare TURN credential test.
+- Post tagging and discovery ranking; comment moderation is not yet implemented.
+- The DM push Edge Function changes have not been deployed. VAPID secrets still need configuration and authenticated push delivery testing.
+- Authenticated two-account tests for feed, stories, reels, private follow requests, DM requests, comments/replies, likes, saves, private media, and private-room limits.
+- A successful Cloudflare TURN credential test.
 - iOS Safari, Android Chrome, offline/PWA, accessibility, and performance testing.
 - A real production load test. No 100/10,000-user capacity guarantee is made.
 
