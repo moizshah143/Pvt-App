@@ -13,6 +13,7 @@
     adminButton.type = 'button';
     adminButton.id = 'pvt-admin-open';
     adminButton.className = 'pvt-admin-open';
+    adminButton.style.display = 'inline-flex';
     adminButton.innerHTML = '<i class="fa-solid fa-shield-halved"></i><span>Admin</span>';
     adminButton.addEventListener('click', openDashboard);
     document.querySelector('header')?.append(adminButton);
