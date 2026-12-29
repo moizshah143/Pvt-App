@@ -109,11 +109,12 @@
       const people=peopleData||[];
       if(!people.length){out.innerHTML='<p class="social-empty">Koi user nahi mila. Username dobara check karo.</p>';return;}
       const ids=people.map(p=>p.user_id);
-      const [requests,friends,privacyResult,followResult]=await Promise.all([
+      const [requests,friends,privacyResult,followResult,followRequestResult]=await Promise.all([
         client.from('friend_requests').select('id,sender_id,receiver_id,status').eq('status','pending').or('sender_id.in.('+ids.join(',')+'),receiver_id.in.('+ids.join(',')+')'),
         client.from('friendships').select('user_low,user_high').or('user_low.in.('+ids.join(',')+'),user_high.in.('+ids.join(',')+')'),
         client.from('profiles').select('user_id,is_private').in('user_id',ids),
-        client.from('social_follows').select('follower_id,following_id').eq('follower_id',user.id).in('following_id',ids)
+        client.from('social_follows').select('follower_id,following_id').eq('follower_id',user.id).in('following_id',ids),
+        client.from('social_follow_requests').select('id,requester_id,target_id,status').eq('requester_id',user.id).in('target_id',ids).eq('status','pending')
       ]);
       const privacyMap=new Map((privacyResult.data||[]).map(row=>[row.user_id,row.is_private]));
       const followed=new Set((followResult.data||[]).map(row=>row.following_id));
@@ -121,12 +122,59 @@
         const req=(requests.data||[]).find(r=>(r.sender_id===user.id&&r.receiver_id===p.user_id)||(r.receiver_id===user.id&&r.sender_id===p.user_id));
         const friend=(friends.data||[]).some(f=>(f.user_low===user.id&&f.user_high===p.user_id)||(f.user_high===user.id&&f.user_low===p.user_id));
         const isPublic=privacyMap.get(p.user_id)===false;
-        const action=friend?'<span class="social-action secondary">Friends ✓</span>':followed.has(p.user_id)?'<button class="social-action secondary" data-unfollow="'+safe(p.user_id)+'">Following</button>':req?.status==='pending'?(req.sender_id===user.id?'<span class="social-action secondary">Requested</span>':'<button class="social-action" data-accept="'+safe(req.id)+'">Accept</button>'):isPublic?'<button class="social-action" data-follow="'+safe(p.user_id)+'">Follow</button>':'<button class="social-action" data-add="'+safe(p.username)+'">Add friend</button>';
-        return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username)+'</span></div>'+action+'<button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>';
+        const incoming=(followRequestResult.data||[]).find(r=>r.target_id===user.id&&r.requester_id===p.user_id);
+        const outgoing=(followRequestResult.data||[]).find(r=>r.requester_id===user.id&&r.target_id===p.user_id);
+        const action=friend?'<span class="social-action secondary">Friends ✓</span>':followed.has(p.user_id)?'<button class="social-action secondary" data-unfollow="'+safe(p.user_id)+'">Following</button>':req?.status==='pending'?(req.sender_id===user.id?'<span class="social-action secondary">Friend request sent</span>':'<button class="social-action" data-accept="'+safe(req.id)+'">Accept friend</button>'):isPublic?'<button class="social-action" data-follow="'+safe(p.user_id)+'">Follow</button>':outgoing?'<span class="social-action secondary">Follow requested</span>':incoming?'<button class="social-action" data-review-follow-request="'+safe(incoming.id)+'" data-accept-follow="true">Accept follow</button>':'<button class="social-action" data-follow-request="'+safe(p.user_id)+'">Request to follow</button>';
+        return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username)+'</span></div><button type="button" class="social-action secondary" data-open-profile="'+safe(p.username)+'">View profile</button>'+action+'<button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>';
       }).join('');
       out.innerHTML=markup;
     }catch(error){out.innerHTML='<p class="social-empty">Search error: '+safe(error.message)+'</p>';}
   }
+  async function requestFollow(id){
+    try{const {error}=await client.from('social_follow_requests').insert({requester_id:user.id,target_id:id});if(error)throw error;notice('Follow request sent.');await searchUsers();await loadFollowRequests();}
+    catch(error){notice(error.message||'Follow request send nahi hui.',true);}
+  }
+  async function loadFollowRequests(){
+    const out=$('social-follow-request-list');if(!out||!user)return;
+    const {data,error}=await client.from('social_follow_requests').select('id,requester_id,created_at').eq('target_id',user.id).eq('status','pending').order('created_at',{ascending:false});
+    if(error){out.innerHTML='<p class="social-empty">Follow requests load nahi huin.</p>';return;}
+    if(!data?.length){out.innerHTML='<p class="social-empty">No pending follow requests.</p>';return;}
+    const ids=data.map(x=>x.requester_id),{data:people,error:peopleError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
+    if(peopleError){out.innerHTML='<p class="social-empty">Follow request profiles load nahi huay.</p>';return;}
+    out.innerHTML=data.map(r=>{const p=(people||[]).find(x=>x.user_id===r.requester_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'member')+'</span></div><button class="social-action" data-review-follow-request="'+safe(r.id)+'" data-accept-follow="true">Accept</button><button class="social-action danger" data-review-follow-request="'+safe(r.id)+'" data-accept-follow="false">Decline</button></article>';}).join('');
+  }
+  async function reviewFollowRequest(id,accept){
+    const {error}=await client.rpc('review_social_follow_request',{p_request_id:id,p_accept:accept});
+    if(error){notice(error.message||'Follow request update nahi hui.',true);return;}
+    notice(accept?'Follow request accepted.':'Follow request declined.');await loadFollowRequests();await loadProfile();
+  }
+  async function openPublicProfile(username,updateUrl=true){
+    if(!user){notice('Profile dekhne ke liye sign in karo.');return;}
+    const modalId='social-public-profile-modal';let modal=$(modalId);
+    if(!modal){modal=document.createElement('section');modal.id=modalId;modal.className='social-panel';modal.style.cssText='position:fixed;inset:12px;z-index:10050;overflow:auto;max-width:680px;margin:auto;max-height:calc(100dvh - 24px);box-shadow:0 24px 80px #0009';document.body.appendChild(modal);}
+    modal.innerHTML='<div class="flex items-center justify-between gap-3"><strong>Profile</strong><button type="button" id="social-public-profile-close" class="social-action secondary">Close</button></div><div class="social-empty">Loading profile…</div>';
+    modal.classList.remove('hidden');if(updateUrl){const url=new URL(location.href);url.searchParams.set('profile',username);history.pushState({pvtProfile:username},'',url);}
+    $('social-public-profile-close')?.addEventListener('click',closePublicProfile,{once:true});
+    try{
+      const {data,error}=await client.rpc('get_social_profile_preview',{p_username:username});if(error)throw error;
+      const p=Array.isArray(data)?data[0]:data;if(!p)throw new Error('Profile nahi mila.');
+      const [follower,following,posts]=await Promise.all([
+        client.from('social_follows').select('*',{count:'exact',head:true}).eq('following_id',p.user_id),
+        client.from('social_follows').select('*',{count:'exact',head:true}).eq('follower_id',p.user_id),
+        p.is_private&&p.user_id!==user.id?Promise.resolve({data:[],error:null}):client.from('social_posts').select('id,media_path,media_type,is_reel').eq('user_id',p.user_id).order('created_at',{ascending:false}).limit(12)
+      ]);
+      const own=p.user_id===user.id,connected=!p.is_private||own;
+      const requestState= !connected ? await client.from('social_follow_requests').select('id,status').eq('requester_id',user.id).eq('target_id',p.user_id).eq('status','pending').maybeSingle() : {data:null};
+      const avatar=connected?(p.avatar_url||fallbackAvatar):fallbackAvatar;
+      let media='';if(connected&&posts.data?.length){media=(await Promise.all(posts.data.map(async item=>{try{const {data}=await client.storage.from('social-media').createSignedUrl(item.media_path,1800);return data?.signedUrl?'<img src="'+safe(data.signedUrl)+'" alt="Profile post" loading="lazy">':'';}catch{return '';}}))).join('');}
+      modal.innerHTML='<div class="flex items-center justify-between gap-3"><strong>Profile</strong><button type="button" id="social-public-profile-close" class="social-action secondary">Close</button></div><div class="flex items-center gap-4 py-5"><img src="'+safe(avatar)+'" alt="" style="width:76px;height:76px;border-radius:50%;object-fit:cover"><div><h3 class="text-xl font-bold">'+safe(connected?(p.display_name||p.username):'Private account')+'</h3><p class="social-muted">@'+safe(p.username)+'</p><p class="social-muted">'+(connected?safe(p.bio||''): 'Follow to see profile details and posts.')+'</p></div></div><div class="flex gap-5 py-3"><span><strong>'+ (connected?(follower.count??0):'—')+'</strong> Followers</span><span><strong>'+(connected?(following.count??0):'—')+'</strong> Following</span></div>'+(own?'<button type="button" class="social-primary" id="social-public-own-profile">Open my profile</button>':p.is_private?(requestState.data?'<span class="social-action secondary">Follow request pending</span>':'<button type="button" class="social-primary" id="social-public-follow-request">Request to follow</button>'):'<button type="button" class="social-primary" id="social-public-follow">Follow</button>')+(connected?'<div class="pvt-profile-grid mt-4">'+(media||'<p class="social-empty">No posts yet.</p>')+'</div>':'');
+      $('social-public-profile-close')?.addEventListener('click',closePublicProfile,{once:true});
+      $('social-public-follow-request')?.addEventListener('click',async()=>{await requestFollow(p.user_id);await openPublicProfile(username,false);});
+      $('social-public-follow')?.addEventListener('click',async()=>{await followUser(p.user_id);await openPublicProfile(username,false);});
+      $('social-public-own-profile')?.addEventListener('click',()=>{closePublicProfile();window.switchTab?.('profile');});
+    }catch(error){modal.innerHTML='<div class="flex justify-between"><strong>Profile</strong><button id="social-public-profile-close" class="social-action secondary">Close</button></div><p class="social-empty">'+safe(error.message||'Profile load nahi ho saka.')+'</p>';$('social-public-profile-close')?.addEventListener('click',closePublicProfile,{once:true});}
+  }
+  function closePublicProfile(){const modal=$('social-public-profile-modal');modal?.classList.add('hidden');const url=new URL(location.href);url.searchParams.delete('profile');history.replaceState({},'',url);}
   async function followUser(id){try{const {error}=await client.from('social_follows').insert({follower_id:user.id,following_id:id});if(error)throw error;notice('Following!');await searchUsers();await loadProfile();}catch(error){notice(error.message||'Follow nahi ho saka.',true);}}
   async function unfollowUser(id){if(!confirm('Unfollow this account?'))return;try{const {error}=await client.from('social_follows').delete().eq('follower_id',user.id).eq('following_id',id);if(error)throw error;notice('Unfollowed.');await searchUsers();await loadProfile();}catch(error){notice(error.message||'Unfollow nahi ho saka.',true);}}
   async function sendRequest(username){
@@ -241,9 +289,10 @@
         return;
       }
       showWorkspace();
-      await loadProfile();await loadRequests();
+      await loadProfile();await loadRequests();await loadFollowRequests();
       const params=new URLSearchParams(location.search);
       if(params.get('view')==='requests') showView('requests');
+      if(params.get('profile')) await openPublicProfile(params.get('profile'),false);
     }
     catch(error){
       profile=null;showAuth();
@@ -269,6 +318,7 @@
       catch(error){if(error?.name!=='AbortError')notice('Profile share nahi ho saka.',true);}
     });
     $('social-search-btn').addEventListener('click',searchUsers);
+    $('social-share-profile')?.addEventListener('click',async()=>{});
     $('social-load-blocked')?.addEventListener('click',loadBlockedUsers);
     $('social-search-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchUsers();}});
     $('social-search-input').addEventListener('input',()=>{clearTimeout(searchTimer);if($('social-search-input').value.trim().length>=3)searchTimer=setTimeout(searchUsers,450);});
@@ -276,6 +326,9 @@
     $('social-signout').addEventListener('click',async()=>{await client.auth.signOut();notice('Sign out ho gaye.');});
     document.addEventListener('click',e=>{
       const add=e.target.closest('[data-add]');if(add)sendRequest(add.dataset.add);
+      const profileLink=e.target.closest('[data-open-profile]');if(profileLink)openPublicProfile(profileLink.dataset.openProfile);
+      const followRequest=e.target.closest('[data-follow-request]');if(followRequest)requestFollow(followRequest.dataset.followRequest);
+      const reviewFollow=e.target.closest('[data-review-follow-request]');if(reviewFollow)reviewFollowRequest(reviewFollow.dataset.reviewFollowRequest,reviewFollow.dataset.acceptFollow==='true');
       const follow=e.target.closest('[data-follow]');if(follow)followUser(follow.dataset.follow);
       const unfollow=e.target.closest('[data-unfollow]');if(unfollow)unfollowUser(unfollow.dataset.unfollow);
       const accept=e.target.closest('[data-accept]');if(accept)acceptRequest(accept.dataset.accept);
@@ -287,9 +340,10 @@
       const unblock=e.target.closest('[data-unblock-user]');if(unblock)unblockUser(unblock.dataset.unblockUser);
     });
     document.addEventListener('pvt:tab-changed',event=>{
-      if(event.detail.tab==='social'&&user){loadFriends();loadRequests();}
+      if(event.detail.tab==='social'&&user){loadFriends();loadRequests();loadFollowRequests();}
       else if(event.detail.previous==='social')stopSocialPresence();
     });
+    window.addEventListener('popstate',()=>{const username=new URLSearchParams(location.search).get('profile');if(username)openPublicProfile(username,false);else $('social-public-profile-modal')?.classList.add('hidden');});
     client.auth.getSession().then(({data})=>onSession(data.session));
     client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>onSession(session),0);});
   }
