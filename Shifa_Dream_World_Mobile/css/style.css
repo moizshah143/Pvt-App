@@ -1880,3 +1880,12 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 .pvt-profile-grid-item img,.pvt-profile-grid-item video{width:100%;height:100%;object-fit:cover}
 .pvt-profile-grid-item>i{position:absolute;right:8px;top:8px;color:#fff;font-size:13px;filter:drop-shadow(0 2px 5px #000)}
 .pvt-highlight-story>span{background:linear-gradient(135deg,#8B5CF6,#F0A5D5);color:#fff}
+
+.pvt-close-friends-list{display:flex;flex-direction:column;gap:8px;max-height:48vh;overflow:auto;margin:14px 0}
+.pvt-close-friend-row{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid rgba(196,165,255,.13);border-radius:13px;background:rgba(255,255,255,.04)}
+.pvt-close-friend-row>img{width:38px;height:38px;object-fit:cover;border-radius:50%}
+.pvt-close-friend-row>span{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.pvt-close-friend-row strong{color:#f5efff;font-size:11px}
+.pvt-close-friend-row small{color:#9e94b0;font-size:9px}
+.pvt-close-friend-row input{width:18px;height:18px;accent-color:#8B5CF6}
+.pvt-highlight-empty{border:0;background:transparent;cursor:pointer}
