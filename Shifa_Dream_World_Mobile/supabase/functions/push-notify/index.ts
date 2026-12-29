@@ -53,6 +53,8 @@ Deno.serve(async (req: Request) => {
     let tag = 'pvt-app-update';
     let notificationKind: 'direct' | 'group' | 'friend' = 'direct';
     let roomId: string | null = null;
+    let eventType: 'chat_message' | 'friend_request' | null = null;
+    let eventId: string | null = null;
 
     if (input.type === 'chat_message' && typeof input.message_id === 'string') {
       const { data: message, error } = await admin.from('chat_messages')
@@ -66,6 +68,8 @@ Deno.serve(async (req: Request) => {
       if (!memberIds.includes(caller.id)) return reply({ error: 'Caller is not a room member.' }, 403);
       recipientIds = memberIds.filter((id: string) => id !== caller.id);
       roomId = message.room_id;
+      eventType = 'chat_message';
+      eventId = message.id;
       const { data: sender } = await admin.from('profiles')
         .select('display_name,username').eq('user_id', caller.id).maybeSingle();
       const { data: room } = await admin.from('chat_rooms')
@@ -84,6 +88,8 @@ Deno.serve(async (req: Request) => {
         .select('id').eq('sender_id', caller.id).eq('receiver_id', recipient.user_id).eq('status', 'pending').maybeSingle();
       if (requestError || !request) return reply({ error: 'Pending friend request not found.' }, 403);
       recipientIds = [recipient.user_id];
+      eventType = 'friend_request';
+      eventId = request.id;
       notificationKind = 'friend';
       const { data: sender } = await admin.from('profiles')
         .select('display_name,username').eq('user_id', caller.id).maybeSingle();
@@ -96,6 +102,14 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!recipientIds.length) return reply({ ok: true, sent: 0 });
+    if (!eventType || !eventId) return reply({ error: 'Notification event could not be verified.' }, 400);
+    const { data: claimed, error: claimError } = await admin.rpc('claim_push_notification_event', {
+      p_event_type: eventType,
+      p_event_id: eventId,
+      p_sender_id: caller.id
+    });
+    if (claimError) throw claimError;
+    if (!claimed) return reply({ ok: true, sent: 0, attempted: 0, duplicate: true });
     const [{ data: preferenceRows, error: preferenceError }, { data: vipRows, error: vipError }, { data: mutedRows, error: mutedError }] = await Promise.all([
       admin.from('chat_notification_settings').select('*').in('user_id', recipientIds),
       admin.from('chat_vip_contacts').select('user_id').in('user_id', recipientIds).eq('vip_user_id', caller.id),

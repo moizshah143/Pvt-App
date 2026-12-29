@@ -24,6 +24,7 @@ Production deployment/database: unchanged
 - Made social migration policy creation repeat-safe by dropping its named policies before recreating them.
 - Tightened social media path ownership checks for post/story uploads and updates.
 - Changed saved-post authorization to require that the saved post itself is visible to the current user.
+- Added server-side push-event idempotency so a signed-in caller cannot repeatedly replay one message/request ID to spam the recipient with duplicate push notifications.
 - Kept the social Storage bucket private and granted access only through the intended RLS policies and signed URLs.
 
 ## Migration ledger reconciliation
@@ -34,7 +35,7 @@ The repository previously had duplicate migration version prefixes and several m
 - Seven older bundled scripts with schema/function/policy objects already present in the live database were moved to `supabase/legacy-migrations/` so the CLI does not accidentally replay older definitions.
 - The active migration folder now has 35 SQL files: 33 versions already present in the live ledger and 2 pending migrations. There are no duplicate migration version prefixes.
 - The live ledger has 62 entries, so 29 historical migrations are not present in this repository. The repository is not a complete fresh-database bootstrap.
-- The social feed migration and private-room limit migration remain new, pending migrations.
+- The social feed, private-room limit, and push-notification idempotency migrations remain new, pending migrations.
 - The repository does not contain all 62 historical migrations needed to reproduce the live database from an empty Supabase project. A fresh-project bootstrap is still a separate task; do not run `db reset` or assume this folder alone can recreate production.
 
 ## Static checks completed
