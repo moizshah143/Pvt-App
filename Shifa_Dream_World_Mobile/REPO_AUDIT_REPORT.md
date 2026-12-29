@@ -85,6 +85,7 @@ The chat/call backend was also checked: chat message, room and room-member RLS p
 - The 40 authenticated-callable SECURITY DEFINER warnings remain visible. The reviewed functions use a pinned empty search_path, require an authenticated user, and are not executable by `anon`. Admin RPCs additionally check membership in `private.app_admins`. These warnings were not blindly silenced because the app relies on authenticated RPC operations; each function still needs ongoing authorization review.
 - Private tables `private.app_admins`, `private.internal_rpc_rate_limits`, and `private.push_notification_events` have RLS enabled with no client policies. Client roles have no direct access; this is intentional for these internal tables.
 - Supabase Auth leaked-password protection remains disabled and must be enabled in the project Auth settings.
+- Auth logs show repeated signup attempts for an existing identity and successful password sign-in events; this points to using Sign in rather than repeatedly creating another account. The UI now handles Supabase's obfuscated repeat-signup response without falsely claiming an email was sent.
 - Authenticated end-to-end signup/login/reset/resend and two-account chat/call tests have not been run because no test inbox/account credentials were supplied. Do not treat static CI as a live auth test.
 - Performance advisor warnings for unused indexes are not grounds for deleting indexes without workload evidence.
 
