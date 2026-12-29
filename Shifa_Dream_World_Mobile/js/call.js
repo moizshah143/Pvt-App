@@ -8,7 +8,10 @@
   let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null;
   let pendingOffer=null,pendingCandidates=[],callState='idle',peerName='Private contact';
   let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
+  let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true;
+  const groupPeers=new Map();
   const events=['call-invite','call-answer','call-ice','call-end','call-reject','call-busy','call-ice-restart','call-ice-restart-answer'];
+  const groupEvents=['group-call-invite','group-call-join','group-call-offer','group-call-answer','group-call-ice','group-call-leave','group-call-end'];
   function status(value){$('pvt-call-status').textContent=value;}
   function show(){overlay?.classList.remove('hidden');}
   function hide(){overlay?.classList.add('hidden');}
@@ -25,14 +28,18 @@
     if(callState!=='idle')await finishCall(false);
     if(channel){await client.removeChannel(channel);channel=null;channelReady=null;}
     room=next;
-    const allowed=!!room?.roomId&&room.memberCount===2&&room.roomType!=='group';
-    $('chat-call-btn')?.classList.toggle('hidden',!allowed);
-    $('chat-video-call-btn')?.classList.toggle('hidden',!allowed);
-    if(!allowed)return;
+    const isGroup=room?.roomType==='group';
+    const allowedDirect=!!room?.roomId&&room.memberCount===2&&!isGroup;
+    const allowedGroup=!!room?.roomId&&isGroup&&room.memberCount>=2;
+    $('chat-call-btn')?.classList.toggle('hidden',!allowedDirect);
+    $('chat-video-call-btn')?.classList.toggle('hidden',!allowedDirect);
+    $('chat-group-video-call-btn')?.classList.toggle('hidden',!allowedGroup);
+    if(!allowedDirect&&!allowedGroup)return;
     try{
       await getUser();
       channel=client.channel('pvt-call:'+room.roomId,{config:{private:true,broadcast:{ack:true}}});
-      events.forEach(event=>channel.on('broadcast',{event},({payload})=>handleSignal(event,payload||{})));
+      if(allowedDirect)events.forEach(event=>channel.on('broadcast',{event},({payload})=>handleSignal(event,payload||{})));
+      if(allowedGroup)groupEvents.forEach(event=>channel.on('broadcast',{event},({payload})=>handleGroupSignal(event,payload||{})));
       channelReady=new Promise(resolve=>channel.subscribe(state=>{
         if(['SUBSCRIBED','CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state))resolve(state);
       }));
@@ -240,6 +247,153 @@
       localStream.addTrack(track);cameraTrack=track;facingMode=next;
       $('pvt-call-local-video').srcObject=localStream;
     }catch(error){notify('Camera switch nahi hui: '+error.message);}
+  });
+  function groupStatus(value){const el=$('pvt-group-call-status');if(el)el.textContent=value;}
+  function showGroupCall(incoming=false){
+    $('pvt-group-call-overlay')?.classList.remove('hidden');
+    $('pvt-group-call-incoming')?.classList.toggle('hidden',!incoming);
+    $('pvt-group-call-active')?.classList.toggle('hidden',incoming||!groupCallActive);
+    $('pvt-group-call-close')?.classList.add('hidden');
+  }
+  function groupIceServers(){
+    const configured=Array.isArray(window.PVT_ICE_SERVERS)?window.PVT_ICE_SERVERS.filter(server=>server&&server.urls):[];
+    return configured.length?configured:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+  }
+  async function sendGroup(event,payload={}){
+    if(!channel||!channelReady||await channelReady!=='SUBSCRIBED')throw new Error('Group call connection ready nahi.');
+    const result=await channel.send({type:'broadcast',event,payload:{...payload,sender_id:user.id,room_id:room.roomId,call_id:groupCallId}});
+    if(result!=='ok'&&result?.status!=='ok')throw new Error('Group call signal send nahi hua.');
+  }
+  async function getGroupMembers(){
+    const {data,error}=await client.from('room_members').select('user_id').eq('room_id',room.roomId);
+    if(error)throw error;
+    return [...new Set((data||[]).map(row=>row.user_id))];
+  }
+  function renderGroupTile(id,label,stream,isLocal=false){
+    const tiles=$('pvt-group-call-tiles');if(!tiles)return;
+    let tile=tiles.querySelector('[data-group-peer="'+id+'"]');
+    if(!tile){tile=document.createElement('div');tile.className='pvt-group-call-tile';tile.dataset.groupPeer=id;
+      const video=document.createElement('video');video.autoplay=true;video.playsInline=true;video.muted=isLocal;
+      const name=document.createElement('span');name.className='pvt-group-call-name';name.textContent=label||'Participant';
+      tile.append(video,name);tiles.append(tile);}
+    const video=tile.querySelector('video');if(video.srcObject!==stream){video.srcObject=stream;video.play().catch(()=>{});}
+  }
+  function removeGroupTile(id){$('pvt-group-call-tiles')?.querySelector('[data-group-peer="'+id+'"]')?.remove();}
+  async function acquireGroupMedia(){
+    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Group calls ke liye HTTPS aur camera/mic permissions zaroori hain.');
+    return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:{facingMode:'user',width:{ideal:960},height:{ideal:540},frameRate:{ideal:20,max:24}}});
+  }
+  async function createGroupPeer(remoteId,makeOffer){
+    if(groupPeers.has(remoteId)||!groupLocalStream)return;
+    const peer=new RTCPeerConnection({iceServers:groupIceServers(),iceCandidatePoolSize:2});
+    groupPeers.set(remoteId,peer);
+    groupLocalStream.getTracks().forEach(track=>peer.addTrack(track,groupLocalStream));
+    peer.ontrack=event=>{
+      const stream=event.streams[0]||new MediaStream([event.track]);
+      renderGroupTile(remoteId,'Group member',stream,false);
+    };
+    peer.onicecandidate=event=>{
+      if(event.candidate)sendGroup('group-call-ice',{target_id:remoteId,candidate:event.candidate.toJSON()}).catch(error=>console.warn(error.message));
+    };
+    peer.onconnectionstatechange=()=>{
+      if(['failed','closed'].includes(peer.connectionState)){peer.close();groupPeers.delete(remoteId);removeGroupTile(remoteId);}
+      groupStatus('Connected participants: '+(groupPeers.size+1)+' · Maximum 4');
+    };
+    if(makeOffer){
+      const offer=await peer.createOffer();await peer.setLocalDescription(offer);
+      await sendGroup('group-call-offer',{target_id:remoteId,sdp:peer.localDescription});
+    }
+  }
+  async function startGroupVideoCall(){
+    if(!room||room.roomType!=='group'||groupCallActive)return;
+    try{
+      await getUser();
+      const members=await getGroupMembers();
+      if(members.length<2)throw new Error('Group call ke liye kam az kam 2 members chahiye.');
+      if(members.length>4)throw new Error('Group video call abhi maximum 4 members (including you) support karti hai.');
+      groupCallId=crypto.randomUUID();groupCallInitiator=true;groupMuted=false;groupCameraEnabled=true;
+      $('pvt-group-call-tiles').innerHTML='';
+      showGroupCall(false);
+      groupStatus('Camera aur microphone permission le rahe hain…');
+      groupLocalStream=await acquireGroupMedia();
+      renderGroupTile(user.id,'You',groupLocalStream,true);
+      groupCallActive=true;
+      $('pvt-group-call-active')?.classList.remove('hidden');
+      groupStatus('Group call started · waiting for members');
+      await sendGroup('group-call-invite',{group_name:room.title||'Group chat',initiator_name:user.user_metadata?.display_name||'A member'});
+    }catch(error){await finishGroupCall(false);notify(error.message||'Group call start nahi hui.');}
+  }
+  async function joinGroupVideoCall(){
+    if(!groupCallId||groupCallActive)return;
+    try{
+      const members=await getGroupMembers();
+      if(members.length>4)throw new Error('Group video call mein maximum 4 members allowed hain.');
+      groupLocalStream=await acquireGroupMedia();
+      renderGroupTile(user.id,'You',groupLocalStream,true);
+      groupCallActive=true;groupMuted=false;groupCameraEnabled=true;groupCallInitiator=false;
+      showGroupCall(false);
+      groupStatus('Joining group call…');
+      await sendGroup('group-call-join',{});
+      groupStatus('Joining · maximum 4 participants');
+    }catch(error){await finishGroupCall(false);notify(error.message||'Group call join nahi hui.');}
+  }
+  async function handleGroupSignal(event,payload){
+    if(!user||payload.sender_id===user.id||payload.room_id!==room?.roomId)return;
+    try{
+      if(event==='group-call-invite'){
+        if(groupCallActive||groupCallId){return;}
+        groupCallId=payload.call_id;
+        $('pvt-group-call-title').textContent=(payload.group_name||'Group')+' video call';
+        groupStatus((payload.initiator_name||'A member')+' started a group video call.');
+        showGroupCall(true);
+      }else if(payload.call_id!==groupCallId)return;
+      else if(event==='group-call-join'&&groupCallActive){
+        if(groupPeers.size>=3){await sendGroup('group-call-leave',{target_id:payload.sender_id,reason:'full'});return;}
+        await createGroupPeer(payload.sender_id,true);
+      }else if(event==='group-call-offer'&&payload.target_id===user.id&&groupCallActive){
+        if(!groupPeers.has(payload.sender_id))await createGroupPeer(payload.sender_id,false);
+        const peer=groupPeers.get(payload.sender_id);
+        await peer.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
+        await sendGroup('group-call-answer',{target_id:payload.sender_id,sdp:peer.localDescription});
+      }else if(event==='group-call-answer'&&payload.target_id===user.id){
+        const peer=groupPeers.get(payload.sender_id);if(peer)await peer.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      }else if(event==='group-call-ice'&&payload.target_id===user.id){
+        const peer=groupPeers.get(payload.sender_id);if(peer&&payload.candidate)await peer.addIceCandidate(new RTCIceCandidate(payload.candidate));
+      }else if(event==='group-call-leave'){
+        const peer=groupPeers.get(payload.sender_id);if(peer){peer.close();groupPeers.delete(payload.sender_id);}
+        removeGroupTile(payload.sender_id);
+        groupStatus('Connected participants: '+(groupPeers.size+1)+' · Maximum 4');
+      }else if(event==='group-call-end'){
+        await finishGroupCall(false);
+        $('pvt-group-call-title').textContent='Group call ended';
+        groupStatus('The group call has ended.');
+        $('pvt-group-call-close')?.classList.remove('hidden');
+      }
+    }catch(error){console.warn('Group call signal:',error.message);groupStatus('Connection issue: '+error.message);}
+  }
+  async function finishGroupCall(broadcast=true){
+    if(broadcast&&groupCallId&&groupCallActive){try{await sendGroup(groupCallInitiator?'group-call-end':'group-call-leave',{});}catch{}}
+    groupPeers.forEach(peer=>peer.close());groupPeers.clear();
+    if(groupLocalStream){groupLocalStream.getTracks().forEach(track=>track.stop());groupLocalStream=null;}
+    groupCallActive=false;groupCallInitiator=false;groupMuted=false;groupCameraEnabled=true;
+    $('pvt-group-call-tiles')?.replaceChildren();
+    $('pvt-group-call-incoming')?.classList.add('hidden');
+    $('pvt-group-call-active')?.classList.add('hidden');
+    if(broadcast){groupCallId=null;$('pvt-group-call-overlay')?.classList.add('hidden');}
+  }
+  $('chat-group-video-call-btn')?.addEventListener('click',startGroupVideoCall);
+  $('pvt-group-call-join')?.addEventListener('click',joinGroupVideoCall);
+  $('pvt-group-call-decline')?.addEventListener('click',async()=>{await finishGroupCall(false);$('pvt-group-call-overlay')?.classList.add('hidden');groupCallId=null;});
+  $('pvt-group-call-leave')?.addEventListener('click',()=>finishGroupCall(true));
+  $('pvt-group-call-close')?.addEventListener('click',()=>{$('pvt-group-call-overlay')?.classList.add('hidden');groupCallId=null;});
+  $('pvt-group-call-mute')?.addEventListener('click',()=>{
+    if(!groupLocalStream)return;groupMuted=!groupMuted;groupLocalStream.getAudioTracks().forEach(track=>track.enabled=!groupMuted);
+    $('pvt-group-call-mute').innerHTML=groupMuted?'<i class="fa-solid fa-microphone-slash"></i><span>Unmute</span>':'<i class="fa-solid fa-microphone"></i><span>Mute</span>';
+  });
+  $('pvt-group-call-camera')?.addEventListener('click',()=>{
+    if(!groupLocalStream)return;groupCameraEnabled=!groupCameraEnabled;groupLocalStream.getVideoTracks().forEach(track=>track.enabled=groupCameraEnabled);
+    $('pvt-group-call-camera').innerHTML=groupCameraEnabled?'<i class="fa-solid fa-video-slash"></i><span>Camera off</span>':'<i class="fa-solid fa-video"></i><span>Camera on</span>';
   });
   window.pvtCallSetRoom=setupRoom;
   window.addEventListener('beforeunload',()=>{if(localStream)localStream.getTracks().forEach(track=>track.stop());if(pc)pc.close();});
