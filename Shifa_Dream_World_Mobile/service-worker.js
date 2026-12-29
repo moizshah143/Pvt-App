@@ -30,16 +30,19 @@ self.addEventListener('fetch',event=>{
     return;
   }
   if(!isStaticAsset(request,url))return;
-  event.respondWith((async()=>{
-    const cache=await caches.open(CACHE);
-    const cached=await cache.match(request);
-    const refresh=fetch(request).then(async response=>{
+  const cachePromise=caches.open(CACHE);
+  const refreshPromise=cachePromise.then(async cache=>{
+    try{
+      const response=await fetch(request);
       if(response.ok){await cache.put(request,response.clone());await trimAssetCache(cache);}
       return response;
-    }).catch(()=>null);
-    if(cached)return cached;
-    return await refresh||Response.error();
-  })());
+    }catch{return null;}
+  });
+  // Register background refresh while the fetch event is still dispatching.
+  event.waitUntil(refreshPromise.then(()=>undefined));
+  event.respondWith(cachePromise.then(cache=>cache.match(request))
+    .then(cached=>cached||refreshPromise)
+    .then(response=>response||Response.error()));
 });
 self.addEventListener('push',event=>{
   let payload={};
