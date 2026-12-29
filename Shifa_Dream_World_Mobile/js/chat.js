@@ -1415,7 +1415,7 @@
     }).join(''):'<p class="chat-empty-hint">No VIP contacts selected yet.</p>';
   }
 
-  async function exportAccountData(){
+  async function exportAccountData({download=true}={}){
     if(!user?.id)throw new Error('Sign in to export your data.');
     const uid=user.id;
     const fetchAll=async build=>{
@@ -1441,14 +1441,125 @@
     const exportData={
       exportVersion:1,exportedAt:new Date().toISOString(),
       account:{id:uid,email:user.email||null,createdAt:user.created_at||null,metadata:user.user_metadata||{}},
-      profile,rooms,roomMemberships,messages,friendRequests,friendships,
-      reactions,attachments,bookmarks,pins,drafts,groupItems,groupVotes,reminders,
+      profile,rooms,roomMemberships,messages,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupItems,groupVotes,reminders,
       createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests,pushSubscriptions,
-      mediaManifest:{note:'Private media file bytes are not embedded in this JSON export. These are the attachment references returned by the account data queries.',images:messages.filter(x=>x.image_path).map(x=>x.image_path),audio:messages.filter(x=>x.audio_path).map(x=>x.audio_path),documents:attachments.map(x=>({path:x.file_path,name:x.file_name,mimeType:x.mime_type,size:x.file_size}))}
+      mediaManifest:{images:messages.filter(x=>x.image_path).map(x=>x.image_path),audio:messages.filter(x=>x.audio_path).map(x=>x.audio_path),documents:attachments.map(x=>({path:x.file_path,name:x.file_name,mimeType:x.mime_type,size:x.file_size}))}
     };
-    const blob=new Blob([JSON.stringify(exportData,null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pvt-app-data-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-    notify('Your data export has been prepared.');
+    if(download){
+      const blob=new Blob([JSON.stringify(exportData,null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pvt-app-data-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      notify('Your data export has been prepared.');
+    }
+    return exportData;
+  }
+  function bytesToBase64(bytes){
+    let binary='';const chunk=0x8000;
+    for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+    return btoa(binary);
+  }
+  function base64ToBytes(value){
+    const binary=atob(value);const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return bytes;
+  }
+  async function deriveBackupKey(passphrase,salt){
+    const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  async function buildEncryptedBackup(passphrase){
+    if(!user?.id)throw new Error('Sign in before creating a backup.');
+    if(passphrase.length<12)throw new Error('Backup password kam az kam 12 characters ka hona chahiye.');
+    const data=await exportAccountData({download:false});
+    const paths=new Map();
+    data.messages.forEach(message=>{
+      if(message.image_path)paths.set('chat-images:'+message.image_path,{bucket:'chat-images',path:message.image_path});
+      if(message.audio_path)paths.set('chat-audio:'+message.audio_path,{bucket:'chat-audio',path:message.audio_path});
+    });
+    data.attachments.forEach(file=>{if(file.file_path)paths.set('chat-files:'+file.file_path,{bucket:'chat-files',path:file.file_path});});
+    const mediaFiles=[];let totalBytes=0;
+    for(const item of paths.values()){
+      const {data:blob,error}=await client.storage.from(item.bucket).download(item.path);
+      if(error)throw new Error('Media backup failed for '+item.path+': '+error.message);
+      const bytes=new Uint8Array(await blob.arrayBuffer());totalBytes+=bytes.byteLength;
+      if(totalBytes>100*1024*1024)throw new Error('Backup 100 MB se zyada hai. Is batch mein media kam karke dobara backup banayein.');
+      mediaFiles.push({bucket:item.bucket,path:item.path,mimeType:blob.type||'application/octet-stream',size:bytes.byteLength,data:bytesToBase64(bytes)});
+    }
+    const payload={format:'PVTAPP_BACKUP',version:1,createdAt:new Date().toISOString(),accountId:user.id,data,mediaFiles};
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const key=await deriveBackupKey(passphrase,salt);
+    const plain=new TextEncoder().encode(JSON.stringify(payload));
+    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain);
+    const envelope={format:'PVTAPP_ENCRYPTED_BACKUP',version:1,kdf:'PBKDF2-SHA-256',iterations:310000,cipher:'AES-256-GCM',salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(new Uint8Array(encrypted))};
+    const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.pvtapp.backup+json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pvt-app-backup-'+new Date().toISOString().slice(0,10)+'.pvtbackup';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+    try{await client.from('account_backup_logs').insert({user_id:user.id,file_size_bytes:blob.size,media_count:mediaFiles.length,message_count:data.messages.length,format_version:1});}catch(_){}
+    notify('Encrypted backup download ho gaya. Password ko safe jagah par rakhein; app ise recover nahi kar sakti.');
+    return {size:blob.size,mediaCount:mediaFiles.length,messageCount:data.messages.length};
+  }
+  async function restoreEncryptedBackup(file,passphrase){
+    if(!user?.id)throw new Error('Sign in before restoring a backup.');
+    if(!file||file.size>150*1024*1024)throw new Error('Backup file missing hai ya 150 MB limit se badi hai.');
+    const envelope=JSON.parse(await file.text());
+    if(envelope.format!=='PVTAPP_ENCRYPTED_BACKUP'||envelope.version!==1||envelope.kdf!=='PBKDF2-SHA-256'||envelope.cipher!=='AES-256-GCM')throw new Error('Unsupported ya invalid Pvt App backup file.');
+    const key=await deriveBackupKey(passphrase,base64ToBytes(envelope.salt));
+    let payload;
+    try{const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64ToBytes(envelope.iv)},key,base64ToBytes(envelope.ciphertext));payload=JSON.parse(new TextDecoder().decode(plain));}
+    catch(_){throw new Error('Backup password ghalat hai ya file corrupt/modified hai.');}
+    if(payload.format!=='PVTAPP_BACKUP'||payload.version!==1||payload.accountId!==user.id||payload.data?.account?.id!==user.id)throw new Error('Yeh backup current signed-in account ka nahi hai.');
+    const roomIds=(payload.data.roomMemberships||[]).filter(x=>x.user_id===user.id).map(x=>x.room_id);
+    const {data:members,error:memberError}=await client.from('room_members').select('room_id').eq('user_id',user.id).in('room_id',roomIds.length?roomIds:['00000000-0000-0000-0000-000000000000']);
+    if(memberError)throw memberError;
+    const accessible=new Set((members||[]).map(x=>x.room_id));
+    let restoredMedia=0,restoredMessages=0,restoredDrafts=0,restoredBookmarks=0;
+    for(const media of (payload.mediaFiles||[])){
+      if(!['chat-images','chat-audio','chat-files'].includes(media.bucket)||typeof media.path!=='string'||media.path.length>500)continue;
+      const bytes=base64ToBytes(media.data||'');
+      if(bytes.byteLength!==media.size||bytes.byteLength>10*1024*1024)continue;
+      const existing=await client.storage.from(media.bucket).download(media.path);
+      if(existing.data)continue;
+      const {error}=await client.storage.from(media.bucket).upload(media.path,new Blob([bytes],{type:media.mimeType||'application/octet-stream'}),{upsert:false,contentType:media.mimeType||'application/octet-stream'});
+      if(!error)restoredMedia++;
+      else if(!/already exists|duplicate/i.test(error.message||''))throw new Error('Media restore failed: '+error.message);
+    }
+    const sourceMessages=(payload.data.messages||[]).filter(m=>m.sender_id===user.id&&accessible.has(m.room_id));
+    for(const m of sourceMessages){
+      if(!m.id)continue;
+      const {data:exists,error:existsError}=await client.from('chat_messages').select('id').eq('client_message_id',m.id).maybeSingle();
+      if(existsError)throw existsError;
+      if(exists)continue;
+      const reply= m.reply_to ? await client.from('chat_messages').select('id').eq('id',m.reply_to).maybeSingle() : {data:null,error:null};
+      if(reply.error)throw reply.error;
+      const thread=m.thread_id?await client.from('chat_group_items').select('id').eq('id',m.thread_id).eq('room_id',m.room_id).maybeSingle():{data:null,error:null};
+      if(thread.error)throw thread.error;
+      const record={room_id:m.room_id,sender_id:user.id,body:m.body||'',caption:m.caption||null,image_path:m.image_path||null,audio_path:m.audio_path||null,audio_duration_ms:m.audio_duration_ms||null,created_at:m.created_at,edited_at:m.edited_at||null,deleted_at:m.deleted_at||null,reply_to:reply.data?.id||null,thread_id:thread.data?.id||null,expires_at:m.expires_at||null,view_once:!!m.view_once,client_message_id:m.id};
+      const {error}=await client.from('chat_messages').insert(record);
+      if(error)throw error;
+      restoredMessages++;
+    }
+    const roomSet=accessible;
+    for(const draft of (payload.data.drafts||[]).filter(x=>x.user_id===user.id&&roomSet.has(x.room_id))){
+      const {error}=await client.from('chat_drafts').upsert({room_id:draft.room_id,user_id:user.id,body:draft.body||'',updated_at:draft.updated_at||new Date().toISOString()},{onConflict:'room_id,user_id'});
+      if(error)throw error;restoredDrafts++;
+    }
+    const currentMessages=await client.from('chat_messages').select('id,client_message_id,room_id').eq('sender_id',user.id).not('client_message_id','is',null);
+    if(currentMessages.error)throw currentMessages.error;
+    const idMap=new Map((currentMessages.data||[]).map(x=>[x.client_message_id,x]));
+    for(const bookmark of (payload.data.bookmarks||[]).filter(x=>x.user_id===user.id&&roomSet.has(x.room_id))){
+      const restored=idMap.get(bookmark.message_id);
+      if(!restored)continue;
+      const {error}=await client.from('chat_message_bookmarks').upsert({user_id:user.id,room_id:restored.room_id,message_id:restored.id,created_at:bookmark.created_at},{onConflict:'user_id,message_id',ignoreDuplicates:true});
+      if(error)throw error;restoredBookmarks++;
+    }
+    for(const settings of (payload.data.privacy||[]).filter(x=>x.user_id===user.id)){
+      const {user_id,...safeSettings}=settings;const {error}=await client.from('user_privacy_settings').upsert({user_id:user.id,...safeSettings},{onConflict:'user_id'});if(error)throw error;
+    }
+    for(const settings of (payload.data.notificationSettings||[]).filter(x=>x.user_id===user.id)){
+      const {user_id,...safeSettings}=settings;const {error}=await client.from('chat_notification_settings').upsert({user_id:user.id,...safeSettings},{onConflict:'user_id'});if(error)throw error;
+    }
+    notify('Restore complete: '+restoredMessages+' messages, '+restoredMedia+' media files, '+restoredDrafts+' drafts, '+restoredBookmarks+' bookmarks. Existing records were kept.');
+    if(activeRoom)await fetchMessages();
+    await loadRooms();
+    return {restoredMessages,restoredMedia,restoredDrafts,restoredBookmarks};
   }
   async function loadDeletionRequest(){
     const status=$('chat-delete-request-status'),cancel=$('chat-cancel-delete-request');
@@ -1596,6 +1707,22 @@
     $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
     $('chat-privacy-save')?.addEventListener('click',savePrivacySettings);
     $('chat-export-data')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await exportAccountData();}catch(error){notify(error.message||'Data export failed.',true);}finally{button.disabled=false;}});
+    $('chat-create-backup-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,pass=form.elements.backupPassword.value,confirm=form.elements.confirmPassword.value,button=form.querySelector('button[type=submit]');
+      if(pass!==confirm){notify('Backup passwords match nahi karte.',true);return;}
+      button.disabled=true;button.textContent='Creating encrypted backup…';
+      try{const result=await buildEncryptedBackup(pass);notify('Backup ready · '+result.messageCount+' messages · '+result.mediaCount+' media files.');form.reset();}
+      catch(error){notify(error.message||'Backup create nahi hua.',true);}
+      finally{button.disabled=false;button.textContent='Create encrypted backup';}
+    });
+    $('chat-restore-backup-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,file=form.elements.backupFile.files?.[0],pass=form.elements.backupPassword.value,confirmed=form.elements.confirmRestore.checked,button=form.querySelector('button[type=submit]');
+      if(!confirmed){notify('Restore confirmation required hai.',true);return;}
+      button.disabled=true;button.textContent='Validating & restoring…';
+      try{await restoreEncryptedBackup(file,pass);form.reset();}
+      catch(error){notify(error.message||'Restore failed.',true);}
+      finally{button.disabled=false;button.textContent='Validate & restore backup';}
+    });
     $('chat-delete-account-form')?.addEventListener('submit',submitDeletionRequest);
     $('chat-cancel-delete-request')?.addEventListener('click',cancelDeletionRequest);
     $('chat-change-password-form')?.addEventListener('submit',async event=>{
