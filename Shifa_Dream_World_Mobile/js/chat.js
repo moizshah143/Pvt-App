@@ -55,6 +55,7 @@
   let ownPrivacyPresenceChannel = null;
   let privacyChangesChannel = null;
   let friendPrivacyPresenceChannels = new Map();
+  const signedMediaUrlCache = new Map();
 
   const authPanel = $('chat-auth');
   const roomPanel = $('chat-room-panel');
@@ -944,18 +945,24 @@
       activeRoom.e2eeEnabled=true;await refreshRoomEncryption();notify('End-to-end encryption enabled.');await fetchMessages();
     }catch(error){notify(error.message||'Encryption setup failed.',true);}
   }
-  async function signedImage(path,expiresIn=3600) {
-    const {data,error}=await client.storage.from('chat-images').createSignedUrl(path, expiresIn);
-    return error ? '' : data.signedUrl;
+  async function cachedSignedMediaUrl(bucket,path,expiresIn=3600) {
+    if(!path)return '';
+    const key=bucket+':'+path;
+    const cached=signedMediaUrlCache.get(key);
+    if(cached&&cached.expiresAt>Date.now()+5000)return cached.url;
+    const {data,error}=await client.storage.from(bucket).createSignedUrl(path,expiresIn);
+    if(error)return '';
+    const ttl=Math.max(1000,(expiresIn-5)*1000);
+    if(signedMediaUrlCache.size>=300){
+      const oldest=signedMediaUrlCache.keys().next().value;
+      if(oldest)signedMediaUrlCache.delete(oldest);
+    }
+    signedMediaUrlCache.set(key,{url:data.signedUrl,expiresAt:Date.now()+ttl});
+    return data.signedUrl;
   }
-  async function signedAudio(path,expiresIn=3600) {
-    const {data,error}=await client.storage.from('chat-audio').createSignedUrl(path,expiresIn);
-    return error ? '' : data.signedUrl;
-  }
-  async function signedFile(path,expiresIn=3600) {
-    const {data,error}=await client.storage.from('chat-files').createSignedUrl(path,expiresIn);
-    return error ? '' : data.signedUrl;
-  }
+  async function signedImage(path,expiresIn=3600) { return cachedSignedMediaUrl('chat-images',path,expiresIn); }
+  async function signedAudio(path,expiresIn=3600) { return cachedSignedMediaUrl('chat-audio',path,expiresIn); }
+  async function signedFile(path,expiresIn=3600) { return cachedSignedMediaUrl('chat-files',path,expiresIn); }
   function fileSizeLabel(bytes) {
     if(bytes<1024) return bytes+' B';
     if(bytes<1048576) return (bytes/1024).toFixed(1)+' KB';
@@ -1121,7 +1128,6 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_encryption',filter:'room_id=eq.'+activeRoom.id},async()=>{await refreshRoomEncryption();await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_encryption',filter:'room_id=eq.'+activeRoom.id},async()=>{await refreshRoomEncryption();await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_items',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_item_votes',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
