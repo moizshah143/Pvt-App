@@ -8,7 +8,7 @@
   let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null;
   let pendingOffer=null,pendingCandidates=[],callState='idle',peerName='Private contact';
   let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
-  let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true;
+  let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true,groupScreenStream=null,groupScreenTrack=null,groupScreenSharing=false;
   const groupPeers=new Map();
   const groupPendingCandidates=new Map();
   const events=['call-invite','call-answer','call-ice','call-end','call-reject','call-busy','call-ice-restart','call-ice-restart-answer'];
@@ -290,7 +290,7 @@
     const peer=new RTCPeerConnection({iceServers:groupIceServers(),iceCandidatePoolSize:2});
     groupPeers.set(remoteId,peer);
     groupPendingCandidates.set(remoteId,groupPendingCandidates.get(remoteId)||[]);
-    groupLocalStream.getTracks().forEach(track=>peer.addTrack(track,groupLocalStream));
+    groupLocalStream.getTracks().forEach(track=>{const useScreen=track.kind==='video'&&groupScreenTrack;peer.addTrack(useScreen?groupScreenTrack:track,useScreen?groupScreenStream:groupLocalStream);});
     peer.ontrack=event=>{
       const stream=event.streams[0]||new MediaStream([event.track]);
       renderGroupTile(remoteId,'Group member',stream,false);
@@ -306,6 +306,48 @@
       const offer=await peer.createOffer();await peer.setLocalDescription(offer);
       await sendGroup('group-call-offer',{target_id:remoteId,sdp:peer.localDescription});
     }
+  }
+  async function startGroupScreenShare(){
+    if(!groupCallActive||!groupLocalStream||!navigator.mediaDevices?.getDisplayMedia)return;
+    try{
+      groupScreenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:15,max:24}},audio:false});
+      groupScreenTrack=groupScreenStream.getVideoTracks()[0];
+      if(!groupScreenTrack)throw new Error('Screen sharing is not available.');
+      const replacements=[];
+      groupPeers.forEach(peer=>{
+        const sender=peer.getSenders().find(item=>item.track?.kind==='video');
+        if(sender)replacements.push(sender.replaceTrack(groupScreenTrack));
+      });
+      await Promise.all(replacements);
+      groupScreenSharing=true;
+      renderGroupTile(user.id,'You · Screen',groupScreenStream,true);
+      groupScreenTrack.addEventListener('ended',stopGroupScreenShare,{once:true});
+      const button=$('pvt-group-call-screen-share');
+      if(button){button.innerHTML='<i class="fa-solid fa-stop"></i><span>Stop sharing</span>';button.setAttribute('aria-label','Stop group screen sharing');button.setAttribute('aria-pressed','true');}
+      groupStatus('You are sharing your screen.');
+    }catch(error){
+      if(error.name!=='NotAllowedError')notify(error.message||'Group screen sharing could not start.');
+      await stopGroupScreenShare();
+    }
+  }
+  async function stopGroupScreenShare(){
+    const wasSharing=groupScreenSharing;
+    groupScreenSharing=false;
+    if(groupScreenStream)groupScreenStream.getTracks().forEach(track=>{if(track.readyState!=='ended')track.stop();});
+    groupScreenStream=null;groupScreenTrack=null;
+    const cameraTrack=groupLocalStream?.getVideoTracks()[0];
+    if(wasSharing&&cameraTrack){
+      const restorations=[];
+      groupPeers.forEach(peer=>{
+        const sender=peer.getSenders().find(item=>item.track?.kind==='video');
+        if(sender)restorations.push(sender.replaceTrack(cameraTrack));
+      });
+      await Promise.allSettled(restorations);
+      renderGroupTile(user.id,'You',groupLocalStream,true);
+    }
+    const button=$('pvt-group-call-screen-share');
+    if(button){button.innerHTML='<i class="fa-solid fa-display"></i><span>Share screen</span>';button.setAttribute('aria-label','Share group screen');button.setAttribute('aria-pressed','false');}
+    if(groupCallActive)groupStatus('Connected participants: '+(groupPeers.size+1)+' · Maximum 4');
   }
   async function startGroupVideoCall(){
     if(!room||room.roomType!=='group'||groupCallActive)return;
@@ -380,8 +422,9 @@
   async function finishGroupCall(broadcast=true){
     if(broadcast&&groupCallId&&groupCallActive){try{await sendGroup(groupCallInitiator?'group-call-end':'group-call-leave',{});}catch{}}
     groupPeers.forEach(peer=>peer.close());groupPeers.clear();groupPendingCandidates.clear();
+    await stopGroupScreenShare();
     if(groupLocalStream){groupLocalStream.getTracks().forEach(track=>track.stop());groupLocalStream=null;}
-    groupCallActive=false;groupCallInitiator=false;groupMuted=false;groupCameraEnabled=true;
+    groupCallActive=false;groupCallInitiator=false;groupMuted=false;groupCameraEnabled=true;groupScreenSharing=false;groupScreenStream=null;groupScreenTrack=null;
     $('pvt-group-call-tiles')?.replaceChildren();
     $('pvt-group-call-incoming')?.classList.add('hidden');
     $('pvt-group-call-active')?.classList.add('hidden');
@@ -391,6 +434,7 @@
   $('pvt-group-call-join')?.addEventListener('click',joinGroupVideoCall);
   $('pvt-group-call-decline')?.addEventListener('click',async()=>{await finishGroupCall(false);$('pvt-group-call-overlay')?.classList.add('hidden');groupCallId=null;});
   $('pvt-group-call-leave')?.addEventListener('click',()=>finishGroupCall(true));
+  $('pvt-group-call-screen-share')?.addEventListener('click',()=>groupScreenSharing?stopGroupScreenShare():startGroupScreenShare());
   $('pvt-group-call-close')?.addEventListener('click',()=>{$('pvt-group-call-overlay')?.classList.add('hidden');groupCallId=null;});
   $('pvt-group-call-mute')?.addEventListener('click',()=>{
     if(!groupLocalStream)return;groupMuted=!groupMuted;groupLocalStream.getAudioTracks().forEach(track=>track.enabled=!groupMuted);
@@ -401,6 +445,6 @@
     $('pvt-group-call-camera').innerHTML=groupCameraEnabled?'<i class="fa-solid fa-video-slash"></i><span>Camera off</span>':'<i class="fa-solid fa-video"></i><span>Camera on</span>';
   });
   window.pvtCallSetRoom=setupRoom;
-  window.addEventListener('beforeunload',()=>{if(localStream)localStream.getTracks().forEach(track=>track.stop());if(pc)pc.close();if(groupLocalStream)groupLocalStream.getTracks().forEach(track=>track.stop());groupPeers.forEach(peer=>peer.close());});
+  window.addEventListener('beforeunload',()=>{if(localStream)localStream.getTracks().forEach(track=>track.stop());if(pc)pc.close();if(screenStream)screenStream.getTracks().forEach(track=>track.stop());if(groupScreenStream)groupScreenStream.getTracks().forEach(track=>track.stop());if(groupLocalStream)groupLocalStream.getTracks().forEach(track=>track.stop());groupPeers.forEach(peer=>peer.close());});
   if(client)client.auth.getUser().then(({data})=>{user=data.user||null;}).catch(()=>{});
 })();
