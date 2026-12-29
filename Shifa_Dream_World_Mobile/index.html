@@ -52,10 +52,14 @@
 
       <!-- TAB: HOME -->
       <main id="tab-home" class="app-tab content-pad space-y-5 view-fade">
-        <section class="pink-card hero-glow p-6 space-y-3">
+        <section class="pvt-feed-toolbar"><div><p class="social-kicker">YOUR COMMUNITY</p><h2>For you</h2></div><button id="feed-create-post" type="button" class="pvt-feed-create" aria-label="Create post"><i class="fa-regular fa-square-plus"></i></button></section>
+        <section class="pvt-story-section"><div class="pvt-feed-section-head"><strong>Stories</strong><span>Disappears after 24 hours</span></div><div id="feed-story-rail" class="pvt-story-rail"><div class="pvt-story-loading">Loading stories…</div></div></section>
+        <section class="pvt-feed-section"><div class="pvt-feed-section-head"><strong>Latest posts</strong><span>From your community</span></div><div id="feed-post-list" class="pvt-feed-list"><div class="pvt-feed-loading">Your feed is getting ready…</div></div></section>
+        <section class="pink-card hero-glow p-5 space-y-2">
           <p class="text-[11px] font-bold uppercase tracking-wider text-[#C4A5FF]">PRIVATE MESSAGING</p>
-          <h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF]">Your people. Your conversations.</h2>
+          <h2 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Your people. Your conversations.</h2>
           <p class="text-sm text-[#E8E1F5] leading-relaxed">Find friends, build your profile and keep every conversation in one private place.</p>
+          <button type="button" class="chat-secondary-btn w-full" onclick="switchTab('chat')"><i class="fa-solid fa-message mr-2"></i>Open Messages</button>
         </section>
         <section class="soft-card p-5 space-y-3">
           <div><p class="social-kicker">QUICK ACCESS</p><h3 class="text-base font-extrabold text-white">Stay connected</h3><p class="text-xs text-[#AAA2BD]">Everything you need, one tap away.</p></div>
@@ -73,6 +77,10 @@
         </section>
       </main>
 
+      <main id="tab-reels" class="app-tab hidden content-pad space-y-4 view-fade" aria-label="Reels">
+        <div class="pvt-feed-toolbar"><div><p class="social-kicker">SHORT VIDEOS</p><h2>Reels</h2></div><span class="pvt-reels-mark"><i class="fa-solid fa-clapperboard"></i></span></div>
+        <div id="feed-reels-list" class="pvt-reels-list"><div class="pvt-feed-loading">Reels will appear here.</div></div>
+      </main>
       <!-- TAB: PRIVATE CHAT -->
       <main id="tab-chat" class="app-tab hidden content-pad space-y-4 view-fade">
         <div class="chat-heading">
@@ -399,9 +407,28 @@
       </main>
 
       <!-- Fixed Bottom Navigation Bar -->
-      <nav id="bottom-nav" aria-label="Main navigation"><button class="bnav-btn active" data-tab="home"><i class="fa-solid fa-house"></i><span>Home</span></button><button class="bnav-btn" data-tab="social"><i class="fa-solid fa-user-group"></i><span>Friends</span></button><button class="bnav-btn" data-tab="chat"><i class="fa-solid fa-message"></i><span>Chats</span></button><button class="bnav-btn" data-tab="profile"><i class="fa-solid fa-user"></i><span>Profile</span></button></nav>
+      <nav id="bottom-nav" aria-label="Main navigation"><button class="bnav-btn active" data-tab="home"><i class="fa-solid fa-house"></i><span>Home</span></button><button class="bnav-btn" data-tab="social"><i class="fa-solid fa-compass"></i><span>Explore</span></button><button class="bnav-btn" data-tab="reels"><i class="fa-solid fa-clapperboard"></i><span>Reels</span></button><button class="bnav-btn" data-tab="chat"><i class="fa-regular fa-paper-plane"></i><span>Chats</span></button><button class="bnav-btn" data-tab="profile"><i class="fa-regular fa-user"></i><span>Profile</span></button></nav>
     </div>
 
+    <section id="feed-create-modal" class="pvt-feed-modal hidden" role="dialog" aria-modal="true" aria-labelledby="feed-create-title">
+      <div class="pvt-feed-modal-card">
+        <header><div><p class="social-kicker">SHARE A MOMENT</p><h2 id="feed-create-title">Create post</h2></div><button id="feed-create-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></header>
+        <form id="feed-create-form" class="space-y-3">
+          <label class="social-label">Photo or video<input id="feed-media-file" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" required></label>
+          <label class="social-label">Caption<textarea name="caption" maxlength="2200" rows="3" placeholder="Write a caption…"></textarea></label>
+          <label class="social-label">Audience<select name="visibility"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select></label>
+          <label class="social-toggle"><input name="is_reel" type="checkbox"><span><strong>Share as a Reel</strong><small>Vertical short video</small></span></label>
+          <button type="submit" class="social-primary">Share post</button>
+        </form>
+        <p id="feed-create-status" class="social-muted" role="status"></p>
+      </div>
+    </section>
+    <section id="feed-story-modal" class="pvt-feed-modal hidden" role="dialog" aria-modal="true" aria-labelledby="feed-story-title">
+      <div class="pvt-feed-modal-card"><header><div><p class="social-kicker">24-HOUR STORY</p><h2 id="feed-story-title">Add a story</h2></div><button id="feed-story-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></header>
+        <form id="feed-story-form" class="space-y-3"><label class="social-label">Photo or video<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label class="social-label">Caption<input name="caption" maxlength="300" placeholder="Add a caption…"></label><button type="submit" class="social-primary">Share story</button></form><p id="feed-story-status" class="social-muted" role="status"></p>
+      </div>
+    </section>
+    <section id="feed-story-viewer" class="pvt-story-viewer hidden" role="dialog" aria-modal="true" aria-label="Story viewer"><button id="feed-story-viewer-close" type="button" aria-label="Close story"><i class="fa-solid fa-xmark"></i></button><div id="feed-story-viewer-content"></div><div class="pvt-story-viewer-actions"><button type="button" data-story-reaction="❤️">❤️</button><button type="button" data-story-reaction="😍">😍</button><button type="button" data-story-reaction="🔥">🔥</button></div></section>
     <div id="chat-group-modal" class="chat-group-modal hidden" aria-hidden="true">
       <div class="chat-group-modal-card" role="dialog" aria-modal="true" aria-labelledby="chat-group-modal-title">
         <div class="chat-group-modal-head"><div><p class="chat-eyebrow">PVT APP · GROUPS</p><h3 id="chat-group-modal-title">Create a group</h3></div><button id="chat-group-cancel" type="button" class="chat-quiet-btn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
@@ -471,6 +498,7 @@
   <script src="js/chat.js" defer></script>
   <script src="js/call.js" defer></script>
   <script src="js/social.js" defer></script>
+  <script src="js/feed.js" defer></script>
   <script src="js/admin.js" defer></script>
 </body>
 </html>
