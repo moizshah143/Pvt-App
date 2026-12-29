@@ -140,9 +140,11 @@
             <div class="chat-notify-divider"></div>
             <div class="chat-vip-head"><div><strong>Privacy Controls</strong><small>Choose who can see your activity</small></div></div>
             <label class="chat-notify-field">Online Status<select id="chat-online-visibility"><option value="everyone">Everyone</option><option value="friends">Friends only</option><option value="nobody">Nobody</option></select></label>
+            <label class="chat-notify-field">Read Receipts<select id="chat-read-receipts-enabled"><option value="on">Enabled</option><option value="off">Disabled</option></select></label>
+            <label class="chat-notify-field">Typing Indicators<select id="chat-typing-enabled"><option value="on">Enabled</option><option value="off">Disabled</option></select></label>
             <label class="chat-notify-field">Last Seen<select id="chat-lastseen-visibility"><option value="everyone">Everyone</option><option value="friends">Friends only</option><option value="nobody">Nobody</option></select></label>
             <button id="chat-privacy-save" type="button" class="chat-primary-btn w-full">Save privacy settings</button>
-            <p class="chat-notify-note">When set to Nobody, your online status and last seen are hidden from others.</p>
+            <p class="chat-notify-note">When set to Nobody, your online status and last seen are hidden. Turning off read receipts also hides other people's Seen status from you.</p>
             <p class="chat-notify-note">Device permission and server push setup are also required for background alerts.</p>
           </section>
           <section id="chat-saved-panel" class="hidden chat-glass-card p-4 space-y-3">
