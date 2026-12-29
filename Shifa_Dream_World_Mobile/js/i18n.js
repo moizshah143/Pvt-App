@@ -1,0 +1,60 @@
+(function(){
+  'use strict';
+  const translations={
+    'Welcome to your chat':'اپنی چیٹ میں خوش آمدید',
+    'Sign in or create an account to continue.':'جاری رکھنے کے لیے سائن اِن کریں یا اکاؤنٹ بنائیں۔',
+    'Email':'ای میل','Password':'پاس ورڈ','Sign in':'سائن اِن','Forgot password?':'پاس ورڈ بھول گئے؟',
+    'New here?':'یہاں نئے ہیں؟','Create account':'اکاؤنٹ بنائیں','Already registered?':'پہلے سے رجسٹرڈ ہیں؟',
+    'Your messages':'آپ کے پیغامات','Add a friend and start a conversation. Your chats will appear here.':'دوست شامل کریں اور گفتگو شروع کریں۔ آپ کی چیٹس یہاں نظر آئیں گی۔',
+    'Find friends':'دوست تلاش کریں','Messages':'پیغامات','Notifications':'نوٹیفکیشنز','Back':'واپس','Save privacy settings':'پرائیویسی سیٹنگز محفوظ کریں',
+    'Direct messages':'ذاتی پیغامات','Group messages':'گروپ پیغامات','Friend requests':'دوستی کی درخواستیں',
+    'Alerts from one-to-one chats':'ذاتی چیٹس کے الرٹس','Alerts from group conversations':'گروپ گفتگو کے الرٹس',
+    'Alerts when someone sends a request':'درخواست موصول ہونے پر الرٹ',
+    'Read Receipts':'دیکھے جانے کی رسید','Typing Indicators':'ٹائپنگ اشارے','Last Seen':'آخری بار آن لائن',
+    'Enabled':'فعال','Disabled':'غیر فعال','Everyone':'سب لوگ','Friends only':'صرف دوست','Nobody':'کوئی نہیں',
+    'Signed in':'سائن اِن ہیں','Sign out':'سائن آؤٹ','Write a message…':'پیغام لکھیں…',
+    'Share image':'تصویر شیئر کریں','Share document':'دستاویز شیئر کریں','Record voice message':'وائس پیغام ریکارڈ کریں',
+    'Voice message':'وائس پیغام','Cancel':'منسوخ','Stop':'روکیں','Saved Messages':'محفوظ پیغامات',
+    'Search conversations':'گفتگو تلاش کریں','Search messages':'پیغامات تلاش کریں','Create group chat':'گروپ چیٹ بنائیں',
+    'Your private space to connect with friends, share messages and stay in touch.':'دوستوں سے رابطے، پیغامات شیئر کرنے اور بات چیت کے لیے آپ کی نجی جگہ۔',
+    'Welcome to Pvt App':'پی وی ٹی ایپ میں خوش آمدید','Save':'محفوظ کریں','Send':'بھیجیں','Delete':'حذف کریں',
+    'Reply':'جواب دیں','Forward':'آگے بھیجیں','Edit':'ترمیم کریں','Copy':'کاپی کریں','Close':'بند کریں',
+    'Online':'آن لائن','Offline':'آف لائن','Typing…':'ٹائپ کر رہے ہیں…','Active now':'ابھی فعال',
+    'Privacy Controls':'پرائیویسی کنٹرولز','Settings':'سیٹنگز','English':'English','اردو':'اردو'
+  };
+  const reverse=Object.fromEntries(Object.entries(translations).map(([en,ur])=>[ur,en]));
+  const skipSelector='#chat-messages,#chat-message-input,#chat-user-email,input,textarea,[contenteditable="true"],script,style';
+  let lang='en',observer=null,scheduled=false;
+  function convertText(root){
+    const map=lang==='ur'?translations:reverse;
+    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(node){
+      if(!node.nodeValue.trim()||node.parentElement?.closest(skipSelector))return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }});
+    const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+    nodes.forEach(node=>{const raw=node.nodeValue,trim=raw.trim(),translated=map[trim];if(translated)node.nodeValue=raw.replace(trim,translated);});
+    root.querySelectorAll?.('[placeholder],[title],[aria-label]').forEach(el=>{
+      ['placeholder','title','aria-label'].forEach(attr=>{const val=el.getAttribute(attr);if(val&&map[val])el.setAttribute(attr,map[val]);});
+    });
+  }
+  function setLanguage(next,save=true){
+    lang=next==='ur'?'ur':'en';
+    document.documentElement.lang=lang==='ur'?'ur':'en';
+    document.documentElement.dir=lang==='ur'?'rtl':'ltr';
+    document.documentElement.dataset.language=lang;
+    if(save){try{localStorage.setItem('pvt-app-language',lang);}catch(e){}}
+    convertText(document.body);
+    const picker=document.getElementById('chat-language-select');if(picker)picker.value=lang;
+    window.dispatchEvent(new CustomEvent('pvt-language-change',{detail:{language:lang}}));
+  }
+  function init(){
+    try{lang=localStorage.getItem('pvt-app-language')==='ur'?'ur':'en';}catch(e){lang='en';}
+    setLanguage(lang,false);
+    const picker=document.getElementById('chat-language-select');
+    picker?.addEventListener('change',()=>setLanguage(picker.value));
+    observer=new MutationObserver(()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;convertText(document.body);});});
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+  window.pvtI18n={setLanguage,getLanguage:()=>lang,translate:(value)=>((lang==='ur'?translations:reverse)[value]||value)};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
