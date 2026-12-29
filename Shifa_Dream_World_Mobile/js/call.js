@@ -8,8 +8,10 @@
   let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null;
   let pendingOffer=null,pendingCandidates=[],callState='idle',peerName='Private contact';
   let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
-  let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true,groupScreenStream=null,groupScreenTrack=null,groupScreenSharing=false;
+  let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true,groupScreenStream=null,groupScreenTrack=null,groupScreenSharing=false,qualityTimer=null,groupQualityTimer=null;
   const groupPeers=new Map();
+  const groupRecoveryTimers=new Map();
+  const groupRecoveryAttempts=new Map();
   const groupPendingCandidates=new Map();
   const events=['call-invite','call-answer','call-ice','call-end','call-reject','call-busy','call-ice-restart','call-ice-restart-answer'];
   const groupEvents=['group-call-invite','group-call-join','group-call-offer','group-call-answer','group-call-ice','group-call-leave','group-call-end'];
@@ -88,7 +90,7 @@
     };
     pc.onconnectionstatechange=()=>{
       if(!pc)return;
-      if(pc.connectionState==='connected'){setCallUI('active','Connected');startDuration();}
+      if(pc.connectionState==='connected'){setCallUI('active','Connected');startDuration();startDirectQualityMonitor();}
       if(['failed','disconnected'].includes(pc.connectionState)){status('Connection interrupted — trying to reconnect…');scheduleIceRecovery();}
     };
     return pc;
@@ -121,6 +123,21 @@
       await send('call-ice-restart',{sdp:pc.localDescription});
     }catch(error){status('Could not reconnect. Please try ending and restarting the call.');console.warn('ICE restart:',error.message);}
     finally{recovering=false;}
+  }
+  function startDirectQualityMonitor(){
+    clearInterval(qualityTimer);
+    qualityTimer=setInterval(async()=>{
+      if(!pc||pc.connectionState!=='connected')return;
+      try{
+        const stats=await pc.getStats();let rtt=null,loss=null;
+        stats.forEach(report=>{
+          if(report.type==='candidate-pair'&&report.state==='succeeded'&&report.nominated&&Number.isFinite(report.currentRoundTripTime))rtt=report.currentRoundTripTime*1000;
+          if(report.type==='remote-inbound-rtp'&&Number.isFinite(report.packetsLost)&&Number.isFinite(report.packetsReceived)){const total=report.packetsLost+report.packetsReceived;loss=total?report.packetsLost/total*100:0;}
+        });
+        const label=rtt==null?'Network connected':rtt<150?'Network: Good':rtt<300?'Network: Fair':'Network: Weak';
+        const el=$('pvt-call-network-quality');if(el)el.textContent=label+(rtt==null?'':' · '+Math.round(rtt)+' ms RTT')+(loss==null?'':' · '+loss.toFixed(1)+'% loss');
+      }catch(error){console.debug('Call stats unavailable:',error.message);}
+    },5000);
   }
   function scheduleIceRecovery(){
     clearTimeout(recoveryTimer);
@@ -211,7 +228,7 @@
     durationTimer=setInterval(()=>{const seconds=Math.floor((Date.now()-callStartedAt)/1000);status(Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));},1000);
   }
   async function finishCall(closePanel=false,message='Call ended'){
-    clearTimeout(timeoutTimer);clearTimeout(recoveryTimer);timeoutTimer=null;recoveryTimer=null;if(durationTimer)clearInterval(durationTimer);durationTimer=null;
+    clearTimeout(timeoutTimer);clearTimeout(recoveryTimer);clearInterval(qualityTimer);timeoutTimer=null;recoveryTimer=null;qualityTimer=null;if(durationTimer)clearInterval(durationTimer);durationTimer=null;
     await stopScreenShare();
     if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null;}
     if(pc){pc.ontrack=null;pc.close();pc=null;}
@@ -299,13 +316,58 @@
       if(event.candidate)sendGroup('group-call-ice',{target_id:remoteId,candidate:event.candidate.toJSON()}).catch(error=>console.warn(error.message));
     };
     peer.onconnectionstatechange=()=>{
-      if(['failed','closed'].includes(peer.connectionState)){peer.close();groupPeers.delete(remoteId);removeGroupTile(remoteId);}
+      if(peer.connectionState==='connected'){
+        clearTimeout(groupRecoveryTimers.get(remoteId));groupRecoveryTimers.delete(remoteId);groupRecoveryAttempts.set(remoteId,0);
+      }else if(['failed','disconnected'].includes(peer.connectionState))scheduleGroupPeerRecovery(remoteId,peer);
+      if(peer.connectionState==='closed'&&groupPeers.get(remoteId)===peer){groupPeers.delete(remoteId);removeGroupTile(remoteId);}
       groupStatus('Connected participants: '+(groupPeers.size+1)+' · Maximum 4');
     };
     if(makeOffer){
       const offer=await peer.createOffer();await peer.setLocalDescription(offer);
       await sendGroup('group-call-offer',{target_id:remoteId,sdp:peer.localDescription});
     }
+  }
+  function scheduleGroupPeerRecovery(remoteId,peer){
+    if(groupRecoveryTimers.has(remoteId)||!groupCallActive)return;
+    const attempts=groupRecoveryAttempts.get(remoteId)||0;
+    if(attempts>=2){
+      peer.close();groupPeers.delete(remoteId);removeGroupTile(remoteId);
+      groupStatus('A participant connection could not recover. They can rejoin the call.');
+      return;
+    }
+    const timer=setTimeout(async()=>{
+      groupRecoveryTimers.delete(remoteId);
+      if(!groupCallActive||groupPeers.get(remoteId)!==peer||peer.connectionState==='connected')return;
+      if(user.id>remoteId)return;
+      try{
+        groupRecoveryAttempts.set(remoteId,attempts+1);
+        if(peer.signalingState!=='stable')return;
+        const offer=await peer.createOffer({iceRestart:true});
+        await peer.setLocalDescription(offer);
+        await sendGroup('group-call-offer',{target_id:remoteId,sdp:peer.localDescription,ice_restart:true});
+        groupStatus('Reconnecting a participant…');
+      }catch(error){console.warn('Group ICE restart:',error.message);}
+    },peer.connectionState==='failed'?500:2500);
+    groupRecoveryTimers.set(remoteId,timer);
+  }
+  function startGroupQualityMonitor(){
+    clearInterval(groupQualityTimer);
+    groupQualityTimer=setInterval(async()=>{
+      if(!groupCallActive)return;
+      const readings=[];
+      for(const [id,peer] of groupPeers){
+        try{
+          const stats=await peer.getStats();let rtt=null;
+          stats.forEach(report=>{if(report.type==='candidate-pair'&&report.state==='succeeded'&&report.nominated&&Number.isFinite(report.currentRoundTripTime))rtt=report.currentRoundTripTime*1000;});
+          if(rtt!==null)readings.push(rtt);
+        }catch(error){console.debug('Group stats unavailable:',error.message);}
+      }
+      const el=$('pvt-group-call-network-quality');
+      if(el){
+        if(!readings.length)el.textContent='Network quality: checking…';
+        else{const worst=Math.max(...readings);el.textContent='Network: '+(worst<150?'Good':worst<300?'Fair':'Weak')+' · highest RTT '+Math.round(worst)+' ms';}
+      }
+    },5000);
   }
   async function startGroupScreenShare(){
     if(!groupCallActive||!groupLocalStream||!navigator.mediaDevices?.getDisplayMedia)return;
@@ -362,7 +424,7 @@
       groupStatus('Camera aur microphone permission le rahe hain…');
       groupLocalStream=await acquireGroupMedia();
       renderGroupTile(user.id,'You',groupLocalStream,true);
-      groupCallActive=true;
+      groupCallActive=true;startGroupQualityMonitor();
       $('pvt-group-call-active')?.classList.remove('hidden');
       groupStatus('Group call started · waiting for members');
       await sendGroup('group-call-invite',{group_name:room.title||'Group chat',initiator_name:user.user_metadata?.display_name||'A member'});
@@ -375,7 +437,7 @@
       if(members.length>4)throw new Error('Group video call mein maximum 4 members allowed hain.');
       groupLocalStream=await acquireGroupMedia();
       renderGroupTile(user.id,'You',groupLocalStream,true);
-      groupCallActive=true;groupMuted=false;groupCameraEnabled=true;groupCallInitiator=false;
+      groupCallActive=true;groupMuted=false;groupCameraEnabled=true;groupCallInitiator=false;startGroupQualityMonitor();
       showGroupCall(false);
       groupStatus('Joining group call…');
       await sendGroup('group-call-join',{});
@@ -421,6 +483,8 @@
   }
   async function finishGroupCall(broadcast=true){
     if(broadcast&&groupCallId&&groupCallActive){try{await sendGroup(groupCallInitiator?'group-call-end':'group-call-leave',{});}catch{}}
+    groupRecoveryTimers.forEach(timer=>clearTimeout(timer));groupRecoveryTimers.clear();groupRecoveryAttempts.clear();
+    clearInterval(groupQualityTimer);groupQualityTimer=null;
     groupPeers.forEach(peer=>peer.close());groupPeers.clear();groupPendingCandidates.clear();
     await stopGroupScreenShare();
     if(groupLocalStream){groupLocalStream.getTracks().forEach(track=>track.stop());groupLocalStream=null;}
