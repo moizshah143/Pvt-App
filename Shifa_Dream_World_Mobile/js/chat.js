@@ -731,7 +731,10 @@
     if(message.encryption_version!==1||!message.encrypted_payload)return message.body||'';
     const peerId=message.sender_id===user.id?activeRoom?.peerId:message.sender_id;
     if(!peerId)throw new Error('Peer encryption identity missing.');
-    const {key}=await deriveRoomMessageKey(message.room_id,peerId);
+    const {key,identity,peer}=await deriveRoomMessageKey(message.room_id,peerId);
+    const expectedSenderKey=message.sender_id===user.id?identity.keyId:peer.id;
+    const expectedRecipientKey=message.sender_id===user.id?peer.id:identity.keyId;
+    if(message.encryption_sender_key_id!==expectedSenderKey||message.encryption_recipient_key_id!==expectedRecipientKey)throw new Error('Encryption key identity mismatch.');
     const recipientId=message.sender_id===user.id?peerId:user.id;
     const aad=messageAad(message.room_id,message.sender_id,recipientId);
     const cipher=message.encrypted_payload;
@@ -939,6 +942,7 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_encryption',filter:'room_id=eq.'+activeRoom.id},async()=>{await refreshRoomEncryption();await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_items',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_item_votes',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_join_requests',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupAdminPanel();})
@@ -1517,7 +1521,7 @@
     const oldImage=msg.image_path;
     const oldAudio=msg.audio_path;
     const oldAttachments=roomAttachments.filter(item=>item.message_id===id&&item.user_id===user.id);
-    const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null}).eq('id',id).eq('sender_id',user.id);
+    const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',id).eq('sender_id',user.id);
     if(error) notify(error.message,true); else {
       if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError) console.warn('Image cleanup:',storageError.message); }
       if(oldAudio) { const {error:storageError}=await client.storage.from('chat-audio').remove([oldAudio]); if(storageError) console.warn('Voice cleanup:',storageError.message); }
@@ -1730,7 +1734,7 @@
       if(reply.error)throw reply.error;
       const thread=m.thread_id?await client.from('chat_group_items').select('id').eq('id',m.thread_id).eq('room_id',m.room_id).maybeSingle():{data:null,error:null};
       if(thread.error)throw thread.error;
-      const record={room_id:m.room_id,sender_id:user.id,body:m.body||'',caption:m.caption||null,image_path:m.image_path||null,audio_path:m.audio_path||null,audio_duration_ms:m.audio_duration_ms||null,created_at:m.created_at,edited_at:m.edited_at||null,deleted_at:m.deleted_at||null,reply_to:reply.data?.id||null,thread_id:thread.data?.id||null,expires_at:m.expires_at||null,view_once:!!m.view_once,client_message_id:m.id};
+      const record={room_id:m.room_id,sender_id:user.id,body:m.body||'',caption:m.caption||null,image_path:m.image_path||null,audio_path:m.audio_path||null,audio_duration_ms:m.audio_duration_ms||null,encrypted_payload:m.encrypted_payload||null,encryption_version:m.encryption_version||0,encryption_sender_key_id:m.encryption_sender_key_id||null,encryption_recipient_key_id:m.encryption_recipient_key_id||null,created_at:m.created_at,edited_at:m.edited_at||null,deleted_at:m.deleted_at||null,reply_to:reply.data?.id||null,thread_id:thread.data?.id||null,expires_at:m.expires_at||null,view_once:!!m.view_once,client_message_id:m.id};
       const {error}=await client.from('chat_messages').insert(record);
       if(error)throw error;
       restoredMessages++;
