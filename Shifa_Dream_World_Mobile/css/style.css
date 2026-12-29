@@ -1209,3 +1209,9 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-vip-row small,.chat-notify-note{font-size:9px;color:#A9A1BB}
 .chat-vip-row button{width:28px;height:28px;border-radius:8px;background:rgba(240,165,213,.12);color:#F0A5D5}
 #chat-mute-room-btn.is-muted{color:#F0A5D5;background:rgba(240,165,213,.12)}
+
+/* Phase 5.11 — privacy-aware presence */
+.chat-presence-label{display:block;margin-top:3px;color:#A9A1BB!important;font-size:9px!important}
+.chat-presence-label.is-online{color:#6EDBC2!important;font-weight:800}
+#chat-presence{transition:color .2s ease}
+#chat-presence:has(+ .is-online){color:#6EDBC2}
