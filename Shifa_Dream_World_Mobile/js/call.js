@@ -5,7 +5,7 @@
   const $=id=>document.getElementById(id);
   const client=window.supabase?.createClient?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
   const overlay=$('pvt-call-overlay');
-  let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null;
+  let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null,activeIceServers=null;
   let pendingOffer=null,pendingCandidates=[],callState='idle',peerName='Private contact';
   let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
   let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true,groupScreenStream=null,groupScreenTrack=null,groupScreenSharing=false,qualityTimer=null,groupQualityTimer=null;
@@ -20,6 +20,20 @@
   function hide(){overlay?.classList.add('hidden');}
   function notify(value){if(typeof window.toast==='function')window.toast(value);}
   async function getUser(){if(user)return user;const {data,error}=await client.auth.getUser();if(error)throw error;user=data.user;return user;}
+  async function loadIceServers(){
+    activeIceServers=null;
+    try{
+      const {data,error}=await client.functions.invoke('turn-credentials',{body:{}});
+      if(error)throw error;
+      if(!Array.isArray(data?.iceServers)||!data.iceServers.some(server=>server&&server.urls&&(String(server.urls).includes('turn:')||String(server.urls).includes('turns:'))))throw new Error(data?.error||'TURN credentials are not configured.');
+      activeIceServers=data.iceServers;
+      return true;
+    }catch(error){
+      console.warn('TURN relay unavailable:',error.message);
+      notify('TURN relay abhi configure nahi. Calls STUN ke saath best-effort chalengi.');
+      return false;
+    }
+  }
   async function send(event,payload={}){
     if(!channel||!channelReady)throw new Error('Call connection ready nahi hai.');
     const state=await channelReady;if(state!=='SUBSCRIBED')throw new Error('Call signalling connect nahi hui.');
@@ -77,7 +91,7 @@
   }
   function makePeer(){
     const configuredServers=Array.isArray(window.PVT_ICE_SERVERS)?window.PVT_ICE_SERVERS.filter(server=>server&&server.urls):[];
-    const iceServers=configuredServers.length?configuredServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+    const iceServers=activeIceServers|| (configuredServers.length?configuredServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]);
     pc=new RTCPeerConnection({iceServers,iceCandidatePoolSize:4});
     pendingCandidates=[];
     pc.ontrack=event=>{
@@ -181,7 +195,7 @@
     if(callState!=='idle'||!room||room.memberCount!==2)return;
     mediaType=type;facingMode='user';muted=false;cameraEnabled=true;
     try{
-      await getUser();await getPeer();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
+      await getUser();await getPeer();await loadIceServers();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
       setCallUI('outgoing','Requesting '+(type==='video'?'camera and microphone':'microphone')+' permission…');
       pc=makePeer();await addLocalTracks();
       const offer=await pc.createOffer();await pc.setLocalDescription(offer);await waitForIceGathering();
@@ -193,7 +207,7 @@
   async function acceptIncoming(){
     if(callState!=='incoming'||!pendingOffer)return;
     try{
-      await getUser();pc=makePeer();await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer.sdp));
+      await getUser();await loadIceServers();pc=makePeer();await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer.sdp));
       await addLocalTracks();await flushCandidates();
       const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitForIceGathering();
       await send('call-answer',{sdp:pc.localDescription});
@@ -276,7 +290,7 @@
   }
   function groupIceServers(){
     const configured=Array.isArray(window.PVT_ICE_SERVERS)?window.PVT_ICE_SERVERS.filter(server=>server&&server.urls):[];
-    return configured.length?configured:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+    return activeIceServers||(configured.length?configured:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]);
   }
   async function sendGroup(event,payload={}){
     if(!channel||!channelReady||await channelReady!=='SUBSCRIBED')throw new Error('Group call connection ready nahi.');
@@ -415,6 +429,7 @@
     if(!room||room.roomType!=='group'||groupCallActive)return;
     try{
       await getUser();
+      await loadIceServers();
       const members=await getGroupMembers();
       if(members.length<2)throw new Error('Group call ke liye kam az kam 2 members chahiye.');
       if(members.length>4)throw new Error('Group video call abhi maximum 4 members (including you) support karti hai.');
@@ -433,6 +448,7 @@
   async function joinGroupVideoCall(){
     if(!groupCallId||groupCallActive)return;
     try{
+      await loadIceServers();
       const members=await getGroupMembers();
       if(members.length>4)throw new Error('Group video call mein maximum 4 members allowed hain.');
       groupLocalStream=await acquireGroupMedia();
