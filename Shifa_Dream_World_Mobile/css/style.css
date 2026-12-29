@@ -1618,3 +1618,25 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 .pvt-admin-empty,.pvt-admin-loading{padding:18px;text-align:center;color:#A9A1BB;font-size:12px}.pvt-admin-error{padding:14px;border:1px solid rgba(240,100,130,.3);border-radius:12px;color:#FFB4C4;background:rgba(240,100,130,.08);font-size:12px}
 @media(min-width:520px){.pvt-admin-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.pvt-admin-shell{animation:pvtSpringPop .34s cubic-bezier(.2,.8,.2,1)}}
+
+
+/* Phase 5.48 — named shared-element transitions for navigation. */
+@supports (view-transition-name: pvt-active-nav) {
+  #header-title { view-transition-name: pvt-header-title; }
+  ::view-transition-group(pvt-active-nav),
+  ::view-transition-group(pvt-header-title) {
+    animation-duration: .32s;
+    animation-timing-function: cubic-bezier(.2,.8,.2,1);
+  }
+  ::view-transition-old(pvt-active-nav),
+  ::view-transition-new(pvt-active-nav),
+  ::view-transition-old(pvt-header-title),
+  ::view-transition-new(pvt-header-title) {
+    mix-blend-mode: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #header-title { view-transition-name: none!important; }
+  ::view-transition-group(pvt-active-nav),
+  ::view-transition-group(pvt-header-title) { animation:none!important; }
+}
