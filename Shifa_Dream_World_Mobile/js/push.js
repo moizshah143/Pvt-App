@@ -3,7 +3,7 @@
   const SUPABASE_URL = 'https://xarulqxfxyytusctiski.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_d0SKkgcfmo6ER7rutfa90Q_DEB5QNBS';
   const client = window.supabase?.createClient
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)))
     : null;
   const button = () => document.getElementById('btn-enable-notifications');
   const setLabel = (text) => { if (button()) button().innerHTML = '<i class="fa-solid fa-bell mr-2"></i>' + text; };
