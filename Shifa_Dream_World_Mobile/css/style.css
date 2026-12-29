@@ -1267,3 +1267,5 @@ button,[role="button"],a,input,select,textarea{touch-action:manipulation}
 .chat-e2ee-note{padding:7px 12px;color:#A9A1BB;font-size:10px;text-align:center;border-bottom:1px solid rgba(196,165,255,.12)}
 .chat-e2ee-note.active{color:#6EDBC2;background:rgba(110,219,194,.06)}
 #chat-e2ee-btn.is-active{color:#6EDBC2;background:rgba(110,219,194,.1)}
+
+.chat-e2ee-note{overflow-wrap:anywhere;line-height:1.5}
