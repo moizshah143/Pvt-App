@@ -1530,9 +1530,12 @@
     const sourceMessages=(payload.data.messages||[]).filter(m=>m.sender_id===user.id&&accessible.has(m.room_id));
     for(const m of sourceMessages){
       if(!m.id)continue;
-      const {data:exists,error:existsError}=await client.from('chat_messages').select('id').eq('client_message_id',m.id).maybeSingle();
-      if(existsError)throw existsError;
-      if(exists)continue;
+      const {data:existingById,error:idError}=await client.from('chat_messages').select('id').eq('id',m.id).maybeSingle();
+      if(idError)throw idError;
+      if(existingById)continue;
+      const {data:existingByClientId,error:clientIdError}=await client.from('chat_messages').select('id').eq('client_message_id',m.id).maybeSingle();
+      if(clientIdError)throw clientIdError;
+      if(existingByClientId)continue;
       const reply= m.reply_to ? await client.from('chat_messages').select('id').eq('id',m.reply_to).maybeSingle() : {data:null,error:null};
       if(reply.error)throw reply.error;
       const thread=m.thread_id?await client.from('chat_group_items').select('id').eq('id',m.thread_id).eq('room_id',m.room_id).maybeSingle():{data:null,error:null};
