@@ -7,6 +7,29 @@
   let user = null;
   let profile = null;
   let searchTimer = null;
+  let socialFriendRows = [];
+  const socialPresenceChannels = new Map();
+  const socialPresenceOnline = new Set();
+  function stopSocialPresence(){for(const channel of socialPresenceChannels.values())client?.removeChannel(channel);socialPresenceChannels.clear();socialPresenceOnline.clear();}
+  function lastSeenLabel(value){if(!value)return 'Offline';const date=new Date(value);if(Number.isNaN(date.getTime()))return 'Offline';const age=Date.now()-date.getTime();if(age<60000)return 'Active recently';if(age<3600000)return 'Last active '+Math.max(1,Math.floor(age/60000))+'m ago';if(age<86400000)return 'Last active '+Math.floor(age/3600000)+'h ago';return 'Last active '+new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short'}).format(date);}
+  function renderFriends(){
+    const out=$('social-friends-list');if(!out)return;
+    if(!socialFriendRows.length){out.innerHTML='<p class="social-empty">Abhi friends list empty hai.</p>';return;}
+    out.innerHTML=socialFriendRows.map(p=>{
+      const online=socialPresenceOnline.has(p.user_id)&&p.onlineAllowed;
+      const status=online?'Active now':p.lastSeenAllowed?lastSeenLabel(p.last_seen_at):'Activity hidden';
+      return '<article class="social-user-row social-friend-row"><div class="social-friend-avatar-wrap"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><span class="social-presence-dot '+(online?'is-online':'is-offline')+'" aria-label="'+(online?'Online':'Offline')+'"></span></div><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span><small class="social-friend-status '+(online?'is-online':'')+'">'+safe(status)+'</small></div><button class="social-action" data-chat-friend="'+safe(p.user_id)+'" data-chat-name="'+safe(p.display_name||p.username||'Friend')+'"><i class="fa-solid fa-message"></i> Chat</button><button class="social-action secondary" data-remove="'+safe(p.user_id)+'">Remove</button><button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>';
+    }).join('');
+  }
+  function subscribeFriendPresence(){
+    stopSocialPresence();
+    socialFriendRows.filter(p=>p.onlineAllowed).slice(0,20).forEach(person=>{
+      const channel=client.channel('pvt-presence:'+person.user_id,{config:{private:true,presence:{key:user.id}}});
+      const sync=()=>{const online=Object.keys(channel.presenceState()).length>0;if(online)socialPresenceOnline.add(person.user_id);else socialPresenceOnline.delete(person.user_id);renderFriends();};
+      channel.on('presence',{event:'sync'},sync).on('presence',{event:'join'},()=>{socialPresenceOnline.add(person.user_id);renderFriends();}).on('presence',{event:'leave'},()=>{socialPresenceOnline.delete(person.user_id);renderFriends();}).subscribe(status=>{if(status==='SUBSCRIBED')sync();});
+      socialPresenceChannels.set(person.user_id,channel);
+    });
+  }
   const fallbackAvatar = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><linearGradient id="g"><stop stop-color="#f4a5c3"/><stop offset="1" stop-color="#b49be8"/></linearGradient></defs><rect width="80" height="80" rx="24" fill="url(#g)"/><circle cx="40" cy="30" r="13" fill="#fff" opacity=".9"/><path d="M15 75c2-17 12-25 25-25s23 8 25 25" fill="#fff" opacity=".9"/></svg>');
   const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function notice(message, error=false) {
@@ -116,11 +139,21 @@
     try{
       const {data,error}=await client.from('friendships').select('user_low,user_high,created_at').or('user_low.eq.'+user.id+',user_high.eq.'+user.id);
       if(error)throw error;
-      if(!data?.length){out.innerHTML='<p class="social-empty">Abhi friends list empty hai.</p>';return;}
+      if(!data?.length){socialFriendRows=[];stopSocialPresence();renderFriends();return;}
       const ids=data.map(f=>f.user_low===user.id?f.user_high:f.user_low);
-      const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
-      if(profileError)throw profileError;
-      out.innerHTML=people.map(p=>'<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-chat-friend="'+safe(p.user_id)+'" data-chat-name="'+safe(p.display_name||p.username||'Friend')+'"><i class="fa-solid fa-message"></i> Chat</button><button class="social-action secondary" data-remove="'+safe(p.user_id)+'">Remove</button><button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>').join('');
+      const [profilesResult,settingsResult,lastSeenResult]=await Promise.all([
+        client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids),
+        client.from('user_privacy_settings').select('user_id,online_status_visibility,last_seen_visibility').in('user_id',ids),
+        client.from('user_last_seen').select('user_id,last_seen_at').in('user_id',ids)
+      ]);
+      if(profilesResult.error)throw profilesResult.error;
+      const settings=new Map((settingsResult.data||[]).map(row=>[row.user_id,row]));
+      const lastSeen=new Map((lastSeenResult.data||[]).map(row=>[row.user_id,row.last_seen_at]));
+      socialFriendRows=(profilesResult.data||[]).map(p=>{
+        const privacy=settings.get(p.user_id);
+        return {...p,onlineAllowed:!!privacy&&privacy.online_status_visibility!=='nobody',lastSeenAllowed:!!privacy&&privacy.last_seen_visibility!=='nobody',last_seen_at:lastSeen.get(p.user_id)||null};
+      });
+      renderFriends();subscribeFriendPresence();
     }catch(error){out.innerHTML='<p class="social-empty">Friends load nahi huay: '+safe(error.message)+'</p>';}
   }
   async function reportUser(id){
@@ -173,7 +206,7 @@
   }
   async function onSession(session){
     user=session?.user||null;
-    if(!user){profile=null;showAuth();return;}
+    if(!user){profile=null;stopSocialPresence();socialFriendRows=[];showAuth();return;}
     try{
       const {data:aal,error:aalError}=await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if(aalError) throw aalError;
