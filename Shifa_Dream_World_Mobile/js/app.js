@@ -65,7 +65,30 @@
     }
   }
   window.switchTab = switchTab;
-  $('btn-enter')?.addEventListener('click',()=>{main?.classList.remove('hidden');switchTab('home');});
+  const welcomeGate = $('welcome-gate');
+  const openAuth = mode => {
+    welcomeGate?.classList.add('is-leaving');
+    window.setTimeout(() => {
+      welcomeGate?.classList.add('hidden');
+      main?.classList.remove('hidden');
+      switchTab('chat');
+      const signIn=$('chat-signin-form'), signUp=$('chat-signup-form');
+      if(mode==='signup'){$('chat-show-signup')?.click();}
+      else {$('chat-show-signin')?.click();}
+      (mode==='signup'?signUp:signIn)?.querySelector('input')?.focus({preventScroll:true});
+    }, reduceMotion()?0:220);
+  };
+  $('welcome-create-account')?.addEventListener('click',()=>openAuth('signup'));
+  $('welcome-sign-in')?.addEventListener('click',()=>openAuth('signin'));
+  window.addEventListener('pvt:auth-state',event=>{
+    if(event.detail?.signedIn){
+      welcomeGate?.classList.add('hidden');
+      main?.classList.remove('hidden');
+    } else {
+      main?.classList.add('hidden');
+      welcomeGate?.classList.remove('hidden','is-leaving');
+    }
+  });
   document.querySelectorAll('.bnav-btn').forEach(button => {
     button.addEventListener('click',()=>switchTab(button.dataset.tab));
   });
@@ -74,8 +97,8 @@
     switchTab(tab,{fromHistory:true,history:false});
   });
   const launchTab = new URLSearchParams(location.search).get('tab');
-  if (tabs.includes(launchTab)) { main?.classList.remove('hidden'); switchTab(launchTab,{history:false}); }
-  else { renderTab('home'); history.replaceState({pvtTab:'home'},'',location.href); }
+  renderTab(tabs.includes(launchTab)?launchTab:'home');
+  history.replaceState({pvtTab:tabs.includes(launchTab)?launchTab:'home'},'',location.href);
 
   // Small liquid ripple feedback, disabled for reduced-motion users.
   document.addEventListener('pointerdown',event=>{
