@@ -55,7 +55,7 @@
       try {
         transitionPending = true;
         const transition = document.startViewTransition(run);
-        transition.finished.finally(() => { transitionPending = false; });
+        transition.finished.then(() => { transitionPending = false; }, () => { transitionPending = false; });
       } catch { transitionPending = false; run(); }
     } else run();
     if (options.history !== false && !options.fromHistory) {
