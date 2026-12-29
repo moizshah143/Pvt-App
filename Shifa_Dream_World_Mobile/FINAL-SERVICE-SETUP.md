@@ -91,3 +91,15 @@ These database limits protect authenticated accounts. They are not a global IP/W
 - The database cleanup job is active as described above.
 - Admin review/processing for reports, feedback, and account deletion is not complete.
 - No real multi-device push, call, iOS Safari, Android Chrome, or two-account end-to-end test has been completed yet.
+
+## 6. UI and responsive polish
+
+- Added a shared Midnight Aurora design-token layer, consistent typography scale, card radii, spacing and button sizing.
+- Refined Home aurora hero, inbox rows, message bubbles, composer, friends/profile cards, settings controls, bottom navigation and call overlays.
+- Added message entrance, modal entrance, subtle aurora drift and existing liquid ripple interactions.
+- Added shimmer utility for loading placeholders, clearer empty/error/success feedback, visible keyboard focus, and disabled-state styling.
+- Honors reduced-motion and reduced-transparency preferences; mobile spacing respects iOS safe areas and dynamic viewport sizing.
+- Call and push modules reuse the shared Supabase client to avoid extra client instances.
+- Service-worker cache version advanced to v62.
+
+This is a source-level UI pass. Visual screenshots, assistive-technology checks, actual iPhone/Android testing, network throttling, and load testing remain required before claiming a final release audit.
