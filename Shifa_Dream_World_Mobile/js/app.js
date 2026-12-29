@@ -1,7 +1,6 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const welcome = $('welcome-screen');
   const main = $('main-app');
   function switchTab(tab) {
     const allowed = ['home', 'social', 'chat', 'profile'];
@@ -18,7 +17,6 @@
   }
   window.switchTab = switchTab;
   $('btn-enter')?.addEventListener('click', () => {
-    welcome?.classList.add('hidden');
     main?.classList.remove('hidden');
     switchTab('home');
   });
@@ -26,11 +24,22 @@
   const launchParams = new URLSearchParams(location.search);
   const launchTab = launchParams.get('tab');
   if (allowedLaunchTab(launchTab)) {
-    welcome?.classList.add('hidden');
     main?.classList.remove('hidden');
     switchTab(launchTab);
   }
   function allowedLaunchTab(tab) { return ['home', 'social', 'chat', 'profile'].includes(tab); }
+  // Lightweight liquid ripple feedback for touch and pointer input.
+  document.addEventListener('pointerdown', event => {
+    const button = event.target.closest('button, .bnav-btn, [role=button]');
+    if (!button || button.disabled || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = button.getBoundingClientRect();
+    const ripple = document.createElement('span');
+    ripple.className = 'pvt-ripple';
+    ripple.style.left = `${event.clientX - rect.left}px`;
+    ripple.style.top = `${event.clientY - rect.top}px`;
+    button.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove(), {once:true});
+  }, {passive:true});
   let installPrompt = null;
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isIOS && !window.navigator.standalone) {
