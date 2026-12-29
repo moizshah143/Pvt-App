@@ -478,8 +478,14 @@
   }
   async function markRead() {
     if(!activeRoom) return;
-    const {error}=await client.rpc('mark_private_chat_read',{p_room_id:activeRoom.id});
+    const roomId=activeRoom.id;
+    const {error}=await client.rpc('mark_private_chat_read',{p_room_id:roomId});
     if(error) console.warn('Read receipt:',error.message);
+    else {
+      const room=roomList.find(item=>item.id===roomId);
+      if(room)room.unreadCount=0;
+      renderRooms();
+    }
   }
   async function loadDraft(roomId) {
     const input=$('chat-message-input');
