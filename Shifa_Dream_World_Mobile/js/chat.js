@@ -718,6 +718,41 @@
     if(data)peerEncryptionKeyCache.set(peerId,data);
     return data||null;
   }
+  async function getPeerEncryptionTrust(peer){
+    if(!peer)return null;
+    const {data,error}=await client.from('user_encryption_trust')
+      .select('peer_key_id,peer_fingerprint,verified_at')
+      .eq('user_id',user.id).eq('peer_user_id',peer.user_id).maybeSingle();
+    if(error)throw error;
+    return data&&data.peer_key_id===peer.id&&data.peer_fingerprint===peer.fingerprint?data:null;
+  }
+  async function requirePeerEncryptionTrust(peer){
+    const trust=await getPeerEncryptionTrust(peer);
+    if(!trust)throw new Error('Pehle contact ka fingerprint kisi doosre trusted channel se compare karke Verify Contact complete karo. Key badalne par dobara verify zaroori hai.');
+    return trust;
+  }
+  async function verifyPeerEncryptionFingerprint(){
+    if(!activeRoom||activeRoom.roomType!=='direct')return;
+    try{
+      await ensureEncryptionIdentity();
+      const peer=await getPeerEncryptionKey(activeRoom.peerId);
+      if(!peer)throw new Error('Contact ne abhi encryption key setup nahi ki.');
+      const entered=window.prompt('Apne contact se kisi doosre trusted channel par fingerprint compare karo. Unse mila fingerprint yahan paste karo:');
+      if(entered===null)return;
+      const normalize=value=>String(value||'').replace(/[^a-f0-9]/gi,'').toLowerCase();
+      if(normalize(entered)!==normalize(peer.fingerprint)){
+        notify('Fingerprint match nahi hua. Contact ko trusted mat mark karo.',true);
+        return;
+      }
+      const {error}=await client.from('user_encryption_trust').upsert({
+        user_id:user.id,peer_user_id:peer.user_id,peer_key_id:peer.id,
+        peer_fingerprint:peer.fingerprint,verified_at:new Date().toISOString()
+      },{onConflict:'user_id,peer_user_id'});
+      if(error)throw error;
+      await refreshRoomEncryption();
+      notify('Contact fingerprint verified on this device.');
+    }catch(error){notify(error.message||'Fingerprint verification failed.',true);}
+  }
   async function deriveRoomMessageKey(roomId,peerId){
     const identity=await ensureEncryptionIdentity();
     const peer=await getPeerEncryptionKey(peerId);
@@ -731,6 +766,7 @@
   function messageAad(roomId,senderId,recipientId){return new TextEncoder().encode('pvt-app-message-v1:'+roomId+':'+senderId+':'+recipientId);}
   async function encryptRoomMessage(roomId,peerId,body){
     const {key,identity,peer}=await deriveRoomMessageKey(roomId,peerId);
+    await requirePeerEncryptionTrust(peer);
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const aad=messageAad(roomId,user.id,peerId);
     const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad,tagLength:128},key,new TextEncoder().encode(body));
@@ -760,13 +796,23 @@
     activeRoom.e2eeEnabled=!!data?.enabled;
     if(button){button.classList.toggle('is-active',activeRoom.e2eeEnabled);button.title=activeRoom.e2eeEnabled?'End-to-end encryption is on':'Set up end-to-end encryption';button.setAttribute('aria-pressed',String(activeRoom.e2eeEnabled));}
     if(note){
-      note.textContent=activeRoom.e2eeEnabled?'New text encrypted · old messages remain unchanged. Verify both fingerprints with your contact before trusting.':'Private chat · encryption not enabled';
-      note.classList.toggle('active',activeRoom.e2eeEnabled);note.classList.remove('hidden');
-      if(activeRoom.e2eeEnabled){
-        try{
-          const local=await readLocalEncryptionIdentity(),peer=await getPeerEncryptionKey(activeRoom.peerId);
-          note.textContent+=' Your fingerprint: '+(local?.fingerprint||'not on this device')+' · Contact fingerprint: '+(peer?.fingerprint||'not available');
-        }catch{note.textContent+=' Key verification details unavailable on this device.';}
+      note.classList.remove('hidden');
+      try{
+        const local=await ensureEncryptionIdentity();
+        const peer=await getPeerEncryptionKey(activeRoom.peerId);
+        const trust=peer?await getPeerEncryptionTrust(peer):null;
+        const trusted=!!trust;
+        note.classList.toggle('active',trusted);
+        note.innerHTML='<div> '+(activeRoom.e2eeEnabled?'End-to-end encryption is ON.':'Encryption is not enabled yet.')+
+          ' New text only; existing messages stay unchanged.</div>'+
+          '<div class="chat-e2ee-fingerprints"><span><b>Your fingerprint</b><code>'+safe(local.fingerprint)+'</code></span>'+
+          '<span><b>Contact fingerprint</b><code>'+safe(peer?.fingerprint||'Not available')+'</code></span></div>'+
+          '<div class="chat-e2ee-trust-state '+(trusted?'verified':'unverified')+'">'+
+          (trusted?'✓ Contact key verified on this device.':'⚠ Contact key not verified. Compare fingerprints outside Pvt App before trusting.')+'</div>'+
+          (peer?'<button type="button" class="chat-secondary-btn chat-e2ee-verify" data-e2ee-verify>'+(trusted?'Verify again':'Verify contact fingerprint')+'</button>':'<small>Ask your contact to set up their encryption key first.</small>');
+      }catch(error){
+        note.textContent='Encryption key status unavailable: '+(error.message||'Check this device.');
+        note.classList.remove('active');
       }
     }
   }
@@ -786,6 +832,7 @@
         if(note){note.textContent='Your safety fingerprint: '+identity.fingerprint+' · Ask the other member to set up encryption, then compare fingerprints using another trusted channel.';note.classList.add('active');}
         notify('Aapki encryption identity set ho gayi. Doosre member ko bhi lock icon dabakar setup karna hoga.',true);return;
       }
+      await requirePeerEncryptionTrust(peer);
       const {data:existing,error:readError}=await client.from('chat_room_encryption').select('room_id').eq('room_id',activeRoom.id).maybeSingle();
       if(readError)throw readError;
       const change=existing
@@ -2022,6 +2069,7 @@
     processScheduledMessages();window.setInterval(processScheduledMessages,15000);
     $('chat-schedule-message')?.addEventListener('click',scheduleCurrentMessage);
     $('chat-e2ee-btn')?.addEventListener('click',toggleRoomEncryption);
+    $('chat-e2ee-note')?.addEventListener('click',event=>{if(event.target.closest('[data-e2ee-verify]'))verifyPeerEncryptionFingerprint();});
     $('chat-scheduled-list')?.addEventListener('click',event=>{const button=event.target.closest('[data-scheduled-cancel]');if(button)cancelScheduledMessage(button.dataset.scheduledCancel);});
 
     $('chat-saved-back')?.addEventListener('click',returnFromSaved);
