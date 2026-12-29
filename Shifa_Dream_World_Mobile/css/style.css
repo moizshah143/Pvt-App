@@ -1338,3 +1338,7 @@ body { min-height:100svh; overscroll-behavior-y:none; }
   .chat-messages { scroll-behavior:auto; }
   .chat-composer { padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
 }
+
+.chat-device-storage-card{display:grid;gap:8px;padding:13px;border:1px solid rgba(196,165,255,.18);border-radius:15px;background:rgba(33,28,53,.46)}
+.chat-device-storage-card>strong{color:#F5F1FF;font-size:12px}
+.chat-device-storage-card .chat-security-status{font-size:10px;line-height:1.5;overflow-wrap:anywhere}
