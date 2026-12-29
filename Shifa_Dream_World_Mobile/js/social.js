@@ -136,12 +136,10 @@
   }
   async function loadFollowRequests(){
     const out=$('social-follow-request-list');if(!out||!user)return;
-    const {data,error}=await client.from('social_follow_requests').select('id,requester_id,created_at').eq('target_id',user.id).eq('status','pending').order('created_at',{ascending:false});
+    const {data,error}=await client.rpc('list_social_follow_requests');
     if(error){out.innerHTML='<p class="social-empty">Follow requests load nahi huin.</p>';return;}
     if(!data?.length){out.innerHTML='<p class="social-empty">No pending follow requests.</p>';return;}
-    const ids=data.map(x=>x.requester_id),{data:people,error:peopleError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
-    if(peopleError){out.innerHTML='<p class="social-empty">Follow request profiles load nahi huay.</p>';return;}
-    out.innerHTML=data.map(r=>{const p=(people||[]).find(x=>x.user_id===r.requester_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'member')+'</span></div><button class="social-action" data-review-follow-request="'+safe(r.id)+'" data-accept-follow="true">Accept</button><button class="social-action danger" data-review-follow-request="'+safe(r.id)+'" data-accept-follow="false">Decline</button></article>';}).join('');
+    out.innerHTML=data.map(r=>'<article class="social-user-row"><img src="'+safe(r.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(r.display_name||'Pvt App member')+'</strong><span>@'+safe(r.username||'member')+'</span></div><button class="social-action" data-review-follow-request="'+safe(r.request_id)+'" data-accept-follow="true">Accept</button><button class="social-action danger" data-review-follow-request="'+safe(r.request_id)+'" data-accept-follow="false">Decline</button></article>').join('');
   }
   async function reviewFollowRequest(id,accept){
     const {error}=await client.rpc('review_social_follow_request',{p_request_id:id,p_accept:accept});
