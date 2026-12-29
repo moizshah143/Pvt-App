@@ -356,7 +356,8 @@
       const remove=owner&&m.user_id!==user.id&&m.role!=='owner'?'<button type="button" class="chat-group-remove" data-group-remove="'+safe(m.user_id)+'">Remove</button>':'';
       const roleLabel=m.role==='owner'?'Owner':m.role==='admin'?'Admin':'Member';
       const roleControl=owner&&m.user_id!==user.id&&m.role!=='owner'?'<button type="button" class="chat-group-role" data-role-user="'+safe(m.user_id)+'" data-role-current="'+safe(m.role)+'">'+(m.role==='admin'?'Remove admin':'Make admin')+'</button>':'';
-      return '<div class="chat-group-member"><span class="chat-group-member-avatar">'+safe((p.display_name||p.username||'U').slice(0,1).toUpperCase())+'</span><span class="chat-group-member-name"><strong>'+safe(p.display_name||p.username||'Member')+'</strong><small>@'+safe(p.username||'member')+' · '+roleLabel+'</small></span>'+roleControl+remove+'</div>';
+      const transferControl=owner&&m.user_id!==user.id&&m.role==='member'?'<button type="button" class="chat-group-transfer" data-transfer-owner="'+safe(m.user_id)+'">Make owner</button>':'';
+      return '<div class="chat-group-member"><span class="chat-group-member-avatar">'+safe((p.display_name||p.username||'U').slice(0,1).toUpperCase())+'</span><span class="chat-group-member-name"><strong>'+safe(p.display_name||p.username||'Member')+'</strong><small>@'+safe(p.username||'member')+' · '+roleLabel+'</small></span>'+roleControl+transferControl+remove+'</div>';
     }).join('');
     $('chat-group-add')?.classList.toggle('hidden',!owner);
     $('chat-group-avatar-trigger')?.classList.toggle('hidden',!owner);
@@ -530,6 +531,16 @@
     if(error){notify(error.message||'Group join nahi hua.',true);return;}
     if(data==='pending'){notify('Join request admin ko bhej di gayi.');return;}
     await loadRooms();await openRoom(data);notify('Group join ho gaya.');
+  }
+  async function transferGroupOwnership(targetId){
+    if(!activeRoom||activeRoom.role!=='owner'||targetId===user.id)return;
+    if(!confirm('Ownership transfer ke baad aap owner nahi rahenge. Kya aap continue karna chahte hain?'))return;
+    const {error}=await client.rpc('transfer_group_ownership',{p_room_id:activeRoom.id,p_target_user_id:targetId});
+    if(error){notify(error.message||'Ownership transfer nahi hui.',true);return;}
+    activeRoom.role='member';
+    const row=roomList.find(item=>item.id===activeRoom.id);if(row)row.role='member';
+    await loadRooms();await loadGroupDetails();renderRooms();
+    notify('Group ownership transfer ho gayi.');
   }
   async function changeGroupRole(id,current){
     if(activeRoom?.role!=='owner')return;
@@ -2140,7 +2151,7 @@
     $('chat-group-delete')?.addEventListener('click',deleteGroup);
     $('chat-group-avatar-trigger')?.addEventListener('click',()=>$('chat-group-avatar-file')?.click());
     $('chat-group-avatar-file')?.addEventListener('change',e=>uploadGroupAvatar(e.target.files?.[0]));
-    $('chat-group-members')?.addEventListener('click',e=>{const role=e.target.closest('[data-role-user]');if(role){changeGroupRole(role.dataset.roleUser,role.dataset.roleCurrent);return;}const b=e.target.closest('[data-group-remove]');if(b)removeGroupMember(b.dataset.groupRemove);});
+    $('chat-group-members')?.addEventListener('click',e=>{const transfer=e.target.closest('[data-transfer-owner]');if(transfer){transferGroupOwnership(transfer.dataset.transferOwner);return;}const role=e.target.closest('[data-role-user]');if(role){changeGroupRole(role.dataset.roleUser,role.dataset.roleCurrent);return;}const b=e.target.closest('[data-group-remove]');if(b)removeGroupMember(b.dataset.groupRemove);});
     $('chat-group-settings')?.addEventListener('click',updateGroupSettings);
     $('chat-group-invite-create')?.addEventListener('click',createGroupInvite);
     $('chat-group-requests')?.addEventListener('click',e=>{const a=e.target.closest('[data-join-approve]');if(a){reviewGroupRequest(a.dataset.joinApprove,true);return;}const d=e.target.closest('[data-join-reject]');if(d)reviewGroupRequest(d.dataset.joinReject,false);});
