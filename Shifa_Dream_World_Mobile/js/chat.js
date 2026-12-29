@@ -2024,13 +2024,33 @@
       return '<div class="chat-security-status">'+safe(new Date(item.created_at).toLocaleString())+' · '+safe(size)+' · '+item.message_count+' messages · '+item.media_count+' media files</div>';
     }).join(''):'<p class="chat-notify-note">No encrypted backup has been created from this account yet.</p>';
   }
+  async function loadSupportTickets(){
+    const list=$('chat-feedback-list');if(!list||!user?.id)return;
+    const {data,error}=await client.from('app_feedback').select('id,category,subject,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(10);
+    if(error){list.innerHTML='<p class="chat-notify-note">Feedback history abhi load nahi ho saki.</p>';return;}
+    list.innerHTML=(data||[]).length?(data||[]).map(item=>'<article class="chat-feedback-item"><div><strong>'+safe(item.subject)+'</strong><small>'+safe(item.category)+' · '+safe(new Date(item.created_at).toLocaleString())+'</small></div><span class="chat-feedback-status">'+safe(item.status)+'</span></article>').join(''):'<p class="chat-notify-note">Abhi koi feedback submit nahi ki.</p>';
+  }
+  async function submitAppFeedback(event){
+    event.preventDefault();if(!user?.id){notify('Feedback bhejne ke liye sign in karo.',true);return;}
+    const form=event.currentTarget,button=form.querySelector('button[type=submit]');
+    const category=form.elements.category.value,subject=form.elements.subject.value.trim(),message=form.elements.message.value.trim();
+    if(subject.length<4||message.length<10){notify('Subject aur details thori aur clear likho.',true);return;}
+    button.disabled=true;button.textContent='Submitting…';
+    try{
+      const {error}=await client.from('app_feedback').insert({user_id:user.id,category,subject,message});
+      if(error)throw error;
+      form.reset();$('chat-feedback-status').textContent='Your feedback has been submitted. Thank you.';
+      notify('Feedback successfully submit ho gaya.');await loadSupportTickets();
+    }catch(error){notify(error.message||'Feedback submit nahi hua.',true);}
+    finally{button.disabled=false;button.textContent='Submit feedback';}
+  }
   async function openNotificationSettings(){
     $('chat-inbox-panel')?.classList.add('hidden');
     $('chat-saved-panel')?.classList.add('hidden');
     $('chat-conversation')?.classList.add('hidden');
     $('chat-notification-settings')?.classList.remove('hidden');
     if($('chat-account-email'))$('chat-account-email').textContent='Current email: '+(user?.email||'Unavailable');
-    try{await loadNotificationSettings();await loadPrivacySettings();await loadAccountSecurity();await loadDeletionRequest();await loadBackupHistory();}catch(error){notify(error.message||'Settings load nahi huin.',true);}
+    try{await loadNotificationSettings();await loadPrivacySettings();await loadAccountSecurity();await loadDeletionRequest();await loadBackupHistory();await loadSupportTickets();}catch(error){notify(error.message||'Settings load nahi huin.',true);}
   }
   async function saveNotificationSettings(){
     const start=$('chat-quiet-start').value,end=$('chat-quiet-end').value;
@@ -2132,6 +2152,7 @@
     $('chat-open-notification-settings')?.addEventListener('click',openNotificationSettings);
     $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
     $('chat-privacy-save')?.addEventListener('click',savePrivacySettings);
+    $('chat-feedback-form')?.addEventListener('submit',submitAppFeedback);
     $('chat-export-data')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await exportAccountData();}catch(error){notify(error.message||'Data export failed.',true);}finally{button.disabled=false;}});
     $('chat-create-backup-form')?.addEventListener('submit',async event=>{
       event.preventDefault();const form=event.currentTarget,pass=form.elements.backupPassword.value,confirm=form.elements.confirmPassword.value,button=form.querySelector('button[type=submit]');
