@@ -55,7 +55,7 @@
     form.elements.is_private.checked=profile.is_private!==false;
     $('social-avatar-preview').src=profile.avatar_url||fallbackAvatar;
     $('social-display-name').textContent=profile.display_name||'Your profile';
-    $('social-username-label').textContent='@'+(profile.username||'username');
+    if($('social-username-label'))$('social-username-label').textContent='@'+(profile.username||'username');
     if($('social-profile-handle'))$('social-profile-handle').textContent='@'+(profile.username||'username');
     if($('social-profile-bio'))$('social-profile-bio').textContent=profile.bio||'Add a little about yourself.';
     const [{count},{count:postCount,error:postError},{count:followerCount,error:followerError},{count:followingCount,error:followingError}]=await Promise.all([
