@@ -188,6 +188,12 @@
             <div class="chat-account-data-card">
               <p class="chat-notify-note">Download a JSON copy of your profile, conversations you belong to, messages, saved items, settings and attachment details. Private push subscription keys are excluded for security.</p>
               <button id="chat-export-data" type="button" class="chat-secondary-btn w-full">Export my data (JSON)</button>
+              <div class="chat-device-storage-card">
+                <strong>Device Storage</strong>
+                <p class="chat-notify-note">Check browser storage used by Pvt App on this device. This does not include your cloud account storage.</p>
+                <button id="chat-check-storage" type="button" class="chat-secondary-btn w-full">Check device storage</button>
+                <div id="chat-storage-status" class="chat-security-status" role="status" aria-live="polite">Storage has not been checked yet.</div>
+              </div>
               <div class="chat-notify-divider"></div>
               <strong>Encrypted Backup & Restore</strong>
               <p class="chat-notify-note">Create a password-protected backup including your messages and private media. Restore only merges your own messages into rooms you can still access; it does not recreate deleted rooms or other members' messages.</p>
