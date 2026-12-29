@@ -27,9 +27,6 @@ as $function$
 declare
   v_claimed boolean := false;
 begin
-  if coalesce(auth.role(),'') <> 'service_role' then
-    raise exception 'Service role required' using errcode = '42501';
-  end if;
   if p_event_type not in ('chat_message','friend_request')
      or p_event_id is null
      or p_sender_id is null then
