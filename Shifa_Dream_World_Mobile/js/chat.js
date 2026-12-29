@@ -3,6 +3,7 @@
   const SUPABASE_URL = 'https://xarulqxfxyytusctiski.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_d0SKkgcfmo6ER7rutfa90Q_DEB5QNBS';
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  const MAX_FRIEND_PRESENCE_CHANNELS = 20;
   const $ = (id) => document.getElementById(id);
   const client = window.supabase?.createClient
     ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)))
@@ -24,6 +25,7 @@
   let roomPins = [];
   let roomMessageViews = [];
   let messageExpiryTimer = null;
+  let realtimeRefreshTimer = null;
   let viewOnceNextImage = false;
   let viewOnceCloseTimer = null;
   let groupItems = [];
@@ -96,6 +98,8 @@
   function disconnectChannels() {
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
     messageExpiryTimer=null;
+    if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);
+    realtimeRefreshTimer=null;
     if (messageChannel) client?.removeChannel(messageChannel);
     if (presenceChannel) client?.removeChannel(presenceChannel);
     messageChannel = null;
@@ -154,6 +158,9 @@
     if(lastSeenResult.error)console.warn('Friend last seen:',lastSeenResult.error.message);
     const settingsMap=new Map((settingsResult.data||[]).map(row=>[row.user_id,row]));
     const lastSeenMap=new Map((lastSeenResult.data||[]).map(row=>[row.user_id,row.last_seen_at]));
+    const presencePriority=[...new Set(roomList.filter(r=>r.roomType==='direct'&&r.peerId).map(r=>r.peerId))];
+    const prioritizedPeers=new Set(presencePriority.slice(0,MAX_FRIEND_PRESENCE_CHANNELS));
+    if(activeRoom?.peerId)prioritizedPeers.add(activeRoom.peerId);
     for(const room of roomList){
       if(room.roomType!=='direct'||!room.peerId)continue;
       const settings=settingsMap.get(room.peerId);
@@ -161,7 +168,7 @@
       room.presenceOnline=false;
       room.lastSeenAllowed=!!settings&&settings.last_seen_visibility!=='nobody';
       room.lastSeenAt=room.lastSeenAllowed?lastSeenMap.get(room.peerId)||null:null;
-      if(!room.presenceAllowed)continue;
+      if(!room.presenceAllowed||!prioritizedPeers.has(room.peerId))continue;
       if(friendPrivacyPresenceChannels.has(room.peerId))continue;
       const channel=client.channel('pvt-presence:'+room.peerId,{config:{private:true,presence:{key:user.id}}});
       channel.on('presence',{event:'sync'},()=>{
@@ -1116,25 +1123,36 @@
     await renderMessages();
     await markRead();
   }
+  function scheduleRealtimeMessageRefresh() {
+    if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);
+    realtimeRefreshTimer=window.setTimeout(()=>{
+      realtimeRefreshTimer=null;
+      if(activeRoom)fetchMessages().catch(error=>console.warn('Realtime message refresh:',error.message));
+    },180);
+  }
   function subscribeRoom() {
     disconnectChannels();
     if(!activeRoom) return;
-    messageChannel=client.channel('room-chat:'+activeRoom.id,{config:{private:true}})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_messages',filter:'room_id=eq.'+activeRoom.id},async payload=>{
+    const roomId=activeRoom.id;
+    let channel=client.channel('room-chat:'+roomId,{config:{private:true}})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_messages',filter:'room_id=eq.'+roomId},async payload=>{
         if(payload.eventType==='INSERT' && payload.new.sender_id!==user.id) await markRead();
-        await fetchMessages();
+        scheduleRealtimeMessageRefresh();
       })
-      .on('postgres_changes',{event:'*',schema:'public',table:'room_members',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadRoomReadState();if(activeRoom?.roomType==='group')await loadGroupDetails();await loadRooms();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_encryption',filter:'room_id=eq.'+activeRoom.id},async()=>{await refreshRoomEncryption();await fetchMessages();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_items',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_item_votes',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_join_requests',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupAdminPanel();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_invite_links',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupAdminPanel();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_bookmarks',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_views',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'room_members',filter:'room_id=eq.'+roomId},async()=>{
+        if(activeRoom?.id!==roomId)return;
+        await loadRoomReadState();
+        if(activeRoom?.roomType==='group')await loadGroupDetails();
+        await loadRooms();
+      })
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+roomId},scheduleRealtimeMessageRefresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+roomId},scheduleRealtimeMessageRefresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+roomId},scheduleRealtimeMessageRefresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_encryption',filter:'room_id=eq.'+roomId},async()=>{
+        if(activeRoom?.id!==roomId)return;
+        await refreshRoomEncryption();
+        scheduleRealtimeMessageRefresh();
+      })
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
         if(privacySettings?.typing_indicators_enabled===false){typingUsers.clear();$('chat-typing').textContent='';return;}
@@ -1144,7 +1162,15 @@
           clearTimeout(typingStopTimer);
           typingStopTimer=setTimeout(()=>{$('chat-typing').textContent='';typingUsers.clear();},2200);
         }
-      }).subscribe();
+      });
+    if(activeRoom.roomType==='group'){
+      channel
+        .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_items',filter:'room_id=eq.'+roomId},()=>{if(activeRoom?.id===roomId)loadGroupBoard();})
+        .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_item_votes',filter:'room_id=eq.'+roomId},()=>{if(activeRoom?.id===roomId)loadGroupBoard();})
+        .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_join_requests',filter:'room_id=eq.'+roomId},()=>{if(activeRoom?.id===roomId)loadGroupAdminPanel();})
+        .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_invite_links',filter:'room_id=eq.'+roomId},()=>{if(activeRoom?.id===roomId)loadGroupAdminPanel();});
+    }
+    messageChannel=channel.subscribe();
     updateConversationPresence();
   }
   async function loadRoomReadState() {
