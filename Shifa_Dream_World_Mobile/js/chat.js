@@ -1346,14 +1346,14 @@
       while(true){const {data,error}=await build().range(from,from+pageSize-1);if(error)throw error;const rows=data||[];all.push(...rows);if(rows.length<pageSize)break;from+=pageSize;}
       return all;
     };
-    const own=async(table,column='user_id')=>fetchAll(()=>client.from(table).select('*').eq(column,uid));
+    const own=async(table,column='user_id',order='id')=>fetchAll(()=>client.from(table).select('*').eq(column,uid).order(order,{ascending:true}));
     const [profile,roomMemberships,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupVotes,reminders,createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests]=await Promise.all([
       client.from('profiles').select('*').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data;}),
-      own('room_members'),fetchAll(()=>client.from('friend_requests').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid)),
+      own('room_members','user_id','room_id'),fetchAll(()=>client.from('friend_requests').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid)),
       fetchAll(()=>client.from('friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)),
-      own('chat_message_reactions'),own('chat_message_attachments'),own('chat_message_bookmarks'),own('chat_room_pins','pinned_by'),own('chat_drafts'),
+      own('chat_message_reactions'),own('chat_message_attachments'),own('chat_message_bookmarks'),own('chat_room_pins','pinned_by','id'),own('chat_drafts','user_id','room_id'),
       own('chat_group_item_votes'),own('chat_message_reminders'),own('chat_group_invite_links','created_by'),own('chat_group_join_requests'),
-      own('user_privacy_settings'),own('user_last_seen'),own('chat_notification_settings'),own('chat_vip_contacts'),own('chat_muted_rooms'),own('account_deletion_requests')
+      own('user_privacy_settings','user_id','user_id'),own('user_last_seen','user_id','user_id'),own('chat_notification_settings','user_id','user_id'),own('chat_vip_contacts','user_id','vip_user_id'),own('chat_muted_rooms','user_id','room_id'),own('account_deletion_requests','user_id','user_id')
     ]);
     const roomIds=[...new Set(roomMemberships.map(x=>x.room_id))];
     const [rooms,messages,groupItems]=roomIds.length?await Promise.all([
