@@ -118,8 +118,9 @@
   function updateConversationPresence(){
     const el=$('chat-presence');if(!el||!activeRoom)return;
     if(activeRoom.roomType==='group'){el.textContent='Private to group members';return;}
-    if(!activeRoom.peerId||!activeRoom.presenceAllowed){el.textContent='Private status';return;}
-    el.textContent=activeRoom.presenceOnline?'Active now':formatLastSeen(activeRoom.lastSeenAt)||'Offline';
+    if(!activeRoom.peerId||(!activeRoom.presenceAllowed&&!activeRoom.lastSeenAllowed)){el.textContent='Private status';return;}
+    if(activeRoom.presenceAllowed&&activeRoom.presenceOnline){el.textContent='Active now';return;}
+    el.textContent=activeRoom.lastSeenAllowed?(formatLastSeen(activeRoom.lastSeenAt)||'Offline'):'Private status';
   }
   async function saveLastSeen(){
     if(!user||!client)return;
@@ -127,8 +128,9 @@
     if(error)console.warn('Last seen update:',error.message);
   }
   async function startOwnPrivacyPresence(){
-    if(!user||!privacySettings||privacySettings.online_status_visibility==='nobody')return;
     if(ownPrivacyPresenceChannel)client.removeChannel(ownPrivacyPresenceChannel);
+    ownPrivacyPresenceChannel=null;
+    if(!user||!privacySettings||privacySettings.online_status_visibility==='nobody')return;
     ownPrivacyPresenceChannel=client.channel('pvt-presence:'+user.id,{config:{private:true,presence:{key:user.id}}});
     ownPrivacyPresenceChannel.subscribe(async status=>{
       if(status==='SUBSCRIBED'){
@@ -155,7 +157,8 @@
       const settings=settingsMap.get(room.peerId);
       room.presenceAllowed=!!settings&&settings.online_status_visibility!=='nobody';
       room.presenceOnline=false;
-      room.lastSeenAt=settings&&settings.last_seen_visibility!=='nobody'?lastSeenMap.get(room.peerId)||null:null;
+      room.lastSeenAllowed=!!settings&&settings.last_seen_visibility!=='nobody';
+      room.lastSeenAt=room.lastSeenAllowed?lastSeenMap.get(room.peerId)||null:null;
       if(!room.presenceAllowed)continue;
       if(friendPrivacyPresenceChannels.has(room.peerId))continue;
       const channel=client.channel('pvt-presence:'+room.peerId,{config:{private:true,presence:{key:user.id}}});
@@ -226,7 +229,7 @@
       const label=room.roomType==='group'?(room.groupName||'Group chat'):room.displayName||room.username||'Friend';
       const preview=room.lastMessage||'Send a message';
       const avatar=room.avatarUrl&&/^https:\/\//i.test(room.avatarUrl)?'<img src="'+safe(room.avatarUrl)+'" alt="">':room.roomType==='group'?'<i class="fa-solid fa-user-group"></i>':safe((label.trim()[0]||'F').toUpperCase());
-      const presenceText=room.roomType==='direct'&&room.presenceAllowed?(room.presenceOnline?'Active now':formatLastSeen(room.lastSeenAt)):'';
+      const presenceText=room.roomType==='direct'?(room.presenceAllowed&&room.presenceOnline?'Active now':formatLastSeen(room.lastSeenAt)):'';
       return '<button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<i class="fa-solid fa-chevron-right"></i></span></button>';
     }).join(''):'<p class="chat-inbox-no-results">'+(roomList.length?'No conversations found.':'No conversations yet.')+'</p>';
     $('chat-no-room')?.classList.toggle('hidden',roomList.length>0);
