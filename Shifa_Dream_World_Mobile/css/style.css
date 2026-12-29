@@ -1298,3 +1298,7 @@ button,[role="button"],a,input,select,textarea{touch-action:manipulation}
 /* Phase 5.23 · group screen sharing controls */
 #pvt-group-call-screen-share[aria-pressed="true"]{border-color:rgba(110,219,194,.65);background:rgba(110,219,194,.14);color:#6EDBC2}
 #pvt-call-screen-share[aria-pressed="true"]{border-color:rgba(110,219,194,.65);background:rgba(110,219,194,.14);color:#6EDBC2}
+
+/* Phase 5.24 — live call network quality */
+.pvt-call-network-quality{margin:4px auto 10px;color:#A9A1BB;font-size:10px;line-height:1.5;text-align:center}
+#pvt-call-network-quality:empty,#pvt-group-call-network-quality:empty{display:none}
