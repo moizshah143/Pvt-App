@@ -99,7 +99,7 @@
             <button id="chat-forgot-password" type="button" class="chat-forgot-btn">Forgot password?</button>
             <p class="text-center text-xs text-[#AAA2BD]">New here? <button id="chat-show-signup" type="button" class="font-bold underline">Create account</button></p>
           </form>
-          <form id="chat-recovery-form" class="hidden space-y-3" data-mode="recovery"><p class="text-center text-xs text-[#AAA2BD]">Choose a new password for your account.</p><label class="chat-label">New password<input name="password" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label><button type="submit" class="chat-primary-btn w-full">Update password</button></form>
+          <form id="chat-recovery-form" class="hidden space-y-3" data-mode="recovery"><p class="text-center text-xs text-[#AAA2BD]">Choose a new password for your account.</p><label class="chat-label">New password<input name="password" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label><label class="chat-label">Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="Re-enter new password"></label><button type="submit" class="chat-primary-btn w-full">Update password</button><button id="chat-recovery-back" type="button" class="chat-quiet-btn w-full">Back to sign in</button></form>
           <form id="chat-signup-form" class="hidden space-y-3" data-mode="signup">
             <label class="chat-label">Email<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com" class="chat-input"></label>
             <label class="chat-label">Password<input name="password" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label>
@@ -164,6 +164,23 @@
             <button id="chat-mfa-remove" type="button" class="hidden chat-quiet-btn w-full">Turn off authenticator</button>
             <div class="chat-session-box"><strong>Current session</strong><p id="chat-current-session" class="chat-notify-note">Loading session details…</p></div>
             <button id="chat-signout-others" type="button" class="chat-secondary-btn w-full">Sign out other devices</button><p class="chat-notify-note">Signing out other devices revokes their sessions. Your current device stays signed in.</p>
+            <div class="chat-notify-divider"></div>
+            <div class="chat-vip-head"><div><strong>Password Management</strong><small>Change your password securely</small></div></div>
+            <form id="chat-change-password-form" class="space-y-3">
+              <label class="chat-label">Current password<input name="currentPassword" type="password" autocomplete="current-password" required minlength="8" class="chat-input" placeholder="Current password"></label>
+              <label class="chat-label">New password<input name="newPassword" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label>
+              <label class="chat-label">Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="Re-enter new password"></label>
+              <button type="submit" class="chat-primary-btn w-full">Update password</button>
+            </form>
+            <div class="chat-notify-divider"></div>
+            <div class="chat-vip-head"><div><strong>Change Email Address</strong><small>Confirmation email will be sent</small></div></div>
+            <form id="chat-change-email-form" class="space-y-3">
+              <p id="chat-account-email" class="chat-notify-note"></p>
+              <label class="chat-label">New email address<input name="newEmail" type="email" autocomplete="email" maxlength="254" required class="chat-input" placeholder="new@example.com"></label>
+              <label class="chat-label">Current password<input name="currentPassword" type="password" autocomplete="current-password" required minlength="8" class="chat-input" placeholder="Confirm your password"></label>
+              <button type="submit" class="chat-secondary-btn w-full">Send email change confirmation</button>
+            </form>
+            <p class="chat-notify-note">Email changes take effect only after the confirmation steps required by your Supabase Auth settings are completed.</p>
             <p class="chat-notify-note">When set to Nobody, your online status and last seen are hidden. Turning off read receipts also hides other people's Seen status from you.</p>
             <p class="chat-notify-note">Device permission and server push setup are also required for background alerts.</p>
           </section>
