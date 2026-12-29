@@ -1461,3 +1461,19 @@ button:focus-visible,.bnav-btn:focus-visible{outline:2px solid #C4A5FF!important
 @media(hover:hover) and (pointer:fine){button:hover,.bnav-btn:hover{filter:brightness(1.09);box-shadow:0 8px 24px rgba(139,92,246,.16)}}
 @media(max-width:380px){.pvt-brand-caption{display:none}.pvt-brand-logo{width:35px;height:35px;flex-basis:35px}}
 @media(prefers-reduced-motion:reduce){#main-app>.app-tab{animation:none!important}.pvt-ripple{display:none!important}}
+
+
+/* Phase 5.42 — mobile rendering and image-loading efficiency */
+@media (max-width: 600px) {
+  html, body { background-attachment: scroll; }
+  .soft-card, .pink-card, #main-app > header, #bottom-nav {
+    -webkit-backdrop-filter: blur(13px) saturate(135%);
+    backdrop-filter: blur(13px) saturate(135%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .soft-card, .pink-card, #main-app > header, #bottom-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
