@@ -76,6 +76,7 @@
     let uploaded=null;
     try{
       uploaded=await uploadMedia(file);
+      if(form.elements.is_reel.checked&&uploaded.type!=='video')throw new Error('Reel ke liye video file select karo.');
       const {error}=await client.from('social_posts').insert({user_id:user.id,caption:form.elements.caption.value.trim(),media_path:uploaded.path,media_type:uploaded.type,is_reel:form.elements.is_reel.checked,visibility:form.elements.visibility.value});
       if(error)throw error;
       form.reset();hideModal('feed-create-modal');notice('Post shared successfully.');await loadFeed();await loadReels();
@@ -107,7 +108,9 @@
   }
   async function reactToStory(reaction){
     if(!activeStory||!user)return;
-    const {error}=await client.from('social_story_reactions').upsert({story_id:activeStory.id,user_id:user.id,reaction},{onConflict:'story_id,user_id'});
+    const removed=await client.from('social_story_reactions').delete().eq('story_id',activeStory.id).eq('user_id',user.id);
+    if(removed.error){notice(removed.error.message||'Reaction update nahi hui.');return;}
+    const {error}=await client.from('social_story_reactions').insert({story_id:activeStory.id,user_id:user.id,reaction});
     if(error)notice(error.message||'Reaction send nahi hui.');else notice('Story reaction sent.');
   }
   async function toggleLike(id){
