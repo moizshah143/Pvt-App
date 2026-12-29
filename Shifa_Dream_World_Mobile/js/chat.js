@@ -50,6 +50,10 @@
   let notificationSettings = null;
   let vipContacts = [];
   let vipProfiles = [];
+  let privacySettings = null;
+  let ownPrivacyPresenceChannel = null;
+  let privacyChangesChannel = null;
+  let friendPrivacyPresenceChannels = new Map();
 
   const authPanel = $('chat-auth');
   const roomPanel = $('chat-room-panel');
@@ -96,6 +100,118 @@
     presenceChannel = null;
     typingUsers.clear();
   }
+  function stopPrivacyPresence(){
+    if(ownPrivacyPresenceChannel)client?.removeChannel(ownPrivacyPresenceChannel);
+    ownPrivacyPresenceChannel=null;
+    for(const channel of friendPrivacyPresenceChannels.values())client?.removeChannel(channel);
+    friendPrivacyPresenceChannels.clear();
+    if(privacyChangesChannel)client?.removeChannel(privacyChangesChannel);
+    privacyChangesChannel=null;
+  }
+  function formatLastSeen(value){
+    if(!value)return '';
+    const date=new Date(value);
+    if(Number.isNaN(date.getTime()))return '';
+    const today=new Date().toDateString()===date.toDateString();
+    return today?'Last seen '+formatTime(date):'Last seen '+new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short'}).format(date);
+  }
+  function updateConversationPresence(){
+    const el=$('chat-presence');if(!el||!activeRoom)return;
+    if(activeRoom.roomType==='group'){el.textContent='Private to group members';return;}
+    if(!activeRoom.peerId||!activeRoom.presenceAllowed){el.textContent='Private status';return;}
+    el.textContent=activeRoom.presenceOnline?'Active now':formatLastSeen(activeRoom.lastSeenAt)||'Offline';
+  }
+  async function saveLastSeen(){
+    if(!user||!client)return;
+    const {error}=await client.from('user_last_seen').upsert({user_id:user.id,last_seen_at:new Date().toISOString()},{onConflict:'user_id'});
+    if(error)console.warn('Last seen update:',error.message);
+  }
+  async function startOwnPrivacyPresence(){
+    if(!user||!privacySettings||privacySettings.online_status_visibility==='nobody')return;
+    if(ownPrivacyPresenceChannel)client.removeChannel(ownPrivacyPresenceChannel);
+    ownPrivacyPresenceChannel=client.channel('pvt-presence:'+user.id,{config:{private:true,presence:{key:user.id}}});
+    ownPrivacyPresenceChannel.subscribe(async status=>{
+      if(status==='SUBSCRIBED'){
+        const {error}=await ownPrivacyPresenceChannel.track({online:true,online_at:new Date().toISOString()});
+        if(error)console.warn('Presence track:',error.message);
+      }
+    });
+  }
+  async function refreshFriendPresence(){
+    const peerIds=[...new Set(roomList.filter(r=>r.roomType==='direct'&&r.peerId).map(r=>r.peerId))];
+    for(const channel of friendPrivacyPresenceChannels.values())client.removeChannel(channel);
+    friendPrivacyPresenceChannels.clear();
+    if(!peerIds.length){return;}
+    const [settingsResult,lastSeenResult]=await Promise.all([
+      client.from('user_privacy_settings').select('user_id,online_status_visibility,last_seen_visibility').in('user_id',peerIds),
+      client.from('user_last_seen').select('user_id,last_seen_at').in('user_id',peerIds)
+    ]);
+    if(settingsResult.error)console.warn('Friend privacy settings:',settingsResult.error.message);
+    if(lastSeenResult.error)console.warn('Friend last seen:',lastSeenResult.error.message);
+    const settingsMap=new Map((settingsResult.data||[]).map(row=>[row.user_id,row]));
+    const lastSeenMap=new Map((lastSeenResult.data||[]).map(row=>[row.user_id,row.last_seen_at]));
+    for(const room of roomList){
+      if(room.roomType!=='direct'||!room.peerId)continue;
+      const settings=settingsMap.get(room.peerId);
+      room.presenceAllowed=!!settings&&settings.online_status_visibility!=='nobody';
+      room.presenceOnline=false;
+      room.lastSeenAt=settings&&settings.last_seen_visibility!=='nobody'?lastSeenMap.get(room.peerId)||null:null;
+      if(!room.presenceAllowed)continue;
+      if(friendPrivacyPresenceChannels.has(room.peerId))continue;
+      const channel=client.channel('pvt-presence:'+room.peerId,{config:{private:true,presence:{key:user.id}}});
+      channel.on('presence',{event:'sync'},()=>{
+        const state=channel.presenceState();
+        const online=Object.keys(state).length>0;
+        roomList.filter(item=>item.peerId===room.peerId).forEach(item=>item.presenceOnline=online);
+        if(activeRoom?.peerId===room.peerId)updateConversationPresence();
+        renderRooms();
+      }).on('presence',{event:'join'},()=>{
+        roomList.filter(item=>item.peerId===room.peerId).forEach(item=>item.presenceOnline=true);
+        if(activeRoom?.peerId===room.peerId)updateConversationPresence();renderRooms();
+      }).on('presence',{event:'leave'},()=>{
+        roomList.filter(item=>item.peerId===room.peerId).forEach(item=>{item.presenceOnline=false;});
+        if(activeRoom?.peerId===room.peerId)updateConversationPresence();renderRooms();
+      }).subscribe(status=>{
+        if(status==='SUBSCRIBED'){
+          const online=Object.keys(channel.presenceState()).length>0;
+          roomList.filter(item=>item.peerId===room.peerId).forEach(item=>item.presenceOnline=online);
+          if(activeRoom?.peerId===room.peerId)updateConversationPresence();renderRooms();
+        }
+      });
+      friendPrivacyPresenceChannels.set(room.peerId,channel);
+    }
+    if(!privacyChangesChannel){
+      privacyChangesChannel=client.channel('privacy-settings:'+user.id)
+        .on('postgres_changes',{event:'*',schema:'public',table:'user_privacy_settings'},payload=>{
+          const changedId=payload.new?.user_id||payload.old?.user_id;
+          if(peerIds.includes(changedId))refreshFriendPresence();
+        }).subscribe();
+    }
+  }
+  async function loadPrivacySettings(){
+    let {data,error}=await client.from('user_privacy_settings').select('*').eq('user_id',user.id).maybeSingle();
+    if(error)throw error;
+    if(!data){
+      const created=await client.from('user_privacy_settings').insert({user_id:user.id}).select('*').single();
+      if(created.error)throw created.error;
+      data=created.data;
+    }
+    privacySettings=data;
+    const last=await client.from('user_last_seen').upsert({user_id:user.id,last_seen_at:new Date().toISOString()},{onConflict:'user_id'});
+    if(last.error)console.warn('Last seen init:',last.error.message);
+    $('chat-online-visibility').value=data.online_status_visibility||'friends';
+    $('chat-lastseen-visibility').value=data.last_seen_visibility||'friends';
+    await startOwnPrivacyPresence();
+  }
+  async function savePrivacySettings(){
+    const payload={user_id:user.id,online_status_visibility:$('chat-online-visibility').value,last_seen_visibility:$('chat-lastseen-visibility').value,updated_at:new Date().toISOString()};
+    const {data,error}=await client.from('user_privacy_settings').upsert(payload,{onConflict:'user_id'}).select('*').single();
+    if(error){notify(error.message||'Privacy settings save nahi huin.',true);return;}
+    privacySettings=data;
+    await startOwnPrivacyPresence();
+    await refreshFriendPresence();
+    notify('Privacy settings save ho gayin.');
+  }
   function formatTime(value) {
     return new Intl.DateTimeFormat(undefined, {hour:'numeric', minute:'2-digit'}).format(new Date(value));
   }
@@ -110,7 +226,8 @@
       const label=room.roomType==='group'?(room.groupName||'Group chat'):room.displayName||room.username||'Friend';
       const preview=room.lastMessage||'Send a message';
       const avatar=room.avatarUrl&&/^https:\/\//i.test(room.avatarUrl)?'<img src="'+safe(room.avatarUrl)+'" alt="">':room.roomType==='group'?'<i class="fa-solid fa-user-group"></i>':safe((label.trim()[0]||'F').toUpperCase());
-      return '<button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small></span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<i class="fa-solid fa-chevron-right"></i></span></button>';
+      const presenceText=room.roomType==='direct'&&room.presenceAllowed?(room.presenceOnline?'Active now':formatLastSeen(room.lastSeenAt)):'';
+      return '<button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<i class="fa-solid fa-chevron-right"></i></span></button>';
     }).join(''):'<p class="chat-inbox-no-results">'+(roomList.length?'No conversations found.':'No conversations yet.')+'</p>';
     $('chat-no-room')?.classList.toggle('hidden',roomList.length>0);
   }
@@ -133,9 +250,10 @@
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
-      return {id:row.room_id,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
+      return {id:row.room_id,peerId:peer?.user_id||null,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
     }));
     if(activeRoom&&!roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
+    await refreshFriendPresence();
     renderRooms();
     if(!activeRoom){$('chat-inbox-panel')?.classList.remove('hidden');$('chat-conversation')?.classList.add('hidden');}
     if(!roomList.length){activeRoom=null;disconnectChannels();$('chat-conversation')?.classList.add('hidden');}
@@ -705,14 +823,7 @@
           typingStopTimer=setTimeout(()=>{$('chat-typing').textContent='';typingUsers.clear();},2200);
         }
       }).subscribe();
-    presenceChannel=client.channel('room-presence:'+activeRoom.id,{config:{private:true,presence:{key:user.id}}});
-    presenceChannel.on('presence',{event:'sync'},()=>{
-      const state=presenceChannel.presenceState();
-      const online=Object.keys(state).filter(id=>id!==user.id).length;
-      $('chat-presence').textContent=activeRoom?.roomType==='group'?online+' member(s) online':online?'Partner online':'Private room';
-    }).subscribe(async status=>{
-      if(status==='SUBSCRIBED') await presenceChannel.track({online_at:new Date().toISOString()});
-    });
+    updateConversationPresence();
   }
   async function loadRoomReadState() {
     if(!activeRoom) return;
@@ -740,6 +851,7 @@
     $('chat-invite-card')?.classList.add('hidden');
     const title=$('chat-conversation-title');
     if(title) title.textContent=activeRoom.roomType==='group'?(activeRoom.groupName||'Group chat'):activeRoom.roomType==='direct'?'Friend chat':'Private conversation';
+    updateConversationPresence();
     updateThreadBanner();
     await syncRoomMuteButton();
     $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
@@ -1211,7 +1323,7 @@
     $('chat-saved-panel')?.classList.add('hidden');
     $('chat-conversation')?.classList.add('hidden');
     $('chat-notification-settings')?.classList.remove('hidden');
-    try{await loadNotificationSettings();}catch(error){notify(error.message||'Notification settings load nahi huin.',true);}
+    try{await loadNotificationSettings();await loadPrivacySettings();}catch(error){notify(error.message||'Notification settings load nahi huin.',true);}
   }
   async function saveNotificationSettings(){
     const start=$('chat-quiet-start').value,end=$('chat-quiet-end').value;
@@ -1255,16 +1367,19 @@
       $('chat-signin-form')?.classList.add('hidden'); $('chat-signup-form')?.classList.add('hidden');
       $('chat-recovery-form')?.classList.remove('hidden'); return;
     }
-    if(!user){showAuth();setStatus('Sign in to open your private chat');return;}
+    if(!user){stopPrivacyPresence();showAuth();setStatus('Sign in to open your private chat');return;}
     showApp();
     try{
       await loadNotificationSettings();
+      await loadPrivacySettings();
       await loadRooms();
       const requestedRoom=new URLSearchParams(location.search).get('room');
       if(requestedRoom && roomList.some(room=>room.id===requestedRoom)) await openRoom(requestedRoom);
     }catch(error){notify(error.message,true);}
   }
   function init() {
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveLastSeen();});
+    window.addEventListener('pagehide',saveLastSeen);
     if(!client){notify('Supabase library load nahi hui.',true);return;}
     $('chat-signin-form')?.addEventListener('submit',handleAuth);
     $('chat-recovery-form')?.addEventListener('submit',async event=>{
@@ -1286,6 +1401,7 @@
     $('chat-open-saved')?.addEventListener('click',openSavedMessages);
     $('chat-open-notification-settings')?.addEventListener('click',openNotificationSettings);
     $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
+    $('chat-privacy-save')?.addEventListener('click',savePrivacySettings);
     $('chat-notification-save')?.addEventListener('click',saveNotificationSettings);
     $('chat-vip-add')?.addEventListener('click',addVipContact);
     $('chat-vip-list')?.addEventListener('click',e=>{const b=e.target.closest('[data-vip-remove]');if(b)removeVipContact(b.dataset.vipRemove);});
@@ -1296,7 +1412,7 @@
       const remove=e.target.closest('[data-saved-remove]');if(remove){await removeSavedBookmark(remove.dataset.savedRemove);return;}
       const open=e.target.closest('[data-saved-open]');if(open){const roomId=open.dataset.savedOpen,messageId=open.dataset.savedMessage;$('chat-saved-panel')?.classList.add('hidden');$('chat-saved-panel')?.classList.add('hidden');await openRoom(roomId);setTimeout(()=>jumpToPinned(messageId),400);}
     });
-    $('chat-signout')?.addEventListener('click',async()=>{await client.auth.signOut();activeRoom=null;roomList=[];showAuth();});
+    $('chat-signout')?.addEventListener('click',async()=>{await saveLastSeen();stopPrivacyPresence();await client.auth.signOut();activeRoom=null;roomList=[];showAuth();});
     $('chat-create-group')?.addEventListener('click',async()=>{try{await openGroupModal('create');}catch(e){notify(e.message,true);}});
     $('chat-group-save')?.addEventListener('click',saveGroupModal);
     $('chat-group-cancel')?.addEventListener('click',closeGroupModal);
