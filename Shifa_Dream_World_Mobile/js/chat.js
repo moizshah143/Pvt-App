@@ -943,6 +943,7 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_encryption',filter:'room_id=eq.'+activeRoom.id},async()=>{await refreshRoomEncryption();await fetchMessages();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_encryption',filter:'room_id=eq.'+activeRoom.id},async()=>{await refreshRoomEncryption();await fetchMessages();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_items',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_item_votes',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupBoard();})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_join_requests',filter:'room_id=eq.'+activeRoom.id},async()=>{await loadGroupAdminPanel();})
@@ -1328,7 +1329,7 @@
     if(!owned.length)return;
     if(!confirm(owned.length+' selected message(s) ko delete karna hai?'))return;
     for(const msg of owned){
-      const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null}).eq('id',msg.id).eq('sender_id',user.id);
+      const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',msg.id).eq('sender_id',user.id);
       if(error){notify('Kuch messages delete nahi huay: '+error.message,true);break;}
       if(msg.image_path)await client.storage.from('chat-images').remove([msg.image_path]);
       if(msg.audio_path)await client.storage.from('chat-audio').remove([msg.audio_path]);
