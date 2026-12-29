@@ -848,17 +848,19 @@
     if(note){
       note.classList.remove('hidden');
       try{
-        const local=await ensureEncryptionIdentity();
+        const savedLocal=await readLocalEncryptionIdentity();
+        const local=savedLocal||(activeRoom.e2eeEnabled?await ensureEncryptionIdentity():null);
         const peer=await getPeerEncryptionKey(activeRoom.peerId);
-        const trust=peer?await getPeerEncryptionTrust(peer):null;
+        const trust=local&&peer?await getPeerEncryptionTrust(peer):null;
         const trusted=!!trust;
         note.classList.toggle('active',trusted);
         note.innerHTML='<div> '+(activeRoom.e2eeEnabled?'End-to-end encryption is ON.':'Encryption is not enabled yet.')+
           ' New text only; existing messages stay unchanged.</div>'+
-          '<div class="chat-e2ee-fingerprints"><span><b>Your fingerprint</b><code>'+safe(local.fingerprint)+'</code></span>'+
+          '<div class="chat-e2ee-fingerprints"><span><b>Your fingerprint</b><code>'+safe(local?.fingerprint||'Set up encryption first')+'</code></span>'+
           '<span><b>Contact fingerprint</b><code>'+safe(peer?.fingerprint||'Not available')+'</code></span></div>'+
           '<div class="chat-e2ee-trust-state '+(trusted?'verified':'unverified')+'">'+
           (trusted?'✓ Contact key verified on this device.':'⚠ Contact key not verified. Compare fingerprints outside Pvt App before trusting.')+'</div>'+
+          '<div class="chat-e2ee-backup-state">'+(local?.backupSaved?'Encrypted recovery backup saved.':local?'Recovery backup unavailable for this existing key.':'A passphrase-protected recovery backup is created during key setup.')+'</div>'+
           (peer?'<button type="button" class="chat-secondary-btn chat-e2ee-verify" data-e2ee-verify>'+(trusted?'Verify again':'Verify contact fingerprint')+'</button>':'<small>Ask your contact to set up their encryption key first.</small>');
       }catch(error){
         note.textContent='Encryption key status unavailable: '+(error.message||'Check this device.');
