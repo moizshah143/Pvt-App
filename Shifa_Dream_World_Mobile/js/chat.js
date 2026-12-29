@@ -47,6 +47,9 @@
   let pendingVoiceMime = '';
   let discardCurrentRecording = false;
   let pendingVoiceUrl = '';
+  let notificationSettings = null;
+  let vipContacts = [];
+  let vipProfiles = [];
 
   const authPanel = $('chat-auth');
   const roomPanel = $('chat-room-panel');
@@ -107,7 +110,7 @@
       const label=room.roomType==='group'?(room.groupName||'Group chat'):room.displayName||room.username||'Friend';
       const preview=room.lastMessage||'Send a message';
       const avatar=room.avatarUrl&&/^https:\/\//i.test(room.avatarUrl)?'<img src="'+safe(room.avatarUrl)+'" alt="">':room.roomType==='group'?'<i class="fa-solid fa-user-group"></i>':safe((label.trim()[0]||'F').toUpperCase());
-      return '<button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small></span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+'<i class="fa-solid fa-chevron-right"></i></span></button>';
+      return '<button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small></span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<i class="fa-solid fa-chevron-right"></i></span></button>';
     }).join(''):'<p class="chat-inbox-no-results">'+(roomList.length?'No conversations found.':'No conversations yet.')+'</p>';
     $('chat-no-room')?.classList.toggle('hidden',roomList.length>0);
   }
@@ -123,13 +126,14 @@
     const profiles=friendIds.length?(await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',friendIds)).data||[]:[];
     const profileMap=new Map(profiles.map(p=>[p.user_id,p]));
     roomList=await Promise.all(valid.map(async row=>{
-      const [countResult,messageResult]=await Promise.all([
+      const [countResult,messageResult,unreadResult]=await Promise.all([
         client.from('room_members').select('*',{count:'exact',head:true}).eq('room_id',row.room_id),
-        client.from('chat_messages').select('body,caption,created_at,deleted_at,expires_at').eq('room_id',row.room_id).is('thread_id',null).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle()
+        client.from('chat_messages').select('body,caption,created_at,deleted_at,expires_at').eq('room_id',row.room_id).is('thread_id',null).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle(),
+        client.from('chat_messages').select('id',{count:'exact',head:true}).eq('room_id',row.room_id).neq('sender_id',user.id).is('deleted_at',null).gte('created_at',row.last_read_at||row.chat_rooms.created_at)
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
-      return {id:row.room_id,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null};
+      return {id:row.room_id,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
     }));
     if(activeRoom&&!roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
     renderRooms();
@@ -724,12 +728,14 @@
     window.pvtCallSetRoom?.({roomId:activeRoom.id,roomType:activeRoom.roomType||'invite',memberCount:activeRoom.memberCount||0,title:activeRoom.groupName||'Private contact'});
     renderRooms();
     $('chat-inbox-panel')?.classList.add('hidden');
+    $('chat-notification-settings')?.classList.add('hidden');
     $('chat-saved-panel')?.classList.add('hidden');
     $('chat-conversation')?.classList.remove('hidden');
     $('chat-invite-card')?.classList.add('hidden');
     const title=$('chat-conversation-title');
     if(title) title.textContent=activeRoom.roomType==='group'?(activeRoom.groupName||'Group chat'):activeRoom.roomType==='direct'?'Friend chat':'Private conversation';
     updateThreadBanner();
+    await syncRoomMuteButton();
     $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
     $('chat-group-info')?.classList.add('hidden');
     const avatar=$('chat-conversation-avatar');
@@ -1150,6 +1156,89 @@
     }catch(error){notify(error.message,true);}
     finally{button.disabled=false;}
   }
+
+  async function loadNotificationSettings(){
+    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Karachi';
+    let result=await client.from('chat_notification_settings').select('*').eq('user_id',user.id).maybeSingle();
+    if(result.error)throw result.error;
+    let settings=result.data;
+    if(!settings){
+      const created=await client.from('chat_notification_settings').insert({user_id:user.id,timezone}).select('*').single();
+      if(created.error)throw created.error;
+      settings=created.data;
+    }
+    notificationSettings=settings;
+    const vipResult=await client.from('chat_vip_contacts').select('vip_user_id,created_at').eq('user_id',user.id).order('created_at',{ascending:true});
+    if(vipResult.error)throw vipResult.error;
+    vipContacts=vipResult.data||[];
+    const ids=vipContacts.map(item=>item.vip_user_id);
+    if(ids.length){
+      const p=await client.from('profiles').select('user_id,display_name,username').in('user_id',ids);
+      if(p.error)throw p.error;
+      vipProfiles=p.data||[];
+    }else vipProfiles=[];
+    const friends=await getFriendProfiles();
+    const select=$('chat-vip-select');
+    if(select)select.innerHTML='<option value="">Choose a friend…</option>'+friends.filter(p=>!ids.includes(p.user_id)).map(p=>'<option value="'+safe(p.user_id)+'">'+safe(p.display_name||p.username||'Friend')+' (@'+safe(p.username||'')+')</option>').join('');
+    $('chat-quiet-enabled').checked=!!settings.quiet_hours_enabled;
+    $('chat-quiet-start').value=String(settings.quiet_start||'22:00').slice(0,5);
+    $('chat-quiet-end').value=String(settings.quiet_end||'08:00').slice(0,5);
+    $('chat-notify-timezone').value=settings.timezone||timezone;
+    $('chat-notify-direct').checked=settings.notify_direct_messages!==false;
+    $('chat-notify-group').checked=settings.notify_group_messages!==false;
+    $('chat-notify-friend').checked=settings.notify_friend_requests!==false;
+    $('chat-vip-bypass').checked=settings.vip_bypass_quiet!==false;
+    renderVipContacts();
+  }
+  function renderVipContacts(){
+    const list=$('chat-vip-list');if(!list)return;
+    list.innerHTML=vipContacts.length?vipContacts.map(item=>{
+      const p=vipProfiles.find(x=>x.user_id===item.vip_user_id)||{};
+      return '<div class="chat-vip-row"><span><strong>'+safe(p.display_name||p.username||'Friend')+'</strong><small>@'+safe(p.username||'friend')+'</small></span><button type="button" data-vip-remove="'+safe(item.vip_user_id)+'" aria-label="Remove VIP contact"><i class="fa-solid fa-xmark"></i></button></div>';
+    }).join(''):'<p class="chat-empty-hint">No VIP contacts selected yet.</p>';
+  }
+  async function openNotificationSettings(){
+    $('chat-inbox-panel')?.classList.add('hidden');
+    $('chat-saved-panel')?.classList.add('hidden');
+    $('chat-conversation')?.classList.add('hidden');
+    $('chat-notification-settings')?.classList.remove('hidden');
+    try{await loadNotificationSettings();}catch(error){notify(error.message||'Notification settings load nahi huin.',true);}
+  }
+  async function saveNotificationSettings(){
+    const start=$('chat-quiet-start').value,end=$('chat-quiet-end').value;
+    const valid=/^([01]\d|2[0-3]):[0-5]\d$/;
+    if(!valid.test(start)||!valid.test(end)){notify('Quiet hours ka valid time select karo.',true);return;}
+    const payload={user_id:user.id,quiet_hours_enabled:$('chat-quiet-enabled').checked,quiet_start:start,quiet_end:end,timezone:$('chat-notify-timezone').value,notify_direct_messages:$('chat-notify-direct').checked,notify_group_messages:$('chat-notify-group').checked,notify_friend_requests:$('chat-notify-friend').checked,vip_bypass_quiet:$('chat-vip-bypass').checked,updated_at:new Date().toISOString()};
+    const saved=await client.from('chat_notification_settings').upsert(payload,{onConflict:'user_id'}).select('*').single();
+    if(saved.error){notify(saved.error.message||'Settings save nahi huin.',true);return;}
+    notificationSettings=saved.data;notify('Notification preferences save ho gayin.');
+  }
+  async function addVipContact(){
+    const id=$('chat-vip-select')?.value;if(!id){notify('Pehle friend select karo.',true);return;}
+    const {error}=await client.from('chat_vip_contacts').insert({user_id:user.id,vip_user_id:id});
+    if(error){notify(error.message||'VIP contact add nahi hua.',true);return;}
+    await loadNotificationSettings();notify('VIP contact add ho gaya.');
+  }
+  async function removeVipContact(id){
+    const {error}=await client.from('chat_vip_contacts').delete().eq('user_id',user.id).eq('vip_user_id',id);
+    if(error){notify(error.message,true);return;}
+    await loadNotificationSettings();notify('VIP contact remove ho gaya.');
+  }
+  async function syncRoomMuteButton(){
+    const button=$('chat-mute-room-btn');if(!button||!activeRoom)return;
+    const {data,error}=await client.from('chat_muted_rooms').select('room_id').eq('user_id',user.id).eq('room_id',activeRoom.id).maybeSingle();
+    if(error){console.warn('Room mute status:',error.message);return;}
+    const muted=!!data;button.classList.toggle('is-muted',muted);button.title=muted?'Unmute this chat':'Mute this chat';button.setAttribute('aria-label',button.title);button.innerHTML=muted?'<i class="fa-solid fa-bell"></i>':'<i class="fa-solid fa-bell-slash"></i>';
+  }
+  async function toggleRoomMute(){
+    if(!activeRoom)return;
+    const {data,error}=await client.from('chat_muted_rooms').select('room_id').eq('user_id',user.id).eq('room_id',activeRoom.id).maybeSingle();
+    if(error){notify(error.message,true);return;}
+    const result=data?await client.from('chat_muted_rooms').delete().eq('user_id',user.id).eq('room_id',activeRoom.id):await client.from('chat_muted_rooms').insert({user_id:user.id,room_id:activeRoom.id});
+    if(result.error){notify(result.error.message,true);return;}
+    await syncRoomMuteButton();notify(data?'Chat unmuted.':'Chat muted.');
+  }
+
   async function onSession(session) {
     user=session?.user||null;
     if(passwordRecovery){
@@ -1160,6 +1249,7 @@
     if(!user){showAuth();setStatus('Sign in to open your private chat');return;}
     showApp();
     try{
+      await loadNotificationSettings();
       await loadRooms();
       const requestedRoom=new URLSearchParams(location.search).get('room');
       if(requestedRoom && roomList.some(room=>room.id===requestedRoom)) await openRoom(requestedRoom);
@@ -1185,6 +1275,12 @@
     $('chat-show-signup')?.addEventListener('click',()=>{$('chat-signin-form').classList.add('hidden');$('chat-signup-form').classList.remove('hidden');});
     $('chat-show-signin')?.addEventListener('click',()=>{$('chat-signup-form').classList.add('hidden');$('chat-signin-form').classList.remove('hidden');});
     $('chat-open-saved')?.addEventListener('click',openSavedMessages);
+    $('chat-open-notification-settings')?.addEventListener('click',openNotificationSettings);
+    $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
+    $('chat-notification-save')?.addEventListener('click',saveNotificationSettings);
+    $('chat-vip-add')?.addEventListener('click',addVipContact);
+    $('chat-vip-list')?.addEventListener('click',e=>{const b=e.target.closest('[data-vip-remove]');if(b)removeVipContact(b.dataset.vipRemove);});
+    $('chat-mute-room-btn')?.addEventListener('click',toggleRoomMute);
     checkMessageReminders();window.setInterval(checkMessageReminders,30000);
     $('chat-saved-back')?.addEventListener('click',returnFromSaved);
     $('chat-saved-list')?.addEventListener('click',async e=>{
