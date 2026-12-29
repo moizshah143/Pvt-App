@@ -2,7 +2,7 @@
 
 Working branch: `fix/full-repo-audit` (based on `feature/instagram-social-upgrade`)
 
-The production Supabase database has received the four backend migrations listed below. The production Vercel deployment and `main` branch remain unchanged.
+The production Supabase database has received the original four social rollout migrations plus 14 subsequent social feature/security migrations. The production Vercel deployment and `main` branch remain unchanged.
 
 ## Implemented on this branch
 
