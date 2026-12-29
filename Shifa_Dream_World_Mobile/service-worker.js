@@ -23,8 +23,8 @@ self.addEventListener('fetch',event=>{
   const url=new URL(request.url);
   if(url.origin!==self.location.origin)return;
   if(request.mode==='navigate'){
-    event.respondWith(fetch(request).then(response=>{
-      if(response.ok)caches.open(CACHE).then(cache=>cache.put('./index.html',response.clone()));
+    event.respondWith(fetch(request).then(async response=>{
+      if(response.ok){const cache=await caches.open(CACHE);await cache.put('./index.html',response.clone());}
       return response;
     }).catch(()=>caches.match('./index.html')));
     return;
@@ -37,7 +37,7 @@ self.addEventListener('fetch',event=>{
       if(response.ok){await cache.put(request,response.clone());await trimAssetCache(cache);}
       return response;
     }).catch(()=>null);
-    if(cached){event.waitUntil(refresh.then(()=>undefined));return cached;}
+    if(cached)return cached;
     return await refresh||Response.error();
   })());
 });
