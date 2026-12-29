@@ -751,7 +751,7 @@
     activeRoom.e2eeEnabled=!!data?.enabled;
     if(button){button.classList.toggle('is-active',activeRoom.e2eeEnabled);button.title=activeRoom.e2eeEnabled?'End-to-end encryption is on':'Set up end-to-end encryption';button.setAttribute('aria-pressed',String(activeRoom.e2eeEnabled));}
     if(note){
-      note.textContent=activeRoom.e2eeEnabled?'Encrypted text · verify both fingerprints with your contact before trusting.':'Private chat · encryption not enabled';
+      note.textContent=activeRoom.e2eeEnabled?'New text encrypted · old messages remain unchanged. Verify both fingerprints with your contact before trusting.':'Private chat · encryption not enabled';
       note.classList.toggle('active',activeRoom.e2eeEnabled);note.classList.remove('hidden');
       if(activeRoom.e2eeEnabled){
         try{
