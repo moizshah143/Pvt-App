@@ -137,6 +137,12 @@
             <div class="chat-vip-add-row"><select id="chat-vip-select"><option value="">Choose a friend…</option></select><button id="chat-vip-add" type="button">Add</button></div>
             <div id="chat-vip-list" class="chat-vip-list"></div>
             <button id="chat-notification-save" type="button" class="chat-primary-btn w-full">Save notification settings</button>
+            <div class="chat-notify-divider"></div>
+            <div class="chat-vip-head"><div><strong>Privacy Controls</strong><small>Choose who can see your activity</small></div></div>
+            <label class="chat-notify-field">Online Status<select id="chat-online-visibility"><option value="everyone">Everyone</option><option value="friends">Friends only</option><option value="nobody">Nobody</option></select></label>
+            <label class="chat-notify-field">Last Seen<select id="chat-lastseen-visibility"><option value="everyone">Everyone</option><option value="friends">Friends only</option><option value="nobody">Nobody</option></select></label>
+            <button id="chat-privacy-save" type="button" class="chat-primary-btn w-full">Save privacy settings</button>
+            <p class="chat-notify-note">When set to Nobody, your online status and last seen are hidden from others.</p>
             <p class="chat-notify-note">Device permission and server push setup are also required for background alerts.</p>
           </section>
           <section id="chat-saved-panel" class="hidden chat-glass-card p-4 space-y-3">
