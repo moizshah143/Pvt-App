@@ -1437,3 +1437,27 @@ button:not(.icon-only),a[role="button"] { -webkit-tap-highlight-color:transparen
 @media(prefers-reduced-motion:reduce) {
   html:focus-within { scroll-behavior:auto!important; }
 }
+
+
+/* Phase 5.41 — direct app entry, Midnight Aurora liquid glass refinement */
+.pvt-brand-lockup{display:flex;align-items:center;gap:11px;min-width:0}
+.pvt-brand-logo{width:39px;height:39px;flex:0 0 39px;border-radius:13px;filter:drop-shadow(0 5px 13px rgba(139,92,246,.28))}
+.pvt-brand-caption{font-size:9px;letter-spacing:.16em;font-weight:800;color:#A9A1BB;white-space:nowrap}
+#main-app>header{background:rgba(16,16,28,.76)!important;border-bottom:1px solid rgba(196,165,255,.18)!important;backdrop-filter:blur(26px) saturate(165%);-webkit-backdrop-filter:blur(26px) saturate(165%)}
+#main-app>.app-tab{animation:pvtTabEnter .42s cubic-bezier(.2,.75,.25,1) both}
+@keyframes pvtTabEnter{from{opacity:0;transform:translate3d(0,10px,0) scale(.995)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.soft-card,.pink-card,.chat-glass-card,.social-panel,.chat-inbox-panel,.chat-message-bubble{backdrop-filter:blur(22px) saturate(155%);-webkit-backdrop-filter:blur(22px) saturate(155%)}
+.soft-card,.pink-card{border-color:rgba(196,165,255,.24)!important;box-shadow:0 16px 42px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.07)!important}
+button,.bnav-btn,.chat-primary-btn,.social-primary,.chat-secondary-btn{position:relative;isolation:isolate;overflow:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),filter .22s ease,box-shadow .22s ease,border-color .22s ease}
+button:active,.bnav-btn:active{transform:scale(.965)}
+button:focus-visible,.bnav-btn:focus-visible{outline:2px solid #C4A5FF!important;outline-offset:3px!important}
+.pvt-ripple{position:absolute;z-index:3;width:12px;height:12px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.48) 0%,rgba(196,165,255,.26) 48%,rgba(139,92,246,0) 72%);transform:translate(-50%,-50%) scale(0);animation:pvtRipple .62s cubic-bezier(.15,.65,.25,1) forwards}
+@keyframes pvtRipple{to{transform:translate(-50%,-50%) scale(19);opacity:0}}
+.chat-primary-btn,.social-primary,.chat-secondary-btn{border:1px solid rgba(196,165,255,.32)!important;background:linear-gradient(125deg,#9B70FF 0%,#7544D5 52%,#5D3BB2 100%)!important;color:#fff!important;box-shadow:0 9px 25px rgba(111,72,205,.27),inset 0 1px rgba(255,255,255,.22)!important}
+.chat-secondary-btn{background:linear-gradient(125deg,rgba(139,92,246,.22),rgba(52,40,74,.78))!important;color:#EDE5FF!important}
+#bottom-nav{background:rgba(16,16,28,.78)!important;border-top:1px solid rgba(196,165,255,.2)!important;backdrop-filter:blur(28px) saturate(170%);-webkit-backdrop-filter:blur(28px) saturate(170%)}
+.bnav-btn.active{color:#E3D5FF!important;background:linear-gradient(135deg,rgba(139,92,246,.24),rgba(196,165,255,.10))!important;border-color:rgba(196,165,255,.2)!important;box-shadow:0 5px 18px rgba(139,92,246,.13),inset 0 1px rgba(255,255,255,.09)!important}
+.chat-glass-card,.social-panel{background:linear-gradient(145deg,rgba(38,31,59,.86),rgba(24,21,40,.84))!important;border:1px solid rgba(196,165,255,.2)!important;box-shadow:0 16px 38px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.05)!important}
+@media(hover:hover) and (pointer:fine){button:hover,.bnav-btn:hover{filter:brightness(1.09);box-shadow:0 8px 24px rgba(139,92,246,.16)}}
+@media(max-width:380px){.pvt-brand-caption{display:none}.pvt-brand-logo{width:35px;height:35px;flex-basis:35px}}
+@media(prefers-reduced-motion:reduce){#main-app>.app-tab{animation:none!important}.pvt-ripple{display:none!important}}
