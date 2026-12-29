@@ -37,7 +37,7 @@
     el.textContent=message; el.classList.toggle('error',error); el.classList.remove('hidden');
     clearTimeout(notice.timer); notice.timer=setTimeout(()=>el.classList.add('hidden'),4500);
   }
-  function showAuth(){$('social-auth')?.classList.remove('hidden');$('social-workspace')?.classList.add('hidden');$('social-profile-card')?.classList.add('hidden');$('social-profile-auth')?.classList.remove('hidden');}
+  function showAuth(){$('social-auth')?.classList.remove('hidden');$('social-workspace')?.classList.add('hidden');$('social-profile-card')?.classList.add('hidden');$('social-profile-auth')?.classList.remove('hidden');const badge=$('social-activity-badge');if(badge){badge.textContent='0';badge.classList.add('hidden');}}
   function showWorkspace(){$('social-auth')?.classList.add('hidden');$('social-workspace')?.classList.remove('hidden');$('social-profile-card')?.classList.remove('hidden');$('social-profile-auth')?.classList.add('hidden');}
   async function refreshActivityBadge(){
     if(!user)return;
@@ -50,7 +50,7 @@
     out.innerHTML='<p class="social-empty">Loading activity…</p>';
     const {data,error}=await client.rpc('list_social_notifications');
     if(error){out.innerHTML='<p class="social-empty">Activity load nahi hui. Dobara try karo.</p>';return;}
-    const labels={follow:'started following you',follow_request:'requested to follow you',like:'liked your post',comment:'commented on your post',comment_reply:'replied to a comment',story_reaction:'reacted to your story'};
+    const labels={follow:'started following you',follow_request:'requested to follow you',follow_accepted:'accepted your follow request',friend_request:'sent you a friend request',like:'liked your post',comment:'commented on your post',comment_reply:'replied to a comment',story_reaction:'reacted to your story'};
     if(!data?.length){out.innerHTML='<p class="social-empty">No activity yet.</p>';return;}
     out.innerHTML=data.map(n=>'<article class="social-user-row"><img src="'+safe(n.actor_avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(n.actor_display_name||'Pvt App member')+'</strong><span>@'+safe(n.actor_username||'member')+' '+safe(labels[n.kind]||'interacted with you')+'</span><small>'+safe(new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(n.created_at)))+'</small></div>'+(n.actor_username?'<button type="button" class="social-action secondary" data-open-profile="'+safe(n.actor_username)+'">View</button>':'')+(!n.read_at?'<span class="social-presence-dot is-online" aria-label="Unread"></span>':'')+'</article>').join('');
     await client.rpc('mark_social_notifications_read');
