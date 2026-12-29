@@ -104,21 +104,31 @@
         <section id="chat-auth" class="chat-glass-card p-5 space-y-4">
           <div class="chat-auth-mark"><i class="fa-solid fa-lock"></i></div>
           <div class="text-center"><h3 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Welcome to your chat</h3><p class="text-xs text-[#AAA2BD] mt-1">Sign in or create an account to continue.</p></div>
-          <form id="chat-signin-form" class="space-y-3" data-mode="signin">
-            <label class="chat-label">Email<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com" class="chat-input"></label>
-            <label class="chat-label">Password<input name="password" type="password" autocomplete="current-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label>
-            <button type="submit" class="chat-primary-btn w-full">Sign in <i class="fa-solid fa-arrow-right ml-1"></i></button>
+          <div id="chat-auth-feedback" class="chat-auth-feedback hidden" role="status" aria-live="polite"></div>
+          <form id="chat-signin-form" class="chat-auth-form space-y-3" data-mode="signin" novalidate>
+            <label class="chat-label">Email address<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" placeholder="you@example.com" class="chat-input"></label>
+            <label class="chat-label">Password<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72" class="chat-input" placeholder="Enter your password"></label>
+            <button type="submit" class="chat-primary-btn w-full"><span>Sign in</span><i class="fa-solid fa-arrow-right ml-1"></i></button>
             <button id="chat-forgot-password" type="button" class="chat-forgot-btn">Forgot password?</button>
-            <p class="text-center text-xs text-[#AAA2BD]">New here? <button id="chat-show-signup" type="button" class="font-bold underline">Create account</button></p>
+            <p class="text-center text-xs text-[#AAA2BD]">New to Pvt App? <button id="chat-show-signup" type="button" class="font-bold underline">Create account</button></p>
           </form>
-          <form id="chat-recovery-form" class="hidden space-y-3" data-mode="recovery"><p class="text-center text-xs text-[#AAA2BD]">Choose a new password for your account.</p><label class="chat-label">New password<input name="password" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label><label class="chat-label">Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="Re-enter new password"></label><button type="submit" class="chat-primary-btn w-full">Update password</button><button id="chat-recovery-back" type="button" class="chat-quiet-btn w-full">Back to sign in</button></form>
-          <form id="chat-signup-form" class="hidden space-y-3" data-mode="signup">
-            <label class="chat-label">Email<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com" class="chat-input"></label>
-            <label class="chat-label">Password<input name="password" type="password" autocomplete="new-password" required minlength="8" class="chat-input" placeholder="At least 8 characters"></label>
-            <button type="submit" class="chat-primary-btn w-full">Create account <i class="fa-solid fa-sparkles ml-1"></i></button>
-            <p class="text-center text-xs text-[#AAA2BD]">Already registered? <button id="chat-show-signin" type="button" class="font-bold underline">Sign in</button></p>
+          <form id="chat-recovery-form" class="hidden chat-auth-form space-y-3" data-mode="recovery" novalidate>
+            <p class="text-center text-xs text-[#AAA2BD]">Choose a new password for your account.</p>
+            <label class="chat-label">New password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72" class="chat-input" placeholder="At least 8 characters"></label>
+            <label class="chat-label">Confirm password<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72" class="chat-input" placeholder="Enter it again"></label>
+            <button type="submit" class="chat-primary-btn w-full">Save new password</button>
+            <button id="chat-recovery-back" type="button" class="chat-quiet-btn w-full">Back to sign in</button>
           </form>
-          <p class="chat-footnote"><i class="fa-solid fa-shield-halved mr-1"></i> Your chat is separate from your local diary and gallery.</p>
+          <form id="chat-signup-form" class="hidden chat-auth-form space-y-3" data-mode="signup" novalidate>
+            <label class="chat-label">Your name<input name="displayName" type="text" autocomplete="name" required minlength="2" maxlength="40" class="chat-input" placeholder="What should we call you?"></label>
+            <label class="chat-label">Email address<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" placeholder="you@example.com" class="chat-input"></label>
+            <label class="chat-label">Password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72" class="chat-input" placeholder="At least 8 characters"></label>
+            <label class="chat-label">Confirm password<input name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72" class="chat-input" placeholder="Enter it again"></label>
+            <button type="submit" class="chat-primary-btn w-full"><span>Create account</span><i class="fa-solid fa-arrow-right ml-1"></i></button>
+            <p class="text-center text-xs text-[#AAA2BD]">Already have an account? <button id="chat-show-signin" type="button" class="font-bold underline">Sign in</button></p>
+          </form>
+          <button id="chat-resend-confirmation" type="button" class="chat-resend-confirmation hidden">Resend confirmation email</button>
+          <p class="chat-footnote"><i class="fa-solid fa-shield-halved mr-1"></i> Your account and conversations stay protected by sign-in.</p>
         </section>
 
         <section id="chat-room-panel" class="hidden space-y-3">
