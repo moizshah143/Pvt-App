@@ -970,6 +970,7 @@
     const previousBottom=messagesEl.scrollHeight-messagesEl.scrollTop-messagesEl.clientHeight;
     const nearBottom=previousBottom<100;
     await Promise.all(roomMessages.map(async msg=>{if(msg.encryption_version===1){try{msg.displayBody=await decryptRoomMessage(msg);msg.decryptFailed=false;}catch(error){msg.displayBody='';msg.decryptFailed=true;}}else msg.displayBody=msg.body||'';}));
+    const attachmentByMessage=new Map(roomAttachments.map(item=>[item.message_id,item]));
     const media=await Promise.all(roomMessages.map(async msg=>{
       const remaining=msg.expires_at?Math.max(1,Math.min(3600,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):3600;
       const attachment=attachmentByMessage.get(msg.id)||null;
@@ -981,7 +982,6 @@
       };
     }));
     const mediaById=new Map(media.map(item=>[item.id,item]));
-    const attachmentByMessage=new Map(roomAttachments.map(item=>[item.message_id,item]));
     const bookmarkIds=new Set(roomBookmarks.map(item=>item.message_id));
     const reactionsByMessage=new Map();
     roomReactions.forEach(item=>{const list=reactionsByMessage.get(item.message_id)||[];list.push(item);reactionsByMessage.set(item.message_id,list);});
