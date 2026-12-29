@@ -131,19 +131,16 @@ Deno.serve(async (req: Request) => {
     });
     const vipRecipientSet = new Set(eligibleRecipients.filter(id => vipSet.has(id)));
     if (!eligibleRecipients.length) return reply({ ok: true, sent: 0, attempted: 0 });
-    if (vipRecipientSet.size && notificationKind !== 'friend') {
-      title = '★ VIP · ' + title;
-      body = 'VIP contact sent you ' + (notificationKind === 'group' ? 'a group message' : 'a message');
-      tag = 'vip-' + tag;
-    }
     const { data: subscriptions, error: subscriptionError } = await admin.from('push_subscriptions')
       .select('user_id,endpoint,p256dh,auth').in('user_id', eligibleRecipients);
     if (subscriptionError) throw subscriptionError;
 
-    const results = await Promise.allSettled((subscriptions || []).map(async (sub: { endpoint: string; p256dh: string; auth: string }) => {
+    const results = await Promise.allSettled((subscriptions || []).map(async (sub: { user_id: string; endpoint: string; p256dh: string; auth: string }) => {
       const subscription = { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } };
+      const vip = vipRecipientSet.has(sub.user_id) && notificationKind !== 'friend';
+      const payload = { title: vip ? '★ VIP · ' + title : title, body: vip ? 'VIP contact sent you ' + (notificationKind === 'group' ? 'a group message' : 'a message') : body, url, tag: vip ? 'vip-' + tag : tag };
       try {
-        await webpush.sendNotification(subscription, JSON.stringify({ title, body, url, tag }), { TTL: 90 });
+        await webpush.sendNotification(subscription, JSON.stringify(payload), { TTL: 90 });
         return true;
       } catch (error) {
         const statusCode = (error as { statusCode?: number })?.statusCode;
