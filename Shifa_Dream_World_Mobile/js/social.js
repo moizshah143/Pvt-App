@@ -108,19 +108,26 @@
       const people=peopleData||[];
       if(!people.length){out.innerHTML='<p class="social-empty">Koi user nahi mila. Username dobara check karo.</p>';return;}
       const ids=people.map(p=>p.user_id);
-      const [requests,friends]=await Promise.all([
-        client.from('friend_requests').select('sender_id,receiver_id,status').eq('status','pending').or('sender_id.in.('+ids.join(',')+'),receiver_id.in.('+ids.join(',')+')'),
-        client.from('friendships').select('user_low,user_high').or('user_low.in.('+ids.join(',')+'),user_high.in.('+ids.join(',')+')')
+      const [requests,friends,privacyResult,followResult]=await Promise.all([
+        client.from('friend_requests').select('id,sender_id,receiver_id,status').eq('status','pending').or('sender_id.in.('+ids.join(',')+'),receiver_id.in.('+ids.join(',')+')'),
+        client.from('friendships').select('user_low,user_high').or('user_low.in.('+ids.join(',')+'),user_high.in.('+ids.join(',')+')'),
+        client.from('profiles').select('user_id,is_private').in('user_id',ids),
+        client.from('social_follows').select('follower_id,following_id').eq('follower_id',user.id).in('following_id',ids)
       ]);
+      const privacyMap=new Map((privacyResult.data||[]).map(row=>[row.user_id,row.is_private]));
+      const followed=new Set((followResult.data||[]).map(row=>row.following_id));
       const markup=people.map(p=>{
         const req=(requests.data||[]).find(r=>(r.sender_id===user.id&&r.receiver_id===p.user_id)||(r.receiver_id===user.id&&r.sender_id===p.user_id));
         const friend=(friends.data||[]).some(f=>(f.user_low===user.id&&f.user_high===p.user_id)||(f.user_high===user.id&&f.user_low===p.user_id));
-        const action=friend?'<span class="social-action secondary">Friends ✓</span>':req?.status==='pending'?(req.sender_id===user.id?'<span class="social-action secondary">Requested</span>':'<button class="social-action" data-accept="'+safe(req.id)+'">Accept</button>'):'<button class="social-action" data-add="'+safe(p.username)+'">Add friend</button>';
+        const isPublic=privacyMap.get(p.user_id)===false;
+        const action=friend?'<span class="social-action secondary">Friends ✓</span>':followed.has(p.user_id)?'<button class="social-action secondary" data-unfollow="'+safe(p.user_id)+'">Following</button>':req?.status==='pending'?(req.sender_id===user.id?'<span class="social-action secondary">Requested</span>':'<button class="social-action" data-accept="'+safe(req.id)+'">Accept</button>'):isPublic?'<button class="social-action" data-follow="'+safe(p.user_id)+'">Follow</button>':'<button class="social-action" data-add="'+safe(p.username)+'">Add friend</button>';
         return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username)+'</span></div>'+action+'<button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>';
       }).join('');
       out.innerHTML=markup;
     }catch(error){out.innerHTML='<p class="social-empty">Search error: '+safe(error.message)+'</p>';}
   }
+  async function followUser(id){try{const {error}=await client.from('social_follows').insert({follower_id:user.id,following_id:id});if(error)throw error;notice('Following!');await searchUsers();await loadProfile();}catch(error){notice(error.message||'Follow nahi ho saka.',true);}}
+  async function unfollowUser(id){if(!confirm('Unfollow this account?'))return;try{const {error}=await client.from('social_follows').delete().eq('follower_id',user.id).eq('following_id',id);if(error)throw error;notice('Unfollowed.');await searchUsers();await loadProfile();}catch(error){notice(error.message||'Unfollow nahi ho saka.',true);}}
   async function sendRequest(username){
     try{const {error}=await client.rpc('send_friend_request',{p_username:username});if(error)throw error;window.pvtPush?.send('friend_request',{recipient_username:username});notice('Friend request send ho gayi.');await searchUsers();}
     catch(error){notice(error.message||'Request send nahi hui.',true);}
@@ -270,6 +277,8 @@
     $('social-signout').addEventListener('click',async()=>{await client.auth.signOut();notice('Sign out ho gaye.');});
     document.addEventListener('click',e=>{
       const add=e.target.closest('[data-add]');if(add)sendRequest(add.dataset.add);
+      const follow=e.target.closest('[data-follow]');if(follow)followUser(follow.dataset.follow);
+      const unfollow=e.target.closest('[data-unfollow]');if(unfollow)unfollowUser(unfollow.dataset.unfollow);
       const accept=e.target.closest('[data-accept]');if(accept)acceptRequest(accept.dataset.accept);
       const reject=e.target.closest('[data-reject]');if(reject)rejectRequest(reject.dataset.reject);
       const chatFriend=e.target.closest('[data-chat-friend]');if(chatFriend)window.dispatchEvent(new CustomEvent('pvt:open-friend-chat',{detail:{userId:chatFriend.dataset.chatFriend,name:chatFriend.dataset.chatName||'Friend'}}));
