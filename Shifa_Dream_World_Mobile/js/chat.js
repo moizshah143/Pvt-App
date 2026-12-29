@@ -2241,6 +2241,7 @@
       setAuthMode('recovery');setAuthFeedback('Choose a new password for your account.'); return;
     }
     if(!user){authBootstrapUserId=null;activeRoom=null;roomList=[];stopPrivacyPresence();showAuth();setAuthMode('signin');setStatus('Sign in to open your private chat');return;}
+    if(authBootstrapUserId===user.id&&!roomPanel?.classList.contains('hidden'))return;
     showApp();
     try{
       if(await beginMfaGate())return;
@@ -2251,7 +2252,8 @@
       await loadRooms();
       const requestedRoom=new URLSearchParams(location.search).get('room');
       if(requestedRoom && roomList.some(room=>room.id===requestedRoom)) await openRoom(requestedRoom);
-    }catch(error){notify(error.message,true);}
+      authBootstrapUserId=user.id;
+    }catch(error){authBootstrapUserId=null;notify(error.message,true);}
   }
   function init() {
     window.addEventListener('online',()=>{setStatus('Back online · syncing queued messages…');flushOfflineTextQueue();});
