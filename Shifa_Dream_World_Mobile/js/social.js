@@ -81,7 +81,7 @@
         const req=(requests.data||[]).find(r=>(r.sender_id===user.id&&r.receiver_id===p.user_id)||(r.receiver_id===user.id&&r.sender_id===p.user_id));
         const friend=(friends.data||[]).some(f=>(f.user_low===user.id&&f.user_high===p.user_id)||(f.user_high===user.id&&f.user_low===p.user_id));
         const action=friend?'<span class="social-action secondary">Friends ✓</span>':req?.status==='pending'?(req.sender_id===user.id?'<span class="social-action secondary">Requested</span>':'<button class="social-action" data-accept="'+safe(req.id)+'">Accept</button>'):'<button class="social-action" data-add="'+safe(p.username)+'">Add friend</button>';
-        return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username)+'</span></div>'+action+'<button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>';
+        return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username)+'</span></div>'+action+'<button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>';
       }).join('');
       out.innerHTML=markup;
     }catch(error){out.innerHTML='<p class="social-empty">Search error: '+safe(error.message)+'</p>';}
@@ -108,7 +108,7 @@
       const ids=data.map(r=>r.sender_id);
       const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
       if(profileError)throw profileError;
-      out.innerHTML=data.map(r=>{const p=people.find(x=>x.user_id===r.sender_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-accept="'+safe(r.id)+'">Accept</button><button class="social-action danger" data-reject="'+safe(r.id)+'">Decline</button></article>';}).join('');
+      out.innerHTML=data.map(r=>{const p=people.find(x=>x.user_id===r.sender_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-accept="'+safe(r.id)+'">Accept</button><button class="social-action danger" data-reject="'+safe(r.id)+'">Decline</button></article>';}).join('');
     }catch(error){out.innerHTML='<p class="social-empty">Requests load nahi huin: '+safe(error.message)+'</p>';}
   }
   async function loadFriends(){
@@ -120,7 +120,7 @@
       const ids=data.map(f=>f.user_low===user.id?f.user_high:f.user_low);
       const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
       if(profileError)throw profileError;
-      out.innerHTML=people.map(p=>'<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-chat-friend="'+safe(p.user_id)+'" data-chat-name="'+safe(p.display_name||p.username||'Friend')+'"><i class="fa-solid fa-message"></i> Chat</button><button class="social-action secondary" data-remove="'+safe(p.user_id)+'">Remove</button><button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>').join('');
+      out.innerHTML=people.map(p=>'<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-chat-friend="'+safe(p.user_id)+'" data-chat-name="'+safe(p.display_name||p.username||'Friend')+'"><i class="fa-solid fa-message"></i> Chat</button><button class="social-action secondary" data-remove="'+safe(p.user_id)+'">Remove</button><button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>').join('');
     }catch(error){out.innerHTML='<p class="social-empty">Friends load nahi huay: '+safe(error.message)+'</p>';}
   }
   async function reportUser(id){
@@ -150,7 +150,7 @@
     if(!data?.length){out.innerHTML='<p class="social-empty">Aapki blocked list empty hai.</p>';return;}
     const ids=data.map(x=>x.blocked_id);
     const {data:profiles}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
-    out.innerHTML=data.map(x=>{const p=(profiles||[]).find(y=>y.user_id===x.blocked_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button type="button" class="social-action" data-unblock-user="'+safe(x.blocked_id)+'">Unblock</button></article>';}).join('');
+    out.innerHTML=data.map(x=>{const p=(profiles||[]).find(y=>y.user_id===x.blocked_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button type="button" class="social-action" data-unblock-user="'+safe(x.blocked_id)+'">Unblock</button></article>';}).join('');
   }
   async function removeFriend(id){
     if(!confirm('Is friend ko remove karna hai?'))return;
