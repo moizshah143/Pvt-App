@@ -1640,3 +1640,90 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
   ::view-transition-group(pvt-active-nav),
   ::view-transition-group(pvt-header-title) { animation:none!important; }
 }
+
+
+/* Phase 5.49 — social DM-inspired conversation refresh (Pvt App original styling). */
+#tab-chat .chat-heading{align-items:center;margin-bottom:2px}
+#tab-chat .chat-heading h2{letter-spacing:-.045em}
+#tab-chat #chat-room-panel{gap:12px}
+#tab-chat #chat-user-bar{border-radius:18px;background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(240,165,213,.07));border:1px solid rgba(196,165,255,.16)}
+#tab-chat #chat-conversation{
+  padding:0!important;overflow:hidden;border-radius:24px;
+  border:1px solid rgba(196,165,255,.18);
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(139,92,246,.16),transparent 42%),
+    radial-gradient(ellipse at 95% 75%,rgba(240,165,213,.08),transparent 38%),
+    #11101d;
+  box-shadow:0 22px 65px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.035);
+  min-height:min(74vh,780px)
+}
+#tab-chat .chat-conversation-head{
+  position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:10px;
+  padding:13px 14px;background:rgba(17,16,29,.88);
+  border-bottom:1px solid rgba(196,165,255,.13);
+  backdrop-filter:blur(22px) saturate(155%);-webkit-backdrop-filter:blur(22px) saturate(155%)
+}
+#tab-chat .chat-conversation-head>div:nth-child(2){width:42px;height:42px;flex:0 0 42px;border:1px solid rgba(240,165,213,.35);box-shadow:0 0 0 3px rgba(139,92,246,.12),0 5px 20px rgba(139,92,246,.18)}
+#tab-chat #chat-conversation-title{font-size:13px;letter-spacing:-.01em}
+#tab-chat #chat-presence{font-size:10px;color:#9fdfc9!important;margin-top:3px}
+#tab-chat .chat-conversation-head .chat-clear-btn{width:34px;height:34px;min-width:34px;border-radius:50%;background:rgba(255,255,255,.045);border:1px solid rgba(196,165,255,.13);color:#e9ddff}
+#tab-chat .chat-conversation-head .chat-lock-tag{display:none}
+#tab-chat .chat-messages{
+  min-height:300px;max-height:min(58vh,620px);padding:18px 13px 22px;gap:11px;
+  background-image:radial-gradient(rgba(196,165,255,.055) .7px,transparent .7px);
+  background-size:18px 18px;overscroll-behavior:contain
+}
+#tab-chat .chat-day-divider{margin:12px auto 16px}
+#tab-chat .chat-day-divider span{padding:6px 11px;border:1px solid rgba(196,165,255,.13);border-radius:30px;background:rgba(255,255,255,.045);color:#b8accd;font-size:9px;letter-spacing:.08em}
+#tab-chat .chat-message{max-width:84%;margin:2px 0;animation:pvtMessageArrive .22s cubic-bezier(.2,.8,.2,1) both}
+#tab-chat .chat-message.mine{align-self:flex-end}
+#tab-chat .chat-message.theirs{align-self:flex-start}
+#tab-chat .chat-bubble{padding:11px 14px;border-radius:20px;box-shadow:0 5px 18px rgba(0,0,0,.13);line-height:1.48}
+#tab-chat .chat-message.mine .chat-bubble{
+  color:#fff;background:linear-gradient(135deg,#7545dc 0%,#9b50ce 55%,#d66da9 115%);
+  border:1px solid rgba(255,255,255,.18);border-bottom-right-radius:7px;
+  box-shadow:0 7px 22px rgba(139,92,246,.2),inset 0 1px rgba(255,255,255,.16)
+}
+#tab-chat .chat-message.theirs .chat-bubble{
+  color:#f4efff;background:linear-gradient(145deg,rgba(52,43,75,.96),rgba(37,32,54,.96));
+  border:1px solid rgba(196,165,255,.14);border-bottom-left-radius:7px
+}
+#tab-chat .chat-bubble-text{font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+#tab-chat .chat-message-meta{padding:4px 5px 0;color:#9c91b3;font-size:9px}
+#tab-chat .chat-receipt{color:#c9a8ff}
+#tab-chat .chat-typing{padding:5px 14px;color:#b8a5d8;font-size:10px}
+#tab-chat .chat-status{padding:5px 10px;color:#8f849f;font-size:9px;text-align:center}
+#tab-chat .chat-composer{
+  position:sticky;bottom:0;z-index:7;display:flex;align-items:center;gap:7px;
+  margin:8px 10px 10px;padding:7px 8px;border-radius:28px;
+  border:1px solid rgba(196,165,255,.2);
+  background:rgba(39,32,58,.88);box-shadow:0 10px 32px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.055);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)
+}
+#tab-chat .chat-composer .chat-attach-btn,#tab-chat .chat-composer .chat-voice-record{width:34px;height:34px;min-width:34px;display:grid;place-items:center;border-radius:50%;color:#d6c2ff;background:rgba(139,92,246,.13);border:1px solid rgba(196,165,255,.12)}
+#tab-chat #chat-message-input{
+  min-width:0;min-height:36px;max-height:112px;flex:1;padding:9px 5px;
+  border:0!important;outline:none!important;resize:none;background:transparent!important;
+  color:#fff!important;font-size:13px;box-shadow:none!important
+}
+#tab-chat #chat-message-input::placeholder{color:#a99dbb}
+#tab-chat #chat-send-btn{width:37px;height:37px;min-width:37px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#8755ed,#d46aa9);box-shadow:0 5px 16px rgba(139,92,246,.28)}
+#tab-chat .chat-composer .chat-send-btn:active{transform:scale(.92)}
+#tab-chat .chat-reply-preview,#tab-chat .chat-image-preview-wrap,#tab-chat .chat-voice-preview-wrap{border:1px solid rgba(196,165,255,.17);border-radius:18px;background:rgba(35,29,52,.92)}
+#tab-chat .chat-reaction-chip{border-radius:20px;background:rgba(42,34,62,.92);border:1px solid rgba(196,165,255,.18)}
+#tab-chat .chat-reaction-chip.active{background:rgba(139,92,246,.25);border-color:#9b75ef}
+#tab-chat .chat-pin-banner,#tab-chat .chat-thread-banner{margin:8px 12px;border-radius:14px;background:rgba(139,92,246,.12);border:1px solid rgba(196,165,255,.16)}
+#tab-chat .chat-footnote{color:#827992;font-size:9px}
+@media(max-width:520px){
+  #tab-chat #chat-conversation{margin-left:-2px;margin-right:-2px;border-radius:21px;min-height:72vh}
+  #tab-chat .chat-conversation-head{gap:7px;padding:11px 9px}
+  #tab-chat .chat-conversation-head .chat-clear-btn{width:31px;height:31px;min-width:31px}
+  #tab-chat .chat-message{max-width:88%}
+  #tab-chat .chat-messages{padding:14px 10px 18px;max-height:56vh}
+  #tab-chat .chat-composer{gap:5px;margin:6px 7px 8px;padding:6px}
+  #tab-chat .chat-composer .chat-attach-btn,#tab-chat .chat-composer .chat-voice-record{width:31px;height:31px;min-width:31px}
+  #tab-chat #chat-schedule-message{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #tab-chat .chat-message{animation:none!important}
+}
