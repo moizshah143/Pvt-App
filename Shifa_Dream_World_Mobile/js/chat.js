@@ -31,6 +31,7 @@
   let activeThreadId = null;
   let selectedMessageIds = new Set();
   let senderProfiles = new Map();
+  let groupMemberRoles = new Map();
   let sending = false;
   let searchTerm = '';
   let searchFilter = 'all';
@@ -351,8 +352,10 @@
     if(profileError) throw profileError;
     const owner=activeRoom.role==='owner';
     const manager=owner||activeRoom.role==='admin';
-    const {data:rolePermissions}=await client.from('chat_group_role_permissions').select('admin_remove_members').eq('room_id',activeRoom.id).maybeSingle();
+    groupMemberRoles=new Map((data||[]).map(m=>[m.user_id,m.role]));
+    const {data:rolePermissions}=await client.from('chat_group_role_permissions').select('admin_remove_members,admin_moderate_messages').eq('room_id',activeRoom.id).maybeSingle();
     const canRemove=owner||(activeRoom.role==='admin'&&!!rolePermissions?.admin_remove_members);
+    activeRoom.canModerateMessages=owner||(activeRoom.role==='admin'&&!!rolePermissions?.admin_moderate_messages);
     $('chat-group-members').innerHTML=(data||[]).map(m=>{
       const p=(profiles||[]).find(x=>x.user_id===m.user_id)||{};
       const remove=canRemove&&m.user_id!==user.id&&m.role!=='owner'?'<button type="button" class="chat-group-remove" data-group-remove="'+safe(m.user_id)+'">Remove</button>':'';
@@ -475,12 +478,12 @@
     const manager=['owner','admin'].includes(activeRoom.role);
     const permissionBox=$('chat-group-permissions');
     if(permissionBox){
-      const {data:permissionRow}=await client.from('chat_group_role_permissions').select('admin_manage_settings,admin_manage_invites,admin_approve_requests,admin_remove_members').eq('room_id',activeRoom.id).maybeSingle();
-      const permissions=Object.assign({admin_manage_settings:true,admin_manage_invites:true,admin_approve_requests:true,admin_remove_members:false},permissionRow||{});
+      const {data:permissionRow}=await client.from('chat_group_role_permissions').select('admin_manage_settings,admin_manage_invites,admin_approve_requests,admin_remove_members,admin_moderate_messages').eq('room_id',activeRoom.id).maybeSingle();
+      const permissions=Object.assign({admin_manage_settings:true,admin_manage_invites:true,admin_approve_requests:true,admin_remove_members:false,admin_moderate_messages:true},permissionRow||{});
       if(activeRoom.role==='owner'){
-        permissionBox.innerHTML='<strong class="chat-admin-section-title">Admin permissions</strong><label><input type="checkbox" data-admin-permission="admin_manage_settings" '+(permissions.admin_manage_settings?'checked':'')+'> Manage group settings</label><label><input type="checkbox" data-admin-permission="admin_manage_invites" '+(permissions.admin_manage_invites?'checked':'')+'> Create and manage invites</label><label><input type="checkbox" data-admin-permission="admin_approve_requests" '+(permissions.admin_approve_requests?'checked':'')+'> Approve join requests</label><label><input type="checkbox" data-admin-permission="admin_remove_members" '+(permissions.admin_remove_members?'checked':'')+'> Remove members</label><button type="button" id="chat-group-permissions-save" class="chat-secondary-btn">Save admin permissions</button>';
+        permissionBox.innerHTML='<strong class="chat-admin-section-title">Admin permissions</strong><label><input type="checkbox" data-admin-permission="admin_manage_settings" '+(permissions.admin_manage_settings?'checked':'')+'> Manage group settings</label><label><input type="checkbox" data-admin-permission="admin_manage_invites" '+(permissions.admin_manage_invites?'checked':'')+'> Create and manage invites</label><label><input type="checkbox" data-admin-permission="admin_approve_requests" '+(permissions.admin_approve_requests?'checked':'')+'> Approve join requests</label><label><input type="checkbox" data-admin-permission="admin_remove_members" '+(permissions.admin_remove_members?'checked':'')+'> Remove members</label><label><input type="checkbox" data-admin-permission="admin_moderate_messages" '+(permissions.admin_moderate_messages?'checked':'')+'> Remove members’ messages</label><button type="button" id="chat-group-permissions-save" class="chat-secondary-btn">Save admin permissions</button>';
       }else if(activeRoom.role==='admin'){
-        const allowed=[];if(permissions.admin_manage_settings)allowed.push('Group settings');if(permissions.admin_manage_invites)allowed.push('Invites');if(permissions.admin_approve_requests)allowed.push('Join approvals');if(permissions.admin_remove_members)allowed.push('Remove members');
+        const allowed=[];if(permissions.admin_manage_settings)allowed.push('Group settings');if(permissions.admin_manage_invites)allowed.push('Invites');if(permissions.admin_approve_requests)allowed.push('Join approvals');if(permissions.admin_remove_members)allowed.push('Remove members');if(permissions.admin_moderate_messages)allowed.push('Moderate messages');
         permissionBox.innerHTML='<strong class="chat-admin-section-title">Your admin permissions</strong><p class="chat-admin-muted">'+(allowed.length?allowed.join(' · '):'No extra admin permissions are currently enabled.')+'</p>';
       }else permissionBox.innerHTML='';
     }
@@ -494,6 +497,15 @@
         const ids=rows.map(x=>x.user_id);
         const {data:profiles}=ids.length?await client.from('profiles').select('user_id,display_name,username').in('user_id',ids):{data:[]};
         requestBox.innerHTML=rows.length?'<strong class="chat-admin-section-title">Pending join requests</strong>'+rows.map(x=>{const p=(profiles||[]).find(y=>y.user_id===x.user_id)||{};return '<div class="chat-admin-request"><span>'+safe(p.display_name||p.username||'New member')+' <small>@'+safe(p.username||'member')+'</small></span><button data-join-approve="'+safe(x.id)+'">Approve</button><button data-join-reject="'+safe(x.id)+'">Decline</button></div>';}).join(''):'<p class="chat-admin-muted">No pending join requests.</p>';
+      }
+    }
+    const moderationBox=$('chat-group-moderation-log');
+    if(moderationBox){
+      if(!manager){moderationBox.innerHTML='';}
+      else{
+        const {data:logs,error:logError}=await client.from('chat_group_moderation_logs').select('id,message_sender_id,moderator_id,reason,created_at').eq('room_id',activeRoom.id).order('created_at',{ascending:false}).limit(15);
+        if(logError){console.warn('Moderation log:',logError.message);moderationBox.innerHTML='';}
+        else moderationBox.innerHTML=(logs||[]).length?'<strong class="chat-admin-section-title">Recent moderation activity</strong>'+(logs||[]).map(x=>'<div class="chat-moderation-log"><span>'+safe(x.reason)+'</span><small>'+safe(new Date(x.created_at).toLocaleString())+'</small></div>').join(''):'<p class="chat-admin-muted">No moderation actions yet.</p>';
       }
     }
     const invitesBox=$('chat-group-invites');
@@ -514,7 +526,8 @@
       p_admin_manage_settings:read('admin_manage_settings'),
       p_admin_manage_invites:read('admin_manage_invites'),
       p_admin_approve_requests:read('admin_approve_requests'),
-      p_admin_remove_members:read('admin_remove_members')
+      p_admin_remove_members:read('admin_remove_members'),
+      p_admin_moderate_messages:read('admin_moderate_messages')
     });
     if(error){notify(error.message||'Admin permissions save nahi hui.',true);return;}
     await loadGroupAdminPanel();notify('Admin permissions update ho gayi.');
@@ -1032,6 +1045,9 @@
       const copyButton=!msg.deleted_at&&(msg.displayBody||msg.body)?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
       const undoButton=mine&&!msg.deleted_at&&now-new Date(msg.created_at).getTime()<=10*1000?'<button class="chat-unsend-message" data-unsend="'+safe(msg.id)+'" aria-label="Undo send" title="Undo send"><i class="fa-solid fa-rotate-left"></i></button>':'';
       const deleteButton=mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'';
+      const targetRole=groupMemberRoles.get(msg.sender_id);
+      const canModerate=activeRoom.roomType==='group'&&!mine&&!msg.deleted_at&&activeRoom.canModerateMessages&&(targetRole==='member'||(activeRoom.role==='owner'&&targetRole==='admin'));
+      const moderateButton=canModerate?'<button type="button" class="chat-moderate-message" data-moderate-message="'+safe(msg.id)+'" aria-label="Remove message as moderator" title="Moderate message"><i class="fa-solid fa-shield-halved"></i></button>':'';
       const selectable=mine&&!msg.deleted_at;
       const selected=selectedMessageIds.has(msg.id);
       const selectButton=selectable?'<button type="button" class="chat-select-message '+(selected?'active':'')+'" data-select-message="'+safe(msg.id)+'" aria-label="Select message"><i class="fa-'+(selected?'solid':'regular')+' fa-square-check"></i></button>':'';
@@ -1045,7 +1061,7 @@
         const active=matches.some(item=>item.user_id===user.id);
         return '<button type="button" class="chat-reaction-chip '+(active?'active':'')+'" data-react="'+safe(msg.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'">'+emoji+(matches.length?' <span>'+matches.length+'</span>':'')+'</button>';
       }).join('')+'</div>':'';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton+undoButton+deleteButton+(!msg.deleted_at?'<button type="button" data-remind="'+safe(msg.id)+'" class="chat-remind-message" title="Remind me"><i class="fa-regular fa-bell"></i></button>':'')+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton +undoButton+deleteButton+moderateButton+(!msg.deleted_at?'<button type="button" data-remind="'+safe(msg.id)+'" class="chat-remind-message" title="Remind me"><i class="fa-regular fa-bell"></i></button>':'')+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
@@ -1685,6 +1701,15 @@
     const room=roomList.find(item=>item.id===activeRoom.id); if(room) room.hiddenBefore=membership.hidden_before;
     replyingTo=null;renderReplyComposer();await fetchMessages();notify('Aapki chat history clear ho gayi.');
   }
+  async function moderateGroupMessage(id){
+    if(!activeRoom||activeRoom.roomType!=='group'||!activeRoom.canModerateMessages)return;
+    const reason=(prompt('Reason for removing this group message (minimum 3 characters):')||'').trim();
+    if(reason.length<3){notify('Moderation reason zaroori hai.',true);return;}
+    if(!confirm('Is member ka message group se remove karna hai?'))return;
+    const {error}=await client.rpc('moderate_group_message',{p_message_id:id,p_reason:reason});
+    if(error){notify(error.message||'Message moderate nahi hua.',true);return;}
+    await fetchMessages();await loadGroupAdminPanel();notify('Group message remove ho gaya.');
+  }
   async function deleteMessage(id, undoSend=false) {
     const msg=roomMessages.find(m=>m.id===id);
     if(!msg||msg.sender_id!==user.id)return;
@@ -2253,6 +2278,7 @@
       const remind=e.target.closest('[data-remind]');if(remind){setMessageReminder(remind.dataset.remind);return;}
       const unsend=e.target.closest('[data-unsend]');if(unsend){deleteMessage(unsend.dataset.unsend,true);return;}
       const del=e.target.closest('[data-delete]');if(del){deleteMessage(del.dataset.delete);return;}
+      const moderate=e.target.closest('[data-moderate-message]');if(moderate){moderateGroupMessage(moderate.dataset.moderateMessage);return;}
       const once=e.target.closest('[data-view-once]');if(once){openViewOnceMessage(once.dataset.viewOnce);return;}
       const img=e.target.closest('[data-image-view]');if(img){const src=img.src;const viewer=$('chat-image-viewer');$('chat-image-viewer-img').src=src;viewer.classList.remove('hidden');viewer.classList.remove('is-view-once');}
     });
