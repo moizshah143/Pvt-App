@@ -149,7 +149,7 @@
     const local=$('pvt-call-local-video');if(local&&localStream){local.srcObject=localStream;local.play().catch(()=>{});}
     const button=$('pvt-call-screen-share');
     if(button){button.innerHTML='<i class="fa-solid fa-display"></i><span>Share screen</span>';button.setAttribute('aria-label','Share screen');button.setAttribute('aria-pressed','false');}
-    if(callState==='active')status('Connected');
+    if(callState==='active')setCallUI('active','Connected');
   }
   async function startOutgoing(type='audio'){
     if(callState!=='idle'||!room||room.memberCount!==2)return;
