@@ -32,12 +32,27 @@
   }
   function allowedLaunchTab(tab) { return ['home', 'social', 'chat', 'profile'].includes(tab); }
   let installPrompt = null;
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS && !window.navigator.standalone) {
+    const installButton = $('btn-install-app');
+    if (installButton) {
+      installButton.classList.remove('hidden');
+      installButton.innerHTML = '<i class="fa-solid fa-share-from-square mr-2"></i>Add Pvt App to Home Screen';
+    }
+  }
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault(); installPrompt = event; $('btn-install-app')?.classList.remove('hidden');
   });
   $('btn-install-app')?.addEventListener('click', async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null;
+    if (installPrompt) {
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+      installPrompt = null;
+      return;
+    }
+    if (isIOS) {
+      window.alert('Safari mein Share button dabayein, phir “Add to Home Screen” select karein.');
+    }
   });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));
