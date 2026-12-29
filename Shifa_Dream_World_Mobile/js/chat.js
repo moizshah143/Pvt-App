@@ -1379,6 +1379,21 @@
     await syncRoomMuteButton();notify(data?'Chat unmuted.':'Chat muted.');
   }
 
+
+  function decodeJwtPayload(token){try{const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(decodeURIComponent(Array.from(atob(part),c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join('')));}catch(e){return {};}}
+  async function loadAccountSecurity(){
+    const [factors,session]=await Promise.all([client.auth.mfa.listFactors(),client.auth.getSession()]);if(factors.error)throw factors.error;
+    const verified=[...(factors.data?.totp||[]),...(factors.data?.phone||[])].filter(f=>f.status==='verified');
+    $('chat-mfa-status').textContent=verified.length?'Two-step verification is enabled.':'Two-step verification is not enabled.';
+    $('chat-mfa-enroll')?.classList.toggle('hidden',verified.length>0);$('chat-mfa-remove')?.classList.toggle('hidden',verified.length===0);$('chat-mfa-setup')?.classList.add('hidden');
+    const payload=decodeJwtPayload(session.data?.session?.access_token||'');$('chat-current-session').textContent='This device · '+String(payload.session_id||'Unavailable').slice(0,8)+'…';return verified;
+  }
+  async function startMfaEnrollment(){const {data,error}=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'Pvt App authenticator'});if(error)throw error;pendingEnrollFactorId=data.id;$('chat-mfa-qr').src=data.totp.qr_code;$('chat-mfa-setup').classList.remove('hidden');$('chat-mfa-enroll-code').value='';}
+  async function verifyMfaEnrollment(){const code=$('chat-mfa-enroll-code').value.trim();if(!/^[0-9]{6}$/.test(code))throw new Error('Enter a valid 6-digit code.');const ch=await client.auth.mfa.challenge({factorId:pendingEnrollFactorId});if(ch.error)throw ch.error;const v=await client.auth.mfa.verify({factorId:pendingEnrollFactorId,challengeId:ch.data.id,code});if(v.error)throw v.error;pendingEnrollFactorId=null;await client.auth.refreshSession();await loadAccountSecurity();notify('Two-step verification enabled.');}
+  async function removeMfaFactor(){const f=await client.auth.mfa.listFactors();if(f.error)throw f.error;const factor=[...(f.data?.totp||[])].find(x=>x.status==='verified');if(!factor)throw new Error('No verified authenticator found.');if(!confirm('Turn off two-step verification for this account?'))return;const r=await client.auth.mfa.unenroll({factorId:factor.id});if(r.error)throw r.error;await client.auth.refreshSession();await loadAccountSecurity();notify('Authenticator removed.');}
+  async function signOutOtherDevices(){if(!confirm('Sign out all other devices and browsers? This device will stay signed in.'))return;const {error}=await client.auth.signOut({scope:'others'});if(error)throw error;notify('Other sessions have been signed out.');}
+  async function beginMfaGate(){const f=await client.auth.mfa.listFactors();if(f.error)throw f.error;const factor=[...(f.data?.totp||[])].find(x=>x.status==='verified');if(!factor)return false;const aal=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(aal.error)throw aal.error;if(aal.data?.currentLevel==='aal2')return false;const ch=await client.auth.mfa.challenge({factorId:factor.id});if(ch.error)throw ch.error;pendingMfaFactorId=factor.id;pendingMfaChallengeId=ch.data.id;$('chat-inbox-panel')?.classList.add('hidden');$('chat-notification-settings')?.classList.add('hidden');$('chat-mfa-gate')?.classList.remove('hidden');$('chat-mfa-login-code').value='';$('chat-mfa-gate-status').textContent='';return true;}
+  async function verifyMfaLogin(event){event.preventDefault();const code=$('chat-mfa-login-code').value.trim();if(!/^[0-9]{6}$/.test(code)){notify('Enter a valid 6-digit code.',true);return;}const {error}=await client.auth.mfa.verify({factorId:pendingMfaFactorId,challengeId:pendingMfaChallengeId,code});if(error){$('chat-mfa-gate-status').textContent=error.message;return;}await client.auth.refreshSession();pendingMfaFactorId=null;pendingMfaChallengeId=null;$('chat-mfa-gate').classList.add('hidden');await onSession((await client.auth.getSession()).data.session);}
   async function onSession(session) {
     user=session?.user||null;
     if(passwordRecovery){
@@ -1389,8 +1404,11 @@
     if(!user){stopPrivacyPresence();showAuth();setStatus('Sign in to open your private chat');return;}
     showApp();
     try{
+      if(await beginMfaGate())return;
+      $('chat-mfa-gate')?.classList.add('hidden');
       await loadNotificationSettings();
       await loadPrivacySettings();
+      await loadAccountSecurity();
       await loadRooms();
       const requestedRoom=new URLSearchParams(location.search).get('room');
       if(requestedRoom && roomList.some(room=>room.id===requestedRoom)) await openRoom(requestedRoom);
@@ -1421,6 +1439,13 @@
     $('chat-open-notification-settings')?.addEventListener('click',openNotificationSettings);
     $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
     $('chat-privacy-save')?.addEventListener('click',savePrivacySettings);
+    $('chat-mfa-enroll')?.addEventListener('click',async()=>{try{await startMfaEnrollment();}catch(e){notify(e.message,true);}});
+    $('chat-mfa-verify-enroll')?.addEventListener('click',async()=>{try{await verifyMfaEnrollment();}catch(e){notify(e.message,true);}});
+    $('chat-mfa-cancel-enroll')?.addEventListener('click',async()=>{if(pendingEnrollFactorId){const r=await client.auth.mfa.unenroll({factorId:pendingEnrollFactorId});if(r.error)notify(r.error.message,true);pendingEnrollFactorId=null;}$('chat-mfa-setup')?.classList.add('hidden');});
+    $('chat-mfa-remove')?.addEventListener('click',async()=>{try{await removeMfaFactor();}catch(e){notify(e.message,true);}});
+    $('chat-signout-others')?.addEventListener('click',async()=>{try{await signOutOtherDevices();}catch(e){notify(e.message,true);}});
+    $('chat-mfa-challenge-form')?.addEventListener('submit',verifyMfaLogin);
+    $('chat-mfa-gate-signout')?.addEventListener('click',async()=>{await client.auth.signOut();showAuth();});
     $('chat-notification-save')?.addEventListener('click',saveNotificationSettings);
     $('chat-vip-add')?.addEventListener('click',addVipContact);
     $('chat-vip-list')?.addEventListener('click',e=>{const b=e.target.closest('[data-vip-remove]');if(b)removeVipContact(b.dataset.vipRemove);});
