@@ -131,7 +131,7 @@
     }catch(error){out.innerHTML='<p class="social-empty">Search error: '+safe(error.message)+'</p>';}
   }
   async function requestFollow(id){
-    try{const {error}=await client.from('social_follow_requests').insert({requester_id:user.id,target_id:id});if(error)throw error;notice('Follow request sent.');await searchUsers();await loadFollowRequests();}
+    try{const {error}=await client.rpc('request_social_follow',{p_target_id:id});if(error)throw error;notice('Follow request sent.');await searchUsers();await loadFollowRequests();}
     catch(error){notice(error.message||'Follow request send nahi hui.',true);}
   }
   async function loadFollowRequests(){
