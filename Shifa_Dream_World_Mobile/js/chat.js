@@ -602,7 +602,7 @@
             ? '<div class="chat-audio-player"><div class="chat-audio-label"><i class="fa-solid fa-microphone"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small></div><audio controls preload="none" src="'+safe(mediaItem.audioUrl||'')+'" aria-label="Voice message audio"></audio></div>'
             : mediaItem.attachment
               ? '<a class="chat-file-card" href="'+safe(mediaItem.fileUrl||'#')+'" target="_blank" rel="noopener noreferrer" download="'+safe(mediaItem.attachment.file_name)+'"><span class="chat-file-icon"><i class="fa-solid fa-file-arrow-down"></i></span><span class="chat-file-details"><strong>'+safe(mediaItem.attachment.file_name)+'</strong><small>'+safe(fileSizeLabel(mediaItem.attachment.file_size))+' · '+safe(mediaItem.attachment.mime_type)+'</small></span><i class="fa-solid fa-download chat-file-download"></i></a>'
-              : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>');
+              : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>'+linkPreviewMarkup(msg.body));
       const senderLabel=activeRoom.roomType==='group'&&!mine&&!msg.deleted_at?'<span class="chat-sender-name">'+safe(sender?.display_name||sender?.username||'Group member')+'</span>':'';
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
@@ -625,7 +625,7 @@
         const active=matches.some(item=>item.user_id===user.id);
         return '<button type="button" class="chat-reaction-chip '+(active?'active':'')+'" data-react="'+safe(msg.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'">'+emoji+(matches.length?' <span>'+matches.length+'</span>':'')+'</button>';
       }).join('')+'</div>':'';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton+undoButton+deleteButton+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton+undoButton+deleteButton+(!msg.deleted_at?'<button type="button" data-remind="'+safe(msg.id)+'" class="chat-remind-message" title="Remind me"><i class="fa-regular fa-bell"></i></button>':'')+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
@@ -1031,6 +1031,35 @@
     target?.classList.add('chat-message-highlight');
     setTimeout(()=>target?.classList.remove('chat-message-highlight'),1300);
   }
+  function linkPreviewMarkup(body){
+    const match=String(body||'').match(/https?:\/\/[^\s<>"']+/i);
+    if(!match)return '';
+    let url;try{url=new URL(match[0]);if(!['http:','https:'].includes(url.protocol))return '';}catch{return '';}
+    const host=url.hostname.replace(/^www\./,'');
+    return '<a class="chat-link-preview" href="'+safe(url.href)+'" target="_blank" rel="noopener noreferrer nofollow"><span class="chat-link-preview-icon"><i class="fa-solid fa-arrow-up-right-from-square"></i></span><span class="chat-link-preview-copy"><strong>'+safe(host)+'</strong><small>'+safe(url.pathname==='/'?'Open shared link':url.pathname.slice(0,90))+'</small></span><i class="fa-solid fa-chevron-right"></i></a>';
+  }
+  async function setMessageReminder(id){
+    if(!activeRoom||!user)return;
+    const raw=prompt('Reminder date/time: YYYY-MM-DDTHH:mm (e.g. 2027-01-01T18:30)');
+    if(!raw)return;
+    const due=new Date(raw);
+    if(!Number.isFinite(due.getTime())||due.getTime()<Date.now()+60000){notify('Reminder at least 1 minute in the future hona chahiye.',true);return;}
+    const note=(prompt('Reminder note (optional)','')||'').trim().slice(0,240);
+    const {error}=await client.from('chat_message_reminders').insert({user_id:user.id,room_id:activeRoom.id,message_id:id,remind_at:due.toISOString(),note});
+    if(error){notify(error.message||'Reminder save nahi hua.',true);return;}
+    notify('Message reminder save ho gaya.');
+  }
+  async function checkMessageReminders(){
+    if(!user||!client)return;
+    const {data,error}=await client.from('chat_message_reminders').select('id,note').is('notified_at',null).lte('remind_at',new Date().toISOString()).limit(10);
+    if(error){console.warn('Reminder check:',error.message);return;}
+    for(const item of data||[]){
+      const {data:updated,error:updateError}=await client.from('chat_message_reminders').update({notified_at:new Date().toISOString()}).eq('id',item.id).is('notified_at',null).select('id').maybeSingle();
+      if(updateError||!updated)continue;
+      notify('Message reminder'+(item.note?': '+item.note:'')+' — open Pvt App to view it.');
+      if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Pvt App reminder',{body:item.note||'You have a message reminder.'});}catch{}}
+    }
+  }
   async function editMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
     if(!msg||msg.sender_id!==user.id||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===id)||msg.deleted_at) return;
@@ -1156,6 +1185,7 @@
     $('chat-show-signup')?.addEventListener('click',()=>{$('chat-signin-form').classList.add('hidden');$('chat-signup-form').classList.remove('hidden');});
     $('chat-show-signin')?.addEventListener('click',()=>{$('chat-signup-form').classList.add('hidden');$('chat-signin-form').classList.remove('hidden');});
     $('chat-open-saved')?.addEventListener('click',openSavedMessages);
+    checkMessageReminders();window.setInterval(checkMessageReminders,30000);
     $('chat-saved-back')?.addEventListener('click',returnFromSaved);
     $('chat-saved-list')?.addEventListener('click',async e=>{
       const remove=e.target.closest('[data-saved-remove]');if(remove){await removeSavedBookmark(remove.dataset.savedRemove);return;}
@@ -1244,6 +1274,7 @@
       const reply=e.target.closest('[data-reply]');if(reply){startReply(reply.dataset.reply);return;}
       const edit=e.target.closest('[data-edit]');if(edit){editMessage(edit.dataset.edit);return;}
       const copy=e.target.closest('[data-copy]');if(copy){copyMessage(copy.dataset.copy);return;}
+      const remind=e.target.closest('[data-remind]');if(remind){setMessageReminder(remind.dataset.remind);return;}
       const unsend=e.target.closest('[data-unsend]');if(unsend){deleteMessage(unsend.dataset.unsend,true);return;}
       const del=e.target.closest('[data-delete]');if(del){deleteMessage(del.dataset.delete);return;}
       const once=e.target.closest('[data-view-once]');if(once){openViewOnceMessage(once.dataset.viewOnce);return;}
