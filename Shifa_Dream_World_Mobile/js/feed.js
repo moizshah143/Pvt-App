@@ -54,7 +54,7 @@
     target.innerHTML='<div class="pvt-feed-loading">Loading…</div>';
     let query=client.from('social_posts').select('id,user_id,caption,media_path,media_type,is_reel,visibility,created_at').eq('is_reel',isReel).order('created_at',{ascending:false}).limit(24);
     const {data:posts,error}=await query;
-    if(error){target.innerHTML='<div class="pvt-feed-empty"><i class="fa-solid fa-sparkles"></i><strong>Social feed is being prepared</strong><span>Posts, stories and Reels will be available after the social database update is rolled out.</span></div>';return;}
+    if(error){target.innerHTML='<div class="pvt-feed-empty"><i class="fa-solid fa-sparkles"></i><strong>Posts and Reels could not be loaded. Please try again.</strong><span>Check your connection and try loading the feed again.</span></div>';return;}
     if(!posts?.length){target.innerHTML='<div class="pvt-feed-empty"><i class="fa-regular fa-images"></i><strong>'+(isReel?'No Reels yet':'No posts yet')+'</strong><span>'+(isReel?'Short videos shared by your community will appear here.':'Follow your community and share your first moment.')+'</span></div>';return;}
     const ids=[...new Set(posts.map(p=>p.user_id))],postIds=posts.map(p=>p.id);
     const [profilesResult,likesResult,savedResult]=await Promise.all([
@@ -152,7 +152,7 @@
     list.innerHTML='<p class="pvt-feed-loading">Loading…</p>';
     const field=kind==='followers'?'following_id':'follower_id',target=kind==='followers'?'follower_id':'following_id';
     const {data:links,error}=await client.from('social_follows').select('follower_id,following_id').eq(field,user.id).order('created_at',{ascending:false});
-    if(error){list.innerHTML='<p class="pvt-feed-loading">Follow lists will be available after the social update is rolled out.</p>';return;}
+    if(error){list.innerHTML='<p class="pvt-feed-loading">Your follow list could not be loaded. Please try again.</p>';return;}
     const ids=(links||[]).map(row=>row[target]);
     if(!ids.length){list.innerHTML='<p class="pvt-feed-loading">No '+kind+' yet.</p>';return;}
     const [profilesResult,followingResult]=await Promise.all([
@@ -173,7 +173,7 @@
       client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids),
       client.from('social_close_friends').select('member_id').eq('owner_id',user.id)
     ]);
-    if(profilesResult.error||selectedResult.error){list.innerHTML='<p class="pvt-feed-loading">Close Friends are available after the social database update.</p>';return;}
+    if(profilesResult.error||selectedResult.error){list.innerHTML='<p class="pvt-feed-loading">Close Friends could not be loaded. Please try again.</p>';return;}
     const selected=new Set((selectedResult.data||[]).map(x=>x.member_id));
     list.innerHTML=(profilesResult.data||[]).map(p=>'<label class="pvt-close-friend-row"><img src="'+safe(p.avatar_url||fallback)+'" alt=""><span><strong>'+safe(p.display_name||'Pvt App member')+'</strong><small>@'+safe(p.username||'member')+'</small></span><input type="checkbox" data-close-friend="'+safe(p.user_id)+'" '+(selected.has(p.user_id)?'checked':'')+'></label>').join('')||'<p class="pvt-feed-loading">No friends found.</p>';
   }
