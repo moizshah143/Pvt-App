@@ -1762,3 +1762,14 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
   #bottom-nav{bottom:18px;border-radius:25px}
   .bnav-btn{min-height:52px;font-size:10px}
 }
+
+
+/* Phase 6.2 — social friend presence indicators. */
+.social-friend-row{align-items:center;gap:10px}
+.social-friend-avatar-wrap{position:relative;flex:0 0 46px;width:46px;height:46px}
+.social-friend-avatar-wrap>img{width:46px;height:46px;display:block;object-fit:cover;border-radius:50%;border:1px solid rgba(196,165,255,.22);background:#28213a}
+.social-presence-dot{position:absolute;right:0;bottom:0;width:12px;height:12px;border:2px solid #211c35;border-radius:50%;background:#77717f}
+.social-presence-dot.is-online{background:#6EDBC2;box-shadow:0 0 0 2px rgba(110,219,194,.12),0 0 12px rgba(110,219,194,.5)}
+.social-friend-status{display:block;margin-top:3px;font-size:10px;color:#968ba9}
+.social-friend-status.is-online{color:#6EDBC2;font-weight:800}
+@media(max-width:520px){.social-friend-row{gap:8px}.social-friend-row .social-action{padding:7px 8px;font-size:10px}}
