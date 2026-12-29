@@ -1,40 +1,36 @@
-SHIFA DREAM WORLD — PREMIUM MOBILE BUILD
+PVT APP — MOBILE-FIRST SOCIAL PWA
 
-PROJECT FILES
-- index.html: App structure
-- css/style.css: Responsive styling and theme palettes
-- js/app.js: App features and local storage logic
-- manifest.webmanifest + icon.svg: Installable app metadata
-- service-worker.js: Local app-shell caching for supported browsers
+OVERVIEW
+Pvt App is a mobile-first Progressive Web App built with HTML, CSS, and JavaScript. It uses Supabase for authentication, private chat, profiles, friends, realtime presence, storage, and backend functions.
 
-RUN
-1. Extract the ZIP.
-2. Open the folder in VS Code.
-3. Run index.html using a local development server (for example, VS Code Live Server).
-4. For PWA install/offline caching, deploy on HTTPS or localhost. Opening index.html directly with file:// will not enable service workers.
+SOURCE MAP
+- index.html — welcome screen, app shell, navigation, and screen markup
+- css/style.css — Midnight Aurora visual system, responsive layouts, and motion
+- js/app.js — welcome/auth gate, tab navigation, history, image hints, and PWA install
+- js/chat.js — authentication, private rooms, direct/group chat, message tools, and privacy controls
+- js/social.js — profiles, friend discovery, follows, privacy, and online indicators
+- js/feed.js — posts, stories, reels, reactions, and saved content
+- js/call.js — audio/video calling UI and WebRTC signalling
+- js/push.js — browser push subscription and notification setup
+- js/admin.js — moderation and account-support screens
+- supabase/functions — push notification and authenticated TURN credential endpoints
+- supabase/migrations — database changes tracked against the connected Supabase project
 
-NEW IN THIS BUILD
-- Full Liquid Glass visual system: translucent cards, glass header/navigation, frosted sheets, reflective controls and soft ambient gradients
-- Lavender, Midnight and Peach theme options
-- Daily Mood Garden with recent mood history
-- Backup export and restore for app data
-- Ambient sound volume control
-- PWA manifest, SVG + 192/512 PNG icons, Apple touch icon and versioned service worker
-- Install prompt where the browser supports it
+RUN LOCALLY
+1. Open this folder in VS Code.
+2. Run it through localhost using a local development server.
+3. Use HTTPS for deployed PWA features such as service workers, push, and clipboard APIs.
+4. Never open the app with file:// when testing authentication, storage, realtime, or PWA behavior.
 
-IMPORTANT
-- Diary and other app data remain in browser local storage and are NOT encrypted.
-- The passcode is only a casual screen lock, not real authentication.
-- Backup JSON may contain private diary entries and uploaded photos. Store it securely.
-- This build passed JavaScript syntax checking, HTML parsing and ZIP integrity checking. It has not yet been tested on a physical phone or across all browsers.
+SECURITY NOTES
+- The browser uses only a Supabase publishable key. Never put a service-role key, database password, TURN secret, or VAPID private key in browser code.
+- Keep provider secrets in Supabase Edge Function secrets.
+- Database row access is enforced with RLS; source-level checks do not replace account-to-account tests.
+- Social media is stored in a private Storage bucket and delivered with signed URLs after the social migration is applied.
 
-
-KNOWN LIMITATIONS / NEXT IMPROVEMENTS
-- Data is stored only in this browser/device; there is no cloud sync or multi-device account.
-- Diary, photos and backup JSON are not encrypted. Do not store highly sensitive information.
-- The passcode is a casual screen lock, not secure authentication.
-- Tailwind, Google Fonts and Font Awesome load from CDNs; first-time styling/icons may be limited offline.
-- Background ambience is synthesized by Web Audio, not a full music library/player.
-- Install prompts vary by browser; iOS may require Share > Add to Home Screen.
-- Test on real Android/iOS devices for safe-area, touch, performance and PWA behavior before public release.
-- A modular JavaScript refactor, stronger backup validation, cloud sync and automated accessibility tests would be good next steps.
+CURRENT RELEASE STATUS
+- Main branch is behind the social-upgrade branch. Work in progress is kept on a separate audit/fix branch until reviewed.
+- The social feed / stories / reels migration and the private-room owner-limit migration are repository changes only; they have not been applied to the live database.
+- Push and TURN provider secrets still require account-owner configuration.
+- No physical iOS/Android device test, two-account end-to-end test, or production load test has been completed.
+- Do not describe the app as fully tested or production-ready until the release checklist in FINAL-SERVICE-SETUP.md is completed.

@@ -126,7 +126,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.social_posts p
     where p.id = p_post_id
@@ -145,7 +145,7 @@ as $
         ))
       )
   );
-$;
+$$;
 
 create or replace function private.can_view_social_story(p_story_id uuid)
 returns boolean
@@ -153,7 +153,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.social_stories s
     where s.id = p_story_id
@@ -173,7 +173,7 @@ as $
         ))
       )
   );
-$;
+$$;
 
 revoke all on function private.can_view_social_post(uuid),private.can_view_social_story(uuid) from public, anon;
 grant execute on function private.can_view_social_post(uuid),private.can_view_social_story(uuid) to authenticated;
@@ -188,10 +188,12 @@ alter table public.social_close_friends enable row level security;
 alter table public.social_story_views enable row level security;
 alter table public.social_story_reactions enable row level security;
 
+drop policy if exists "social follows visible to either party" on public.social_follows;
 create policy "social follows visible to either party" on public.social_follows
 for select to authenticated
 using (follower_id = (select auth.uid()) or following_id = (select auth.uid()));
 
+drop policy if exists "users follow eligible profiles" on public.social_follows;
 create policy "users follow eligible profiles" on public.social_follows
 for insert to authenticated
 with check (
@@ -203,27 +205,33 @@ with check (
   )
 );
 
+drop policy if exists "users unfollow themselves" on public.social_follows;
 create policy "users unfollow themselves" on public.social_follows
 for delete to authenticated
 using (follower_id = (select auth.uid()));
 
+drop policy if exists "social posts visible by audience" on public.social_posts;
 create policy "social posts visible by audience" on public.social_posts
 for select to authenticated
 using (private.can_view_social_post(id));
 
+drop policy if exists "users create own social posts" on public.social_posts;
 create policy "users create own social posts" on public.social_posts
 for insert to authenticated
-with check (user_id = (select auth.uid()));
+with check (user_id = (select auth.uid()) and split_part(media_path,'/',1) = (select auth.uid())::text);
 
+drop policy if exists "users update own social posts" on public.social_posts;
 create policy "users update own social posts" on public.social_posts
 for update to authenticated
 using (user_id = (select auth.uid()))
-with check (user_id = (select auth.uid()));
+with check (user_id = (select auth.uid()) and split_part(media_path,'/',1) = (select auth.uid())::text);
 
+drop policy if exists "users delete own social posts" on public.social_posts;
 create policy "users delete own social posts" on public.social_posts
 for delete to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "likes visible with their post" on public.social_post_likes;
 create policy "likes visible with their post" on public.social_post_likes
 for select to authenticated
 using (exists (
@@ -231,6 +239,7 @@ using (exists (
   where p.id = post_id and private.can_view_social_post(p.id)
 ));
 
+drop policy if exists "users like visible posts" on public.social_post_likes;
 create policy "users like visible posts" on public.social_post_likes
 for insert to authenticated
 with check (
@@ -238,14 +247,17 @@ with check (
   and private.can_view_social_post(post_id)
 );
 
+drop policy if exists "users remove own likes" on public.social_post_likes;
 create policy "users remove own likes" on public.social_post_likes
 for delete to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "comments visible with their post" on public.social_post_comments;
 create policy "comments visible with their post" on public.social_post_comments
 for select to authenticated
 using (private.can_view_social_post(post_id));
 
+drop policy if exists "users comment on visible posts" on public.social_post_comments;
 create policy "users comment on visible posts" on public.social_post_comments
 for insert to authenticated
 with check (
@@ -253,23 +265,27 @@ with check (
   and private.can_view_social_post(post_id)
 );
 
+drop policy if exists "users edit own comments" on public.social_post_comments;
 create policy "users edit own comments" on public.social_post_comments
 for update to authenticated
 using (user_id = (select auth.uid()))
 with check (user_id = (select auth.uid()));
 
+drop policy if exists "users delete own comments" on public.social_post_comments;
 create policy "users delete own comments" on public.social_post_comments
 for delete to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "users manage own saved posts" on public.social_saved_posts;
 create policy "users manage own saved posts" on public.social_saved_posts
 for all to authenticated
 using (user_id = (select auth.uid()))
 with check (
   user_id = (select auth.uid())
-  and exists (select 1 from public.social_posts p where p.id = post_id and private.can_view_social_content(p.user_id))
+  and exists (select 1 from public.social_posts p where p.id = post_id and private.can_view_social_post(p.id))
 );
 
+drop policy if exists "users manage their close friends list" on public.social_close_friends;
 create policy "users manage their close friends list" on public.social_close_friends
 for all to authenticated
 using (owner_id = (select auth.uid()))
@@ -283,18 +299,22 @@ with check (
   )
 );
 
+drop policy if exists "active stories visible to selected audience" on public.social_stories;
 create policy "active stories visible to selected audience" on public.social_stories
 for select to authenticated
 using (private.can_view_social_story(id));
 
+drop policy if exists "users create own stories" on public.social_stories;
 create policy "users create own stories" on public.social_stories
 for insert to authenticated
-with check (user_id = (select auth.uid()));
+with check (user_id = (select auth.uid()) and split_part(media_path,'/',1) = (select auth.uid())::text);
 
+drop policy if exists "users delete own stories" on public.social_stories;
 create policy "users delete own stories" on public.social_stories
 for delete to authenticated
 using (user_id = (select auth.uid()));
 
+drop policy if exists "story views visible to owner and viewer" on public.social_story_views;
 create policy "story views visible to owner and viewer" on public.social_story_views
 for select to authenticated
 using (
@@ -302,6 +322,7 @@ using (
   or exists (select 1 from public.social_stories s where s.id = story_id and s.user_id = (select auth.uid()))
 );
 
+drop policy if exists "users view accessible stories" on public.social_story_views;
 create policy "users view accessible stories" on public.social_story_views
 for insert to authenticated
 with check (
@@ -309,6 +330,7 @@ with check (
   and private.can_view_social_story(story_id)
 );
 
+drop policy if exists "story reactions visible to story owner and reactor" on public.social_story_reactions;
 create policy "story reactions visible to story owner and reactor" on public.social_story_reactions
 for select to authenticated
 using (
@@ -316,6 +338,7 @@ using (
   or exists (select 1 from public.social_stories s where s.id = story_id and s.user_id = (select auth.uid()))
 );
 
+drop policy if exists "users react to accessible stories" on public.social_story_reactions;
 create policy "users react to accessible stories" on public.social_story_reactions
 for insert to authenticated
 with check (
@@ -323,6 +346,7 @@ with check (
   and private.can_view_social_story(story_id)
 );
 
+drop policy if exists "users remove own story reactions" on public.social_story_reactions;
 create policy "users remove own story reactions" on public.social_story_reactions
 for delete to authenticated
 using (user_id = (select auth.uid()));
@@ -331,10 +355,12 @@ insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('social-media','social-media',false,52428800,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm'])
 on conflict (id) do nothing;
 
+drop policy if exists "social media owner uploads" on storage.objects;
 create policy "social media owner uploads" on storage.objects
 for insert to authenticated
 with check (bucket_id = 'social-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
+drop policy if exists "social media readable by permitted viewers" on storage.objects;
 create policy "social media readable by permitted viewers" on storage.objects
 for select to authenticated
 using (
@@ -352,6 +378,7 @@ using (
   )
 );
 
+drop policy if exists "social media owner deletes" on storage.objects;
 create policy "social media owner deletes" on storage.objects
 for delete to authenticated
 using (bucket_id = 'social-media' and (storage.foldername(name))[1] = (select auth.uid())::text);

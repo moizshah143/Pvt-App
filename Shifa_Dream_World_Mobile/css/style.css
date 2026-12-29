@@ -1916,3 +1916,20 @@ button:not(:disabled){touch-action:manipulation}
 @keyframes pvtWaterRipple{0%{width:8px;height:8px;opacity:.72;filter:blur(0)}100%{width:190px;height:190px;opacity:0;filter:blur(1.5px)}}
 @keyframes pvtOrbFloat{from{transform:translate3d(0,0,0) scale(.94)}to{transform:translate3d(25px,32px,0) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.pvt-welcome-gate,.pvt-welcome-orb,.pvt-welcome-primary,.pvt-welcome-secondary{animation:none!important;transition:none!important}.pvt-ripple{display:none!important}}
+
+/* Private-room controls — Midnight Aurora */
+.chat-private-room-tools{display:grid;gap:10px;padding:14px;border:1px solid rgba(196,165,255,.16);border-radius:18px;background:linear-gradient(145deg,rgba(43,34,66,.86),rgba(27,24,43,.9));box-shadow:inset 0 1px rgba(255,255,255,.04)}
+.chat-private-room-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chat-private-room-heading h3{margin:3px 0 0;color:#F5F1FF;font-size:14px;font-weight:800}
+.chat-room-limit{padding:5px 9px;border:1px solid rgba(196,165,255,.25);border-radius:999px;background:rgba(139,92,246,.13);color:#D8C7FF;font-size:9px;font-weight:900;letter-spacing:.08em}
+.chat-private-room-copy{margin:0;color:#A9A1BB;font-size:11px;line-height:1.5}
+.chat-private-room-join-row{display:flex;gap:8px}
+.chat-private-room-join-row input{min-width:0;flex:1;padding:11px 12px;border:1px solid rgba(196,165,255,.16);border-radius:12px;background:rgba(16,16,28,.7);color:#F5F1FF;font-size:12px;outline:none}
+.chat-private-room-join-row input:focus{border-color:#8B5CF6;box-shadow:0 0 0 3px rgba(139,92,246,.14)}
+.chat-invite-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px dashed rgba(196,165,255,.32);border-radius:16px;background:linear-gradient(130deg,rgba(53,39,82,.96),rgba(33,28,53,.96));color:#F5F1FF}
+.chat-invite-card.hidden{display:none}
+.chat-invite-copy{display:grid;gap:4px;min-width:0}
+.chat-invite-copy strong{font-size:18px;letter-spacing:.16em;color:#E4D8FF;overflow-wrap:anywhere}
+.chat-invite-copy small{font-size:10px;line-height:1.4;color:#A9A1BB}
+.chat-invite-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+@media(max-width:360px){.chat-invite-card{align-items:flex-start;flex-direction:column}.chat-invite-actions{width:100%;justify-content:flex-end}}

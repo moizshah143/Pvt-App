@@ -126,6 +126,10 @@
             <div class="min-w-0"><p class="text-[10px] uppercase tracking-wider text-[#AAA2BD] font-bold">Signed in</p><p id="chat-user-email" class="text-xs font-bold text-[#F5F1FF] truncate"></p></div>
             <button id="chat-signout" class="chat-quiet-btn"><i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Sign out</button>
           </div>
+          <section id="chat-invite-card" class="chat-invite-card hidden" aria-live="polite">
+            <div class="chat-invite-copy"><p class="chat-eyebrow">PRIVATE ROOM INVITE</p><strong id="chat-invite-code"></strong><small>Share this code with the one person you want to invite.</small></div>
+            <div class="chat-invite-actions"><button id="chat-copy-invite-code" type="button" class="chat-secondary-btn"><i class="fa-regular fa-copy mr-1"></i>Copy</button><button id="chat-close-invite-card" type="button" class="chat-quiet-btn" aria-label="Close invite code"><i class="fa-solid fa-xmark"></i></button></div>
+          </section>
           <section id="chat-mfa-gate" class="hidden chat-glass-card p-5 space-y-4" aria-live="polite">
             <div class="chat-auth-mark"><i class="fa-solid fa-shield-halved"></i></div>
             <div><p class="chat-eyebrow">ACCOUNT SECURITY</p><h3 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Two-step verification</h3><p class="text-xs text-[#AAA2BD] mt-2">Enter the current code from your authenticator app to continue.</p></div>
@@ -134,6 +138,12 @@
           </section>
           <section id="chat-inbox-panel" class="chat-inbox-panel">
             <div class="chat-inbox-heading"><div><p class="chat-eyebrow">YOUR CONNECTIONS</p><h2>Messages</h2></div><div class="chat-inbox-actions"><button id="chat-create-group" type="button" aria-label="Create group chat" title="New group"><i class="fa-solid fa-user-group"></i></button><button id="chat-open-saved" type="button" aria-label="Saved messages" title="Saved messages"><i class="fa-regular fa-bookmark"></i></button><button id="chat-open-notification-settings" type="button" aria-label="Notification settings" title="Notification settings"><i class="fa-solid fa-sliders"></i></button></div></div>
+            <section id="chat-private-room-tools" class="chat-private-room-tools" aria-label="Private rooms">
+              <div class="chat-private-room-heading"><div><p class="chat-eyebrow">PRIVATE ROOMS</p><h3>Your private rooms</h3></div><span class="chat-room-limit">MAX 2</span></div>
+              <p class="chat-private-room-copy">Each room is for two people. Create a room or join with an invite code.</p>
+              <button id="chat-create-private-room" type="button" class="chat-primary-btn w-full"><i class="fa-solid fa-plus mr-2"></i>Create private room</button>
+              <div class="chat-private-room-join-row"><input id="chat-private-room-code" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter private room code" aria-label="Private room invite code"><button id="chat-private-room-join" type="button" class="chat-secondary-btn">Join</button></div>
+            </section>
             <label class="chat-inbox-search"><i class="fa-solid fa-magnifying-glass"></i><input id="chat-inbox-search" type="search" placeholder="Search conversations" autocomplete="off"></label>
             <div id="chat-room-list" class="chat-inbox-list"></div>
             <div class="chat-group-join-row"><input id="chat-group-join-code" type="text" maxlength="20" placeholder="Group invite code"><button id="chat-group-join-btn" type="button">Join group</button></div>

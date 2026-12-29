@@ -1,3 +1,6 @@
+-- Phase 5.38: keep group ownership operations aligned with transferable room_members.role.
+-- Also ensure members can edit their own poll vote and reminder rows without changing ownership.
+
 create or replace function public.add_group_chat_members(p_room_id uuid, p_friend_ids uuid[])
 returns integer
 language plpgsql
@@ -18,10 +21,12 @@ begin
     where r.id = p_room_id and r.room_type = 'group'
       and rm.user_id = v_user and rm.role = 'owner'
   ) then raise exception 'Only the current group owner can add members'; end if;
+
   select coalesce(array_agg(distinct x), array[]::uuid[]) into v_ids
   from unnest(coalesce(p_friend_ids, array[]::uuid[])) as t(x)
   where x is not null and x <> v_user;
   if cardinality(v_ids) = 0 then raise exception 'Select at least one friend'; end if;
+
   foreach v_friend in array v_ids loop
     if not exists (
       select 1 from public.friendships f
