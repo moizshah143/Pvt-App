@@ -746,7 +746,7 @@
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
       const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
-      const receipt=mine&&activeRoom.roomType!=='group'&&privacySettings?.read_receipts_enabled!==false&&activeRoom.peerReadReceiptsAllowed!==false?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
+      const receipt=mine&&activeRoom.roomType!=='group'&&privacySettings?.read_receipts_enabled!==false&&activeRoom.peerReadReceiptsAllowed!==false?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReceiptAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&now-new Date(msg.created_at).getTime()<=15*60*1000?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message" title="Edit (15 min)"><i class="fa-solid fa-pen"></i></button>':'';
       const copyButton=!msg.deleted_at&&msg.body?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
       const undoButton=mine&&!msg.deleted_at&&now-new Date(msg.created_at).getTime()<=10*1000?'<button class="chat-unsend-message" data-unsend="'+safe(msg.id)+'" aria-label="Undo send" title="Undo send"><i class="fa-solid fa-rotate-left"></i></button>':'';
@@ -839,9 +839,9 @@
   }
   async function loadRoomReadState() {
     if(!activeRoom) return;
-    const {data}=await client.from('room_members').select('user_id,last_read_at').eq('room_id',activeRoom.id).neq('user_id',user.id);
+    const {data}=await client.from('room_members').select('user_id,last_receipt_at').eq('room_id',activeRoom.id).neq('user_id',user.id);
     const peerId=data?.[0]?.user_id;
-    activeRoom.lastReadAt=data?.[0]?.last_read_at||null;
+    activeRoom.lastReceiptAt=data?.[0]?.last_receipt_at||null;
     activeRoom.peerReadReceiptsAllowed=true;
     if(peerId&&activeRoom.roomType==='direct'){
       const peerSettings=await client.from('user_privacy_settings').select('read_receipts_enabled').eq('user_id',peerId).maybeSingle();
