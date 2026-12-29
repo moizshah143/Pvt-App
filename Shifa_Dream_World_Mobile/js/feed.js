@@ -22,6 +22,9 @@
     if(error)throw error;
     return {path,type:file.type.startsWith('video/')?'video':'image'};
   }
+  function renderCaption(value){
+    return safe(value).replace(/(^|\s)(#[a-z0-9_]{2,30}|@[a-z0-9_]{3,24})/gi,(match,space,token)=>space+(token[0]==='#'?'<button type="button" class="pvt-caption-tag" data-caption-hashtag="'+token.slice(1)+'">'+token+'</button>':'<button type="button" class="pvt-caption-mention" data-caption-mention="'+token.slice(1)+'">'+token+'</button>'));
+  }
   function relativeTime(value){
     const seconds=Math.max(0,Math.floor((Date.now()-new Date(value).getTime())/1000));
     if(seconds<60)return 'now';if(seconds<3600)return Math.floor(seconds/60)+'m';if(seconds<86400)return Math.floor(seconds/3600)+'h';return Math.floor(seconds/86400)+'d';
@@ -48,11 +51,12 @@
       $('social-profile-add-story')?.addEventListener('click',()=>showModal('feed-story-modal'));
     }
   }
-  async function renderPosts(targetId,isReel=false){
+  async function renderPosts(targetId,isReel=false,hashtag=null){
     const target=$(targetId);if(!target)return;
     if(!user){target.innerHTML='<div class="pvt-feed-loading">Sign in to see posts.</div>';return;}
     target.innerHTML='<div class="pvt-feed-loading">Loading…</div>';
     let query=client.from('social_posts').select('id,user_id,caption,media_path,media_type,is_reel,visibility,created_at').eq('is_reel',isReel).order('created_at',{ascending:false}).limit(24);
+    if(hashtag)query=query.ilike('caption','%#'+hashtag+'%');
     const {data:posts,error}=await query;
     if(error){target.innerHTML='<div class="pvt-feed-empty"><i class="fa-solid fa-sparkles"></i><strong>Posts and Reels could not be loaded. Please try again.</strong><span>Check your connection and try loading the feed again.</span></div>';return;}
     if(!posts?.length){target.innerHTML='<div class="pvt-feed-empty"><i class="fa-regular fa-images"></i><strong>'+(isReel?'No Reels yet':'No posts yet')+'</strong><span>'+(isReel?'Short videos shared by your community will appear here.':'Follow your community and share your first moment.')+'</span></div>';return;}
@@ -69,7 +73,7 @@
       let media='';try{media=await signedUrl(post.media_path);}catch{}
       const mediaMarkup=media?(post.media_type==='video'?'<video class="pvt-post-media" src="'+safe(media)+'" controls playsinline preload="metadata"></video>':'<img class="pvt-post-media" src="'+safe(media)+'" alt="Post image" loading="lazy">'):'<div class="pvt-post-media-missing">Media unavailable</div>';
       postCache.set(post.id,post);
-      return '<article class="pvt-post-card" data-post-card="'+safe(post.id)+'"><header class="pvt-post-author"><img src="'+safe(p.avatar_url||fallback)+'" alt=""><span><strong>'+safe(p.display_name||'Pvt App member')+'</strong><small>@'+safe(p.username||'member')+' · '+relativeTime(post.created_at)+'</small></span>'+(own?'<span class="pvt-post-own">You</span>':'')+'</header>'+mediaMarkup+(post.caption?'<p class="pvt-post-caption">'+safe(post.caption)+'</p>':'')+'<div class="pvt-post-actions"><button type="button" class="'+(liked?'is-liked':'')+'" data-post-like="'+safe(post.id)+'"><i class="'+(liked?'fa-solid':'fa-regular')+' fa-heart"></i> '+likes.filter(x=>x.post_id===post.id).length+'</button><button type="button" data-post-comment="'+safe(post.id)+'"><i class="fa-regular fa-comment"></i> Comment</button><button type="button" data-post-share="'+safe(post.id)+'"><i class="fa-regular fa-paper-plane"></i> Share</button><button type="button" class="'+(saved.has(post.id)?'is-saved':'')+'" data-post-save="'+safe(post.id)+'" aria-label="Save post"><i class="'+(saved.has(post.id)?'fa-solid':'fa-regular')+' fa-bookmark"></i></button></div></article>';
+      return '<article class="pvt-post-card" data-post-card="'+safe(post.id)+'"><header class="pvt-post-author"><img src="'+safe(p.avatar_url||fallback)+'" alt=""><span><strong>'+safe(p.display_name||'Pvt App member')+'</strong><small>@'+safe(p.username||'member')+' · '+relativeTime(post.created_at)+'</small></span>'+(own?'<span class="pvt-post-own">You</span>':'')+'</header>'+mediaMarkup+(post.caption?'<p class="pvt-post-caption">'+renderCaption(post.caption)+'</p>':'')+'<div class="pvt-post-actions"><button type="button" class="'+(liked?'is-liked':'')+'" data-post-like="'+safe(post.id)+'"><i class="'+(liked?'fa-solid':'fa-regular')+' fa-heart"></i> '+likes.filter(x=>x.post_id===post.id).length+'</button><button type="button" data-post-comment="'+safe(post.id)+'"><i class="fa-regular fa-comment"></i> Comment</button><button type="button" data-post-share="'+safe(post.id)+'"><i class="fa-regular fa-paper-plane"></i> Share</button><button type="button" class="'+(saved.has(post.id)?'is-saved':'')+'" data-post-save="'+safe(post.id)+'" aria-label="Save post"><i class="'+(saved.has(post.id)?'fa-solid':'fa-regular')+' fa-bookmark"></i></button></div></article>';
     }));
     target.innerHTML=cards.join('');
   }
@@ -243,6 +247,8 @@
     document.addEventListener('click',e=>{
       const story=e.target.closest('[data-open-story]');if(story)openStory(story.dataset.openStory);
       const gridItem=e.target.closest('[data-profile-media]');if(gridItem){const card=gridItem;const video=card.querySelector('video');if(video){video.controls=true;video.play().catch(()=>{});}else{const img=card.querySelector('img');if(img)window.open(img.src,'_blank','noopener');}}
+      const hashtag=e.target.closest('[data-caption-hashtag]');if(hashtag){renderPosts('feed-post-list',false,hashtag.dataset.captionHashtag);return;}
+      const mention=e.target.closest('[data-caption-mention]');if(mention){window.dispatchEvent(new CustomEvent('pvt:open-profile',{detail:{username:mention.dataset.captionMention}}));return;}
       const like=e.target.closest('[data-post-like]');if(like)toggleLike(like.dataset.postLike);
       const comment=e.target.closest('[data-post-comment]');if(comment)addComment(comment.dataset.postComment);
       const share=e.target.closest('[data-post-share]');if(share)sharePost(share.dataset.postShare);
