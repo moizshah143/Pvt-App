@@ -286,6 +286,10 @@
       const block=e.target.closest('[data-block-user]');if(block)blockUser(block.dataset.blockUser);
       const unblock=e.target.closest('[data-unblock-user]');if(unblock)unblockUser(unblock.dataset.unblockUser);
     });
+    document.addEventListener('pvt:tab-changed',event=>{
+      if(event.detail.tab==='social'&&user){loadFriends();loadRequests();}
+      else if(event.detail.previous==='social')stopSocialPresence();
+    });
     client.auth.getSession().then(({data})=>onSession(data.session));
     client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>onSession(session),0);});
   }
