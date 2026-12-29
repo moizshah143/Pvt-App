@@ -5,7 +5,7 @@
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
   const $ = (id) => document.getElementById(id);
   const client = window.supabase?.createClient
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)))
     : null;
 
   let user = null;
@@ -1655,15 +1655,27 @@
     }catch(error){console.warn('Scheduled messages:',error.message||error);}
     finally{scheduledMessageCheckBusy=false;}
   }
+  let reminderCheckBusy = false;
+  let backgroundCheckTimer = null;
+  function runBackgroundChecks() {
+    if (document.hidden || !navigator.onLine || !user) return;
+    void checkMessageReminders();
+    void processScheduledMessages();
+  }
   async function checkMessageReminders(){
-    if(!user||!client)return;
-    const {data,error}=await client.from('chat_message_reminders').select('id,note').is('notified_at',null).lte('remind_at',new Date().toISOString()).limit(10);
-    if(error){console.warn('Reminder check:',error.message);return;}
-    for(const item of data||[]){
-      const {data:updated,error:updateError}=await client.from('chat_message_reminders').update({notified_at:new Date().toISOString()}).eq('id',item.id).is('notified_at',null).select('id').maybeSingle();
-      if(updateError||!updated)continue;
-      notify('Message reminder'+(item.note?': '+item.note:'')+' — open Pvt App to view it.');
-      if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Pvt App reminder',{body:item.note||'You have a message reminder.'});}catch{}}
+    if(!user||!client||reminderCheckBusy||document.hidden||!navigator.onLine)return;
+    reminderCheckBusy=true;
+    try {
+      const {data,error}=await client.from('chat_message_reminders').select('id,note').is('notified_at',null).lte('remind_at',new Date().toISOString()).limit(10);
+      if(error){console.warn('Reminder check:',error.message);return;}
+      for(const item of data||[]){
+        const {data:updated,error:updateError}=await client.from('chat_message_reminders').update({notified_at:new Date().toISOString()}).eq('id',item.id).is('notified_at',null).select('id').maybeSingle();
+        if(updateError||!updated)continue;
+        notify('Message reminder'+(item.note?': '+item.note:'')+' — open Pvt App to view it.');
+        if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Pvt App reminder',{body:item.note||'You have a message reminder.'});}catch{}}
+      }
+    } finally {
+      reminderCheckBusy=false;
     }
   }
   async function editMessage(id) {
@@ -2244,8 +2256,10 @@
     $('chat-vip-add')?.addEventListener('click',addVipContact);
     $('chat-vip-list')?.addEventListener('click',e=>{const b=e.target.closest('[data-vip-remove]');if(b)removeVipContact(b.dataset.vipRemove);});
     $('chat-mute-room-btn')?.addEventListener('click',toggleRoomMute);
-    checkMessageReminders();window.setInterval(checkMessageReminders,30000);
-    processScheduledMessages();window.setInterval(processScheduledMessages,15000);
+    runBackgroundChecks();
+    if (!backgroundCheckTimer) backgroundCheckTimer = window.setInterval(runBackgroundChecks, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) runBackgroundChecks(); });
+    window.addEventListener('online', runBackgroundChecks);
     $('chat-schedule-message')?.addEventListener('click',scheduleCurrentMessage);
     $('chat-e2ee-btn')?.addEventListener('click',toggleRoomEncryption);
     $('chat-e2ee-note')?.addEventListener('click',event=>{if(event.target.closest('[data-e2ee-verify]'))verifyPeerEncryptionFingerprint();});
