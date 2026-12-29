@@ -471,6 +471,17 @@
     const settings=$('chat-group-settings-summary');
     if(settings)settings.textContent='Slow mode: '+(activeRoom.slowModeSeconds||0)+' sec · Join approval: '+(activeRoom.requireApproval?'On':'Off')+' · Invite expiry default: '+(activeRoom.inviteTtlHours||168)+' hours';
     const manager=['owner','admin'].includes(activeRoom.role);
+    const permissionBox=$('chat-group-permissions');
+    if(permissionBox){
+      const {data:permissionRow}=await client.from('chat_group_role_permissions').select('admin_manage_settings,admin_manage_invites,admin_approve_requests,admin_remove_members').eq('room_id',activeRoom.id).maybeSingle();
+      const permissions=Object.assign({admin_manage_settings:true,admin_manage_invites:true,admin_approve_requests:true,admin_remove_members:false},permissionRow||{});
+      if(activeRoom.role==='owner'){
+        permissionBox.innerHTML='<strong class="chat-admin-section-title">Admin permissions</strong><label><input type="checkbox" data-admin-permission="admin_manage_settings" '+(permissions.admin_manage_settings?'checked':'')+'> Manage group settings</label><label><input type="checkbox" data-admin-permission="admin_manage_invites" '+(permissions.admin_manage_invites?'checked':'')+'> Create and manage invites</label><label><input type="checkbox" data-admin-permission="admin_approve_requests" '+(permissions.admin_approve_requests?'checked':'')+'> Approve join requests</label><label><input type="checkbox" data-admin-permission="admin_remove_members" '+(permissions.admin_remove_members?'checked':'')+'> Remove members</label><button type="button" id="chat-group-permissions-save" class="chat-secondary-btn">Save admin permissions</button>';
+      }else if(activeRoom.role==='admin'){
+        const allowed=[];if(permissions.admin_manage_settings)allowed.push('Group settings');if(permissions.admin_manage_invites)allowed.push('Invites');if(permissions.admin_approve_requests)allowed.push('Join approvals');if(permissions.admin_remove_members)allowed.push('Remove members');
+        permissionBox.innerHTML='<strong class="chat-admin-section-title">Your admin permissions</strong><p class="chat-admin-muted">'+(allowed.length?allowed.join(' · '):'No extra admin permissions are currently enabled.')+'</p>';
+      }else permissionBox.innerHTML='';
+    }
     const requestBox=$('chat-group-requests');
     if(requestBox){
       if(!manager){requestBox.innerHTML='';}
@@ -492,6 +503,19 @@
         invitesBox.innerHTML=(links||[]).map(x=>'<div class="chat-admin-invite"><code>'+safe(x.code)+'</code><small>Expires '+safe(new Date(x.expires_at).toLocaleString())+' · '+safe(x.uses_count)+'/'+safe(x.max_uses||'∞')+' uses</small><button data-copy-group-code="'+safe(x.code)+'">Copy</button><button data-revoke-group-code="'+safe(x.code)+'">Revoke</button></div>').join('');
       }
     }
+  }
+  async function saveGroupRolePermissions(){
+    if(!activeRoom||activeRoom.role!=='owner')return;
+    const read=name=>!!$('chat-group-permissions')?.querySelector('[data-admin-permission="'+name+'"]')?.checked;
+    const {error}=await client.rpc('update_group_role_permissions',{
+      p_room_id:activeRoom.id,
+      p_admin_manage_settings:read('admin_manage_settings'),
+      p_admin_manage_invites:read('admin_manage_invites'),
+      p_admin_approve_requests:read('admin_approve_requests'),
+      p_admin_remove_members:read('admin_remove_members')
+    });
+    if(error){notify(error.message||'Admin permissions save nahi hui.',true);return;}
+    await loadGroupAdminPanel();notify('Admin permissions update ho gayi.');
   }
   async function updateGroupSettings(){
     if(!activeRoom||!['owner','admin'].includes(activeRoom.role))return;
@@ -2152,6 +2176,7 @@
     $('chat-group-avatar-trigger')?.addEventListener('click',()=>$('chat-group-avatar-file')?.click());
     $('chat-group-avatar-file')?.addEventListener('change',e=>uploadGroupAvatar(e.target.files?.[0]));
     $('chat-group-members')?.addEventListener('click',e=>{const transfer=e.target.closest('[data-transfer-owner]');if(transfer){transferGroupOwnership(transfer.dataset.transferOwner);return;}const role=e.target.closest('[data-role-user]');if(role){changeGroupRole(role.dataset.roleUser,role.dataset.roleCurrent);return;}const b=e.target.closest('[data-group-remove]');if(b)removeGroupMember(b.dataset.groupRemove);});
+    $('chat-group-permissions')?.addEventListener('click',e=>{if(e.target.closest('#chat-group-permissions-save'))saveGroupRolePermissions();});
     $('chat-group-settings')?.addEventListener('click',updateGroupSettings);
     $('chat-group-invite-create')?.addEventListener('click',createGroupInvite);
     $('chat-group-requests')?.addEventListener('click',e=>{const a=e.target.closest('[data-join-approve]');if(a){reviewGroupRequest(a.dataset.joinApprove,true);return;}const d=e.target.closest('[data-join-reject]');if(d)reviewGroupRequest(d.dataset.joinReject,false);});
