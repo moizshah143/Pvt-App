@@ -2,7 +2,7 @@
 
 Working branch: `fix/full-repo-audit` (based on `feature/instagram-social-upgrade`)
 
-Production deployment and production database are intentionally unchanged. Do not deploy or apply the migration until the user explicitly asks.
+The production Supabase database has received the four backend migrations listed below. The production Vercel deployment and `main` branch remain unchanged.
 
 ## Implemented on this branch
 
@@ -10,40 +10,45 @@ Production deployment and production database are intentionally unchanged. Do no
 - Smoother tab transitions, reduced-motion handling, browser back/forward support, active-tab styling.
 - Instagram-inspired profile presentation with editable bio/avatar/name, privacy state, post/follower/following counts, follower/following lists, and post/Reel grid.
 - Public-account follow/unfollow; private accounts continue using the existing friend-request approval flow.
-- Friends list online/offline indicators using the existing privacy-aware private Realtime presence channels and last-seen data. Presence subscriptions are capped at 20 to avoid excessive connections.
+- Friends list online/offline indicators using the existing privacy-aware private Realtime presence channels and last-seen data.
 - Social feed client for image/video posts, likes, comments, saves, sharing, and post audience selection.
 - 24-hour stories with media upload, audience selection, viewer, views and reactions.
 - Reels feed surface using vertical video posts.
 - Close Friends list management and Close Friends story audience.
-- Private social media storage bucket and RLS migration prepared for posts, follows, comments, likes, saves, stories, story views/reactions, and Close Friends.
-- Service-worker cache includes the new feed module.
-- Private-room create/join controls and invite-code sharing are restored in the chat inbox. The new backend owner-limit migration is prepared but not applied.
+- Private social Storage bucket and RLS policies for posts, follows, comments, likes, saves, stories, story views/reactions, and Close Friends.
+- Private-room create/join controls, invite-code display/copy, and server-enforced maximum of two owned private rooms.
+- Push-notification event replay guard and refreshed PWA service-worker cache.
 
-## Not yet complete
+## Live backend rollout
 
-- Public profile viewing for other accounts and profile deep links.
-- Follow-request workflow for private profiles (existing friend requests remain the private-profile approval path).
-- Full comment threads, nested replies, comment moderation and post tagging.
-- Story highlights/archive, story progress/next/previous navigation and richer viewer controls.
-- Explore discovery/search ranking, hashtags, mentions and tagged-post workflows.
-- DM message requests, priority/general inbox, and expanded inbox management.
-- Notifications for follows, likes, comments, story reactions and mentions.
-- More complete Reels interactions and feed ranking.
-- Accessibility, security, database-policy, realtime and multi-account tests.
-- Browser/device QA on current Android and iOS devices.
+Applied successfully to Supabase:
 
-## Repository audit update
+1. `social_feed_stories_reels`
+2. `private_room_owner_limit`
+3. `push_notification_idempotency`
+4. `social_foreign_key_indexes`
 
-- The repository audit and repair notes are in `REPO_AUDIT_REPORT.md`.
-- 23 migration filenames were aligned to the connected database's applied version IDs; 10 other tracked applied migrations already matched.
-- Seven superseded bundled migration scripts were moved to `supabase/legacy-migrations/` to prevent accidental replay of older function/policy definitions.
-- The social feed, private-room owner-limit, and push-notification idempotency migrations remain pending. None has been applied to the live database.
+Verified: 9 social tables, 24 social RLS policies, private `social-media` bucket, 3 Storage policies, 7 new foreign-key indexes, and restricted push-event RPC permissions.
 
-## Rollout gate
+Edge Functions: `push-notify` ACTIVE version 4; `turn-credentials` ACTIVE version 1.
 
-1. Review the SQL migration and frontend implementation together.
-2. Apply the migration only after explicit user approval to begin rollout.
-3. Run Supabase security/performance checks and verify RLS/media audience enforcement.
-4. Run authenticated multi-account functional tests.
-5. Build and test a preview deployment without changing production alias.
-6. Deploy production only after the user explicitly says to deploy.
+## Remaining provider setup and QA
+
+- Add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` to Supabase Edge Function secrets; then test an authenticated push notification.
+- Confirm `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` are configured; then test an authenticated call setup.
+- Enable leaked-password protection in Supabase Auth.
+- Test with two real accounts: login, chat, media sharing, feed, follows, stories, reels, room cap, and privacy rules.
+- Complete iOS Safari and Android Chrome QA, offline/PWA checks, accessibility, and performance testing.
+
+## Not yet implemented / not yet verified
+
+- Public profile deep links and full viewing of other users' profiles.
+- Dedicated follow-request workflow for private profiles (existing friend requests remain the approval path).
+- Full comment threads/nested replies, tagging, hashtags, mentions, discovery ranking, and story highlights/archive.
+- Expanded DM requests and all social notification types.
+- Successful authenticated end-to-end tests for push, TURN, media privacy, and multi-account flows.
+- Real-device and load testing. No concurrent-user capacity guarantee is made.
+
+## Release gate
+
+Do not merge into `main` or deploy the production Vercel alias until preview build and authenticated multi-account QA pass, and the user explicitly asks for production deployment.

@@ -26,11 +26,14 @@ SECURITY NOTES
 - The browser uses only a Supabase publishable key. Never put a service-role key, database password, TURN secret, or VAPID private key in browser code.
 - Keep provider secrets in Supabase Edge Function secrets.
 - Database row access is enforced with RLS; source-level checks do not replace account-to-account tests.
-- Social media is stored in a private Storage bucket and delivered with signed URLs after the social migration is applied.
+- Social media is stored in a private Storage bucket and delivered with signed URLs after authorization.
+- The push-event claim RPC is restricted to service_role; the event table is not directly exposed to client roles.
 
 CURRENT RELEASE STATUS
-- Main branch is behind the social-upgrade branch. Work in progress is kept on a separate audit/fix branch until reviewed.
-- The social feed / stories / reels, private-room owner-limit, and push-notification idempotency migrations are repository changes only; they have not been applied to the live database.
-- Push and TURN provider secrets still require account-owner configuration.
-- No physical iOS/Android device test, two-account end-to-end test, or production load test has been completed.
-- Do not describe the app as fully tested or production-ready until the release checklist in FINAL-SERVICE-SETUP.md is completed.
+- Backend migrations have been applied to the connected production Supabase project.
+- push-notify is deployed at version 4; turn-credentials is active at version 1.
+- VAPID push secrets and Cloudflare TURN secrets still require verification/configuration in Supabase.
+- Supabase Auth leaked-password protection remains disabled.
+- Main branch and production Vercel deployment are unchanged; the repaired source remains on fix/full-repo-audit.
+- Static GitHub Actions audit passes. No physical iOS/Android device test, two-account end-to-end test, or production load test has been completed.
+- Do not describe the app as fully tested or production-ready until the release checklist in REPO_AUDIT_REPORT.md is completed.
