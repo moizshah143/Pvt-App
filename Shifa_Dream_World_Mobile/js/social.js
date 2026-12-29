@@ -174,13 +174,28 @@
   async function onSession(session){
     user=session?.user||null;
     if(!user){profile=null;showAuth();return;}
-    showWorkspace();
     try{
+      const {data:aal,error:aalError}=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if(aalError) throw aalError;
+      if(aal?.nextLevel==='aal2'&&aal?.currentLevel!=='aal2'){
+        profile=null;showAuth();
+        const gate=$('social-notice');
+        if(gate){
+          gate.textContent='Two-factor verification required. Open the Chats tab and complete the 6-digit verification code to continue.';
+          gate.classList.remove('hidden','error');
+          clearTimeout(notice.timer);
+        }
+        return;
+      }
+      showWorkspace();
       await loadProfile();await loadRequests();
       const params=new URLSearchParams(location.search);
       if(params.get('view')==='requests') showView('requests');
     }
-    catch(error){notice(error.message+' — agar naya account hai to email confirmation ke baad dobara sign in karo.',true);}
+    catch(error){
+      profile=null;showAuth();
+      notice(error.message+' — agar naya account hai to email confirmation ke baad dobara sign in karo.',true);
+    }
   }
   function init(){
     if(!client){notice('Supabase load nahi hui. Internet check karo.',true);return;}
