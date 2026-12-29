@@ -2,6 +2,28 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const main = $('main-app');
+  // Apply native lazy loading to static and dynamically-rendered images.
+  const prepareImage = image => {
+    if (!image.hasAttribute('loading')) image.setAttribute('loading', 'lazy');
+    if (!image.hasAttribute('decoding')) image.setAttribute('decoding', 'async');
+    if (!image.hasAttribute('fetchpriority')) image.setAttribute('fetchpriority', 'low');
+  };
+  document.querySelectorAll('img').forEach(prepareImage);
+  const imageMutationObserver = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.tagName === 'IMG') prepareImage(node);
+        node.querySelectorAll?.('img').forEach(prepareImage);
+      }
+    }
+  });
+  imageMutationObserver.observe(document.documentElement, {childList:true,subtree:true});
+  const brandLogo = document.querySelector('.pvt-brand-logo');
+  if (brandLogo) {
+    brandLogo.setAttribute('loading', 'eager');
+    brandLogo.setAttribute('fetchpriority', 'high');
+  }
   function switchTab(tab) {
     const allowed = ['home', 'social', 'chat', 'profile'];
     if (!allowed.includes(tab)) return;
