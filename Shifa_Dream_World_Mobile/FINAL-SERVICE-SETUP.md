@@ -1,6 +1,6 @@
 # Pvt App — final service setup checklist
 
-The application code and authenticated TURN credential endpoint are prepared. These external provider settings must be completed by the project owner in the provider dashboards. Never commit these values or paste private keys into chat.
+The application code and authenticated TURN credential endpoint are prepared. External provider settings that require account ownership must be completed in the provider dashboards. Never commit private values or paste them into chat.
 
 ## 1. Supabase Edge Function secrets
 
@@ -43,9 +43,21 @@ Open **Authentication → Sign In / Providers → Email** in the Supabase dashbo
 - Require lowercase, uppercase, digits, and symbols where supported.
 - Enable **Prevent use of leaked passwords** if the project plan exposes this option.
 
-Supabase documents leaked-password protection as a Pro-plan-and-above feature. If this project is on the Free plan, the toggle may not be available; use the stronger password rules as a fallback. Do not repeatedly search for a missing toggle or change plans without the project owner's approval.
+Supabase's leaked-password protection checks against HaveIBeenPwned.org and may be limited by the project's plan. If the toggle is unavailable, use stronger password rules as a fallback. Do not change plans without the project owner's approval.
 
-## 3. Verification after secrets are saved
+## 3. Scheduled cleanup
+
+The database now has `pg_cron` 1.6.4 enabled and an active job named `pvt-app-expired-text-message-cleanup` running every 10 minutes.
+
+- It deletes expired **text-only** messages in batches of up to 500.
+- It clears reply references before deletion and lets message-related database rows cascade.
+- It deliberately skips messages with image/audio paths or attachment rows until a trusted Storage cleanup worker can remove private media objects safely.
+- The cleanup function is not executable by `anon` or `authenticated`.
+- The function was manually invoked once during verification and deleted 0 rows.
+
+This does not yet schedule delivery of future messages. Scheduled-message delivery still depends on the existing app-open flow.
+
+## 4. Verification after secrets are saved
 
 - Push: enable notifications on two devices/accounts; verify background delivery and tap-through.
 - TURN: initiate audio and video calls on different networks; confirm relay candidates are gathered and calls connect.
@@ -57,5 +69,8 @@ Supabase documents leaked-password protection as a Pro-plan-and-above feature. I
 - Supabase Edge Function `turn-credentials` is deployed with JWT verification enabled.
 - It verifies the signed-in user, calls Cloudflare's credential-generation endpoint, returns short-lived ICE servers, and never returns the TURN key.
 - Direct and group call setup now requests TURN credentials before creating peer connections.
-- VAPID and Cloudflare TURN secrets are not set by this repository change; they must be added in the Supabase dashboard.
-- No real multi-device push or call test has been completed yet.
+- VAPID and Cloudflare TURN secrets are not currently configured; they must be added in the Supabase dashboard.
+- Leaked-password protection remains disabled in Supabase Auth.
+- The database cleanup job is active as described above.
+- Admin review/processing for reports, feedback, and account deletion is not complete.
+- No real multi-device push, call, iOS Safari, Android Chrome, or two-account end-to-end test has been completed yet.
