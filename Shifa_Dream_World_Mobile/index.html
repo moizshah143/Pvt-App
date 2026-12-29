@@ -181,6 +181,23 @@
               <button type="submit" class="chat-secondary-btn w-full">Send email change confirmation</button>
             </form>
             <p class="chat-notify-note">Email changes take effect only after the confirmation steps required by your Supabase Auth settings are completed.</p>
+            <div class="chat-notify-divider"></div>
+            <div class="chat-vip-head"><div><strong>Account & Data</strong><small>Export your information or request account deletion</small></div></div>
+            <div class="chat-account-data-card">
+              <p class="chat-notify-note">Download a JSON copy of your profile, conversations you belong to, messages, saved items, settings and attachment details.</p>
+              <button id="chat-export-data" type="button" class="chat-secondary-btn w-full">Export my data (JSON)</button>
+            </div>
+            <div class="chat-account-data-card chat-account-delete-card">
+              <strong>Delete account</strong>
+              <p class="chat-notify-note">You can submit an account deletion request after confirming your password. Your account is not deleted immediately; the request must be processed securely by the app administrator.</p>
+              <form id="chat-delete-account-form" class="space-y-3">
+                <label class="chat-label">Confirm your current password<input name="password" type="password" autocomplete="current-password" required minlength="8" class="chat-input" placeholder="Current password"></label>
+                <label class="chat-notify-check"><input name="confirm" type="checkbox" required><span><strong>I understand this submits an account deletion request.</strong><small>Do not use this for a password reset.</small></span></label>
+                <button type="submit" class="chat-danger-btn w-full">Request account deletion</button>
+              </form>
+              <div id="chat-delete-request-status" class="chat-security-status" role="status">Checking deletion request…</div>
+              <button id="chat-cancel-delete-request" type="button" class="hidden chat-quiet-btn w-full">Cancel pending deletion request</button>
+            </div>
             <p class="chat-notify-note">When set to Nobody, your online status and last seen are hidden. Turning off read receipts also hides other people's Seen status from you.</p>
             <p class="chat-notify-note">Device permission and server push setup are also required for background alerts.</p>
           </section>
