@@ -41,6 +41,12 @@
       return '<button type="button" class="pvt-story-person" data-open-story="'+safe(s.id)+'"><span class="pvt-story-avatar '+(own?'is-own':'')+'"><img src="'+safe(p.avatar_url||fallback)+'" alt=""></span><small>'+safe(own?'Your story':p.username||p.display_name||'Member')+'</small></button>';
     }).join('');
     $('feed-add-story')?.addEventListener('click',()=>showModal('feed-story-modal'));
+    const profileRail=$('social-profile-highlights');
+    if(profileRail){
+      const ownStories=stories.filter(s=>s.user_id===user?.id);
+      profileRail.innerHTML='<button type="button" class="pvt-highlight-empty" id="social-profile-add-story"><span>＋</span><small>New story</small></button>'+ownStories.map(s=>'<button type="button" class="pvt-highlight-empty pvt-highlight-story" data-open-story="'+safe(s.id)+'"><span><i class="fa-regular fa-clock"></i></span><small>'+relativeTime(s.created_at)+'</small></button>').join('');
+      $('social-profile-add-story')?.addEventListener('click',()=>showModal('feed-story-modal'));
+    }
   }
   async function renderPosts(targetId,isReel=false){
     const target=$(targetId);if(!target)return;
@@ -67,6 +73,15 @@
     }));
     target.innerHTML=cards.join('');
   }
+  async function loadProfileGrid(kind='posts'){
+    const grid=$('social-profile-grid');if(!grid||!user)return;
+    if(kind==='tagged'){grid.innerHTML='<div class="pvt-profile-empty"><i class="fa-solid fa-user-tag"></i><strong>No tagged posts</strong><span>Posts you are tagged in will appear here.</span></div>';return;}
+    const {data,error}=await client.from('social_posts').select('id,media_path,media_type,is_reel,created_at').eq('user_id',user.id).eq('is_reel',kind==='reels').order('created_at',{ascending:false}).limit(30);
+    if(error||!data?.length){grid.innerHTML='<div class="pvt-profile-empty"><i class="'+(kind==='reels'?'fa-solid fa-clapperboard':'fa-regular fa-images')+'"></i><strong>'+(kind==='reels'?'No reels yet':'No posts yet')+'</strong><span>'+(kind==='reels'?'Your short videos will appear here.':'Share a photo or video to start your profile grid.')+'</span></div>';return;}
+    const items=await Promise.all(data.map(async post=>{let url='';try{url=await signedUrl(post.media_path);}catch{}return url?'<button type="button" class="pvt-profile-grid-item" data-profile-media="'+safe(post.id)+'">'+(post.media_type==='video'?'<video src="'+safe(url)+'" muted playsinline preload="metadata"></video>':'<img src="'+safe(url)+'" alt="Your post" loading="lazy">')+(post.media_type==='video'?'<i class="fa-solid fa-play"></i>':'')+'</button>':'';}));
+    grid.innerHTML=items.filter(Boolean).join('')||'<div class="pvt-profile-empty"><strong>Media unavailable</strong></div>';
+  }
+  window.pvtSocialLoadProfileGrid=loadProfileGrid;
   async function loadFeed(){await Promise.all([loadStories(),renderPosts('feed-post-list',false)]);}
   async function loadReels(){await renderPosts('feed-reels-list',true);}
   async function createPost(event){
@@ -148,6 +163,7 @@
     $('feed-story-viewer')?.addEventListener('click',e=>{const button=e.target.closest('[data-story-reaction]');if(button)reactToStory(button.dataset.storyReaction);});
     document.addEventListener('click',e=>{
       const story=e.target.closest('[data-open-story]');if(story)openStory(story.dataset.openStory);
+      const gridItem=e.target.closest('[data-profile-media]');if(gridItem){const card=gridItem;const video=card.querySelector('video');if(video){video.controls=true;video.play().catch(()=>{});}else{const img=card.querySelector('img');if(img)window.open(img.src,'_blank','noopener');}}
       const like=e.target.closest('[data-post-like]');if(like)toggleLike(like.dataset.postLike);
       const comment=e.target.closest('[data-post-comment]');if(comment)addComment(comment.dataset.postComment);
       const share=e.target.closest('[data-post-share]');if(share)sharePost(share.dataset.postShare);
