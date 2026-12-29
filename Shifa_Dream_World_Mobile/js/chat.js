@@ -40,6 +40,8 @@
   let searchDateFilter = 'any';
   let replyingTo = null;
   let passwordRecovery = false;
+  let pendingConfirmationEmail = '';
+  let authBootstrapUserId = null;
   let mediaRecorder = null;
   let audioStream = null;
   let voiceChunks = [];
@@ -82,6 +84,18 @@
     if (typeof window.toast === 'function') window.toast(message);
   }
   function setStatus(message) { if (chatStatus) chatStatus.textContent = message; }
+  function setAuthFeedback(message='',isError=false,showResend=false){
+    const box=$('chat-auth-feedback'),resend=$('chat-resend-confirmation');
+    if(box){box.textContent=message;box.classList.toggle('hidden',!message);box.classList.toggle('is-error',!!isError);box.classList.toggle('is-success',!!message&&!isError);}
+    if(resend)resend.classList.toggle('hidden',!showResend);
+  }
+  function setAuthMode(mode='signin'){
+    const forms={signin:$('chat-signin-form'),signup:$('chat-signup-form'),recovery:$('chat-recovery-form')};
+    Object.entries(forms).forEach(([key,form])=>form?.classList.toggle('hidden',key!==mode));
+    if(mode!=='signup')pendingConfirmationEmail='';
+    if(mode!=='signin')setAuthFeedback('');
+    if(mode==='signin')forms.signin?.querySelector('input[name="email"]')?.focus({preventScroll:true});
+  }
   function showAuth() {
     authPanel?.classList.remove('hidden');
     roomPanel?.classList.add('hidden');
@@ -1794,26 +1808,55 @@
   }
   async function handleAuth(event) {
     event.preventDefault();
-    if(!client){notify('Chat service load nahi hui. Internet check karo.',true);return;}
-    const form=event.currentTarget;
-    const email=form.email.value.trim();
-    const password=form.password.value;
-    const mode=form.dataset.mode;
-    const button=form.querySelector('button[type=submit]');
-    button.disabled=true;
+    if(!client){setAuthFeedback('Connection issue. Please refresh and try again.',true);return;}
+    const form=event.currentTarget,mode=form.dataset.mode;
+    const email=String(form.elements.email?.value||'').trim().toLowerCase();
+    const password=String(form.elements.password?.value||'');
+    const displayName=String(form.elements.displayName?.value||'').trim();
+    const confirmPassword=String(form.elements.confirmPassword?.value||'');
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)){setAuthFeedback('Please enter a valid email address.',true);return;}
+    if(password.length<8||password.length>72){setAuthFeedback('Password must be between 8 and 72 characters.',true);return;}
+    if(mode==='signup'){
+      if(displayName.length<2||displayName.length>40){setAuthFeedback('Name must be 2–40 characters.',true);return;}
+      if(password!==confirmPassword){setAuthFeedback('Both passwords do not match.',true);return;}
+    }
+    const button=form.querySelector('button[type=submit]'),original=button?.innerHTML;
+    if(button){button.disabled=true;button.textContent=mode==='signup'?'Creating account…':'Signing in…';}
+    setAuthFeedback('');
     try{
       if(mode==='signup'){
-        const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
-        if(error) throw error;
-        if(!data.session){notify('Account request ho gayi. Email confirmation check karo.');}
-        else notify('Account ban gaya.');
+        const {data,error}=await client.auth.signUp({
+          email,password,
+          options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:displayName}}
+        });
+        if(error)throw error;
+        form.reset();
+        if(data.session){
+          pendingConfirmationEmail='';
+          setAuthFeedback('Your account is ready. You are signed in.',false);
+          notify('Account created successfully.');
+        }else{
+          pendingConfirmationEmail=email;
+          setAuthFeedback('Account created. Open the confirmation email we sent, then return here and sign in. Check Spam/Junk too.',false,true);
+        }
       }else{
-        const {error}=await client.auth.signInWithPassword({email,password});
-        if(error) throw error;
+        const {data,error}=await client.auth.signInWithPassword({email,password});
+        if(error){
+          if(error.code==='email_not_confirmed'){
+            pendingConfirmationEmail=email;
+            setAuthFeedback('Please confirm your email first. You can resend the confirmation message below.',true,true);
+            return;
+          }
+          if(error.code==='invalid_credentials')throw new Error('Email or password is incorrect. Check both and try again.');
+          throw error;
+        }
+        if(!data.session)throw new Error('Sign-in could not be completed. Please try again.');
+        form.reset();pendingConfirmationEmail='';setAuthFeedback('');
       }
-      form.reset();
-    }catch(error){notify(error.message,true);}
-    finally{button.disabled=false;}
+    }catch(error){
+      console.error('Pvt App authentication:',error);
+      setAuthFeedback(error.message||'Could not complete sign-in. Please try again.',true);
+    }finally{if(button){button.disabled=false;button.innerHTML=original;}}
   }
 
   async function loadNotificationSettings(){
@@ -2195,10 +2238,9 @@
     window.dispatchEvent(new CustomEvent('pvt:auth-state',{detail:{signedIn:!!user}}));
     if(passwordRecovery){
       authPanel?.classList.remove('hidden'); roomPanel?.classList.add('hidden');
-      $('chat-signin-form')?.classList.add('hidden'); $('chat-signup-form')?.classList.add('hidden');
-      $('chat-recovery-form')?.classList.remove('hidden'); return;
+      setAuthMode('recovery');setAuthFeedback('Choose a new password for your account.'); return;
     }
-    if(!user){stopPrivacyPresence();showAuth();setStatus('Sign in to open your private chat');return;}
+    if(!user){authBootstrapUserId=null;activeRoom=null;roomList=[];stopPrivacyPresence();showAuth();setAuthMode('signin');setStatus('Sign in to open your private chat');return;}
     showApp();
     try{
       if(await beginMfaGate())return;
@@ -2218,25 +2260,35 @@
     window.addEventListener('pagehide',saveLastSeen);
     if(!client){notify('Supabase library load nahi hui.',true);return;}
     $('chat-signin-form')?.addEventListener('submit',handleAuth);
-    $('chat-recovery-form')?.addEventListener('submit',async event=>{
-      event.preventDefault();const form=event.currentTarget;const password=form.elements.password.value,confirmPassword=form.elements.confirmPassword.value;
-      if(password.length<8){notify('Password kam az kam 8 characters ka hona chahiye.',true);return;}
-      if(password!==confirmPassword){notify('Dono passwords match nahi karte.',true);return;}
-      const button=form.querySelector('button[type=submit]');button.disabled=true;
-      try{const {error}=await client.auth.updateUser({password});if(error)throw error;passwordRecovery=false;form.reset();$('chat-recovery-form')?.classList.add('hidden');$('chat-signin-form')?.classList.remove('hidden');notify('Password update ho gaya. Ab naye password se sign in karo.');}
-      catch(error){notify(error.message,true);}finally{button.disabled=false;}
-    });
-    $('chat-recovery-back')?.addEventListener('click',()=>{passwordRecovery=false;$('chat-recovery-form')?.classList.add('hidden');$('chat-signin-form')?.classList.remove('hidden');});
-    $('chat-forgot-password')?.addEventListener('click',async()=>{
-      const email=$('chat-signin-form')?.elements.email?.value.trim();
-      if(!email){notify('Pehle apna email enter karo.',true);return;}
-      const button=$('chat-forgot-password');button.disabled=true;
-      try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;notify('Agar is email par account hai to reset link bhej diya gaya hai. Inbox aur spam folder check karo.');}
-      catch(error){notify(error.message,true);}finally{button.disabled=false;}
-    });
     $('chat-signup-form')?.addEventListener('submit',handleAuth);
-    $('chat-show-signup')?.addEventListener('click',()=>{$('chat-signin-form').classList.add('hidden');$('chat-signup-form').classList.remove('hidden');});
-    $('chat-show-signin')?.addEventListener('click',()=>{$('chat-signup-form').classList.add('hidden');$('chat-signin-form').classList.remove('hidden');});
+    $('chat-recovery-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,password=form.elements.password.value,confirmPassword=form.elements.confirmPassword.value;
+      if(password.length<8||password.length>72){setAuthFeedback('Password must be between 8 and 72 characters.',true);return;}
+      if(password!==confirmPassword){setAuthFeedback('Both passwords do not match.',true);return;}
+      const button=form.querySelector('button[type=submit]');button.disabled=true;button.textContent='Saving password…';
+      try{const {error}=await client.auth.updateUser({password});if(error)throw error;passwordRecovery=false;form.reset();setAuthMode('signin');setAuthFeedback('Password updated. You can now sign in with your new password.');}
+      catch(error){setAuthFeedback(error.message||'Password could not be updated.',true);}
+      finally{button.disabled=false;button.textContent='Save new password';}
+    });
+    $('chat-recovery-back')?.addEventListener('click',()=>{passwordRecovery=false;setAuthMode('signin');});
+    $('chat-forgot-password')?.addEventListener('click',async()=>{
+      const email=String($('chat-signin-form')?.elements.email?.value||'').trim().toLowerCase();
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)){setAuthFeedback('Enter your email address first, then choose Forgot password.',true);return;}
+      const button=$('chat-forgot-password');button.disabled=true;
+      try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;setAuthFeedback('If an account exists for this email, a password reset link has been sent. Check Inbox and Spam.');}
+      catch(error){setAuthFeedback(error.message||'Could not send the reset email.',true);}
+      finally{button.disabled=false;}
+    });
+    $('chat-resend-confirmation')?.addEventListener('click',async()=>{
+      const email=pendingConfirmationEmail||String($('chat-signin-form')?.elements.email?.value||'').trim().toLowerCase();
+      if(!email){setAuthFeedback('Enter the email address you used to create your account.',true);return;}
+      const button=$('chat-resend-confirmation');button.disabled=true;button.textContent='Sending…';
+      try{const {error}=await client.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;setAuthFeedback('Confirmation email requested. Check Inbox and Spam/Junk.',false,true);}
+      catch(error){setAuthFeedback(error.message||'Could not resend confirmation email.',true,true);}
+      finally{button.disabled=false;button.textContent='Resend confirmation email';}
+    });
+    $('chat-show-signup')?.addEventListener('click',()=>setAuthMode('signup'));
+    $('chat-show-signin')?.addEventListener('click',()=>setAuthMode('signin'));
     $('chat-open-saved')?.addEventListener('click',openSavedMessages);
     $('chat-open-notification-settings')?.addEventListener('click',openNotificationSettings);
     $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
