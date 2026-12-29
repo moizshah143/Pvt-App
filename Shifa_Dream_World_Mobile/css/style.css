@@ -1933,3 +1933,18 @@ button:not(:disabled){touch-action:manipulation}
 .chat-invite-copy small{font-size:10px;line-height:1.4;color:#A9A1BB}
 .chat-invite-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 @media(max-width:360px){.chat-invite-card{align-items:flex-start;flex-direction:column}.chat-invite-actions{width:100%;justify-content:flex-end}}
+
+
+/* Social comments: threaded replies and profile preview overlays */
+.pvt-comment-row{padding:.8rem 0;border-bottom:1px solid rgba(196,165,255,.12);overflow-wrap:anywhere}
+.pvt-comment-row>div{display:flex;align-items:baseline;gap:.45rem;flex-wrap:wrap}
+.pvt-comment-row>div strong{color:#fff;font-size:.9rem}
+.pvt-comment-row>div small{color:#a9a1bb;font-size:.75rem}
+.pvt-comment-row>p{margin:.35rem 0;color:#eee8f7;white-space:pre-wrap}
+.pvt-comment-row>[data-reply-comment]{margin-top:.25rem;font-size:.75rem}
+.pvt-comment-reply{margin-left:1.15rem;padding-left:.8rem;border-left:2px solid rgba(139,92,246,.45)}
+#pvt-comments-modal textarea{background:#171426;color:#fff;border:1px solid rgba(196,165,255,.2);outline:none}
+#pvt-comments-modal textarea:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.15)}
+#social-public-profile-modal .pvt-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#social-public-profile-modal .pvt-profile-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+@media(prefers-reduced-motion:reduce){.pvt-comment-row,.pvt-comment-reply{scroll-behavior:auto}}
