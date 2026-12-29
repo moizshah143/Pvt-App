@@ -1255,3 +1255,11 @@ button,[role="button"],a,input,select,textarea{touch-action:manipulation}
   .chat-glass-card,.pvt-call-card{border:1px solid CanvasText}
   button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid Highlight!important}
 }
+
+.chat-scheduled-list{display:grid;gap:6px;padding:0 10px}
+.chat-scheduled-heading{font-size:11px;color:#C4A5FF;font-weight:700;letter-spacing:.04em}
+.chat-scheduled-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;border:1px solid rgba(196,165,255,.16);border-radius:12px;background:rgba(33,28,53,.62)}
+.chat-scheduled-row span{display:grid;gap:3px;min-width:0}
+.chat-scheduled-row strong{font-size:12px;color:#fff;overflow-wrap:anywhere}
+.chat-scheduled-row small{font-size:10px;color:#A9A1BB}
+.chat-scheduled-row button{font-size:11px;color:#F0A5D5;padding:5px 8px;border-radius:8px;background:rgba(240,165,213,.08)}
