@@ -750,7 +750,16 @@
     if(error)throw error;
     activeRoom.e2eeEnabled=!!data?.enabled;
     if(button){button.classList.toggle('is-active',activeRoom.e2eeEnabled);button.title=activeRoom.e2eeEnabled?'End-to-end encryption is on':'Set up end-to-end encryption';button.setAttribute('aria-pressed',String(activeRoom.e2eeEnabled));}
-    if(note){note.textContent=activeRoom.e2eeEnabled?'End-to-end encrypted · text messages only on this phase':'Private chat · encryption not enabled';note.classList.toggle('active',activeRoom.e2eeEnabled);note.classList.remove('hidden');}
+    if(note){
+      note.textContent=activeRoom.e2eeEnabled?'Encrypted text · verify both fingerprints with your contact before trusting.':'Private chat · encryption not enabled';
+      note.classList.toggle('active',activeRoom.e2eeEnabled);note.classList.remove('hidden');
+      if(activeRoom.e2eeEnabled){
+        try{
+          const local=await readLocalEncryptionIdentity(),peer=await getPeerEncryptionKey(activeRoom.peerId);
+          note.textContent+=' Your fingerprint: '+(local?.fingerprint||'not on this device')+' · Contact fingerprint: '+(peer?.fingerprint||'not available');
+        }catch{note.textContent+=' Key verification details unavailable on this device.';}
+      }
+    }
   }
   async function toggleRoomEncryption(){
     if(!activeRoom||activeRoom.roomType!=='direct'){notify('E2EE abhi sirf one-to-one chats mein available hai.',true);return;}
@@ -763,7 +772,11 @@
         activeRoom.e2eeEnabled=false;await refreshRoomEncryption();notify('New messages ke liye encryption off ho gayi.');return;
       }
       const peer=await getPeerEncryptionKey(activeRoom.peerId);
-      if(!peer){notify('Aapki encryption identity set ho gayi. Doosre member ko bhi is chat mein lock icon dabakar setup karna hoga.',true);return;}
+      if(!peer){
+        const note=$('chat-e2ee-note');
+        if(note){note.textContent='Your safety fingerprint: '+identity.fingerprint+' · Ask the other member to set up encryption, then compare fingerprints using another trusted channel.';note.classList.add('active');}
+        notify('Aapki encryption identity set ho gayi. Doosre member ko bhi lock icon dabakar setup karna hoga.',true);return;
+      }
       const {data:existing,error:readError}=await client.from('chat_room_encryption').select('room_id').eq('room_id',activeRoom.id).maybeSingle();
       if(readError)throw readError;
       const change=existing
@@ -1139,6 +1152,13 @@
       try{
         const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:entry.iv},session.key,entry.ciphertext);
         const payload=JSON.parse(new TextDecoder().decode(plain));
+        const {data:roomEncryption,error:encryptionError}=await client.from('chat_room_encryption').select('enabled').eq('room_id',entry.roomId).maybeSingle();
+        if(encryptionError)throw encryptionError;
+        if(roomEncryption?.enabled){
+          await new Promise((resolve,reject)=>{const tx=db.transaction('messages','readwrite');tx.objectStore('messages').delete(entry.id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+          notify('An offline message was removed because this chat now uses encryption. Please send it again in the chat.',true);
+          continue;
+        }
         const {data:sentMessage,error}=await client.from('chat_messages').insert({
           room_id:entry.roomId,sender_id:session.userId,body:payload.body,
           reply_to:payload.replyTo||null,thread_id:payload.threadId||null,client_message_id:entry.id
@@ -1443,6 +1463,13 @@
         const {data:member,error:memberError}=await client.from('room_members').select('room_id').eq('room_id',item.room_id).eq('user_id',user.id).maybeSingle();
         if(memberError)continue;
         if(!member){await client.from('chat_scheduled_messages').update({cancelled_at:new Date().toISOString()}).eq('id',item.id).is('sent_at',null);continue;}
+        const {data:roomEncryption,error:encryptionError}=await client.from('chat_room_encryption').select('enabled').eq('room_id',item.room_id).maybeSingle();
+        if(encryptionError)continue;
+        if(roomEncryption?.enabled){
+          await client.from('chat_scheduled_messages').update({cancelled_at:new Date().toISOString()}).eq('id',item.id).is('sent_at',null).is('cancelled_at',null);
+          notify('A scheduled message was cancelled because this chat now uses encryption.',true);
+          continue;
+        }
         let messageId=null;
         const {data:sent,error:sendError}=await client.from('chat_messages').insert({
           room_id:item.room_id,sender_id:user.id,body:item.body,reply_to:item.reply_to,thread_id:item.thread_id,client_message_id:item.id
