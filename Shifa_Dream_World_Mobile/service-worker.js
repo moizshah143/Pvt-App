@@ -1,74 +1,65 @@
-const CACHE='pvt-app-midnight-aurora-v54';
+const CACHE='pvt-app-midnight-aurora-v55';
 const CORE=['./','./index.html','./css/style.css','./js/app.js','./js/i18n.js','./js/push.js','./js/chat.js','./js/call.js','./js/social.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
-
+const MAX_DYNAMIC_ASSETS=100;
 self.addEventListener('install',event=>{
-  event.waitUntil(
-    caches.open(CACHE)
-      .then(cache=>cache.addAll(CORE))
-      .then(()=>self.skipWaiting())
-  );
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
 });
-
 self.addEventListener('activate',event=>{
-  event.waitUntil(
-    caches.keys()
-      .then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))
-      .then(()=>self.clients.claim())
-  );
+  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
 });
-
+function isStaticAsset(request,url){
+  if(request.method!=='GET'||url.origin!==self.location.origin||request.destination==='document')return false;
+  return /\.(?:css|js|mjs|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|webmanifest)$/i.test(url.pathname);
+}
+async function trimAssetCache(cache){
+  const keys=await cache.keys();
+  const coreUrls=CORE.map(path=>new URL(path,self.location.origin).href);
+  const dynamic=keys.filter(request=>!coreUrls.includes(request.url));
+  if(dynamic.length>MAX_DYNAMIC_ASSETS)await Promise.all(dynamic.slice(0,dynamic.length-MAX_DYNAMIC_ASSETS).map(request=>cache.delete(request)));
+}
 self.addEventListener('fetch',event=>{
   const request=event.request;
-  if(request.method!=='GET') return;
+  if(request.method!=='GET')return;
   const url=new URL(request.url);
-  if(url.origin!==self.location.origin) return;
-
-  event.respondWith(
-    caches.match(request).then(cached=>{
-      if(cached) return cached;
-      return fetch(request).then(response=>{
-        if(response.ok){
-          const copy=response.clone();
-          caches.open(CACHE).then(cache=>cache.put(request,copy));
-        }
-        return response;
-      }).catch(()=>{
-        if(request.mode==='navigate') return caches.match('./index.html');
-        return Response.error();
-      });
-    })
-  );
+  if(url.origin!==self.location.origin)return;
+  if(request.mode==='navigate'){
+    event.respondWith(fetch(request).then(response=>{
+      if(response.ok)caches.open(CACHE).then(cache=>cache.put('./index.html',response.clone()));
+      return response;
+    }).catch(()=>caches.match('./index.html')));
+    return;
+  }
+  if(!isStaticAsset(request,url))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    const cached=await cache.match(request);
+    const refresh=fetch(request).then(async response=>{
+      if(response.ok){await cache.put(request,response.clone());await trimAssetCache(cache);}
+      return response;
+    }).catch(()=>null);
+    if(cached){event.waitUntil(refresh.then(()=>undefined));return cached;}
+    return await refresh||Response.error();
+  })());
 });
-
 self.addEventListener('push',event=>{
   let payload={};
-  try { payload=event.data?.json()||{}; } catch { payload={body:event.data?.text()||''}; }
+  try{payload=event.data?.json()||{};}catch{payload={body:event.data?.text()||''};}
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     const visible=windows.some(client=>client.visibilityState==='visible'&&new URL(client.url).origin===self.location.origin);
-    if(visible) return;
+    if(visible)return;
     await self.registration.showNotification(payload.title||'Pvt App',{
-      body:payload.body||'You have a new update.',
-      icon:'./icon-192.png',
-      badge:'./icon-192.png',
-      tag:payload.tag||'pvt-app-update',
-      data:{url:payload.url||'./index.html'},
-      renotify:true
+      body:payload.body||'You have a new update.',icon:'./icon-192.png',badge:'./icon-192.png',
+      tag:payload.tag||'pvt-app-update',data:{url:payload.url||'./index.html'},renotify:true
     });
   })());
 });
-
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
   const target=new URL(event.notification.data?.url||'./index.html',self.location.origin).href;
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-    for(const client of windows){
-      if(new URL(client.url).origin===self.location.origin){
-        await client.navigate(target);
-        return client.focus();
-      }
-    }
+    for(const client of windows)if(new URL(client.url).origin===self.location.origin){await client.navigate(target);return client.focus();}
     return self.clients.openWindow(target);
   })());
 });
