@@ -1517,3 +1517,78 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 #chat-room-panel [role="status"],.social-notice:not(.error){border-radius:13px;background:rgba(110,219,194,.08);color:#B8F4E4}
 #tab-home button,#tab-social button,#tab-profile button,#chat-room-panel button{min-height:40px}
 @media(prefers-reduced-motion:reduce){.chat-group-modal:not(.hidden),.pvt-call-overlay:not(.hidden),.chat-group-modal:not(.hidden) .chat-group-modal-card,.pvt-call-overlay:not(.hidden) .pvt-call-card,.pvt-call-overlay:not(.hidden) .pvt-group-call-card{animation:none!important}}
+
+
+/* Phase 5.46 — Aurora motion, spring feedback and native view transitions.
+   Decorative only: existing controls, routes and chat behavior are unchanged. */
+@keyframes pvtAuroraDrift {
+  0%,100% { background-position: 0% 0%, 100% 0%, 50% 100%; }
+  50% { background-position: 14% 8%, 86% 12%, 44% 88%; }
+}
+@keyframes pvtSpringPop {
+  0% { transform: scale(.94); }
+  58% { transform: scale(1.035); }
+  78% { transform: scale(.988); }
+  100% { transform: scale(1); }
+}
+@keyframes pvtMessageArrive {
+  from { opacity: 0; transform: translateY(9px) scale(.975); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes pvtTypingDot {
+  0%,60%,100% { transform: translateY(0); opacity: .45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+#app-shell {
+  background-size: 160% 160%, 160% 160%, 160% 160%, 100% 100%;
+  animation: pvtAuroraDrift 26s ease-in-out infinite;
+}
+#main-app > .app-tab {
+  transform-origin: 50% 18%;
+  backface-visibility: hidden;
+}
+#bottom-nav .bnav-btn.active {
+  animation: pvtSpringPop .38s cubic-bezier(.2,.8,.2,1) both;
+}
+.chat-message {
+  animation: pvtMessageArrive .24s cubic-bezier(.2,.75,.25,1) both;
+}
+.chat-reaction-chip:active,
+.chat-save-message:active,
+.chat-pin-message:active,
+.chat-forward-message:active {
+  transform: scale(.92);
+}
+.chat-typing::after {
+  content: " ···";
+  display: inline-block;
+  letter-spacing: 2px;
+  animation: pvtTypingDot .95s ease-in-out infinite;
+}
+::view-transition-old(root) {
+  animation: pvtViewOut .16s ease both;
+}
+::view-transition-new(root) {
+  animation: pvtViewIn .24s cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes pvtViewOut {
+  to { opacity: .72; transform: translateY(-3px) scale(.995); }
+}
+@keyframes pvtViewIn {
+  from { opacity: .7; transform: translateY(5px) scale(.995); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (hover:hover) and (pointer:fine) {
+  .soft-card, .pink-card, .social-panel, .chat-inbox-item, .chat-room-item {
+    transition-timing-function: cubic-bezier(.2,.8,.2,1);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  #app-shell { animation:none!important; }
+  #bottom-nav .bnav-btn.active, .chat-message { animation:none!important; }
+  .chat-typing::after { animation:none!important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation:none!important; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  #app-shell { backdrop-filter:none; -webkit-backdrop-filter:none; }
+}
