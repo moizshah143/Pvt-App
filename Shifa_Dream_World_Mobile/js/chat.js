@@ -2066,6 +2066,23 @@
     try{localStorage.setItem('pvt-app-accessibility',JSON.stringify(prefs));}catch(_){}
     applyAccessibilityPreferences();notify('Accessibility preferences saved.');
   }
+  async function checkDeviceStorage(){
+    const output=$('chat-storage-status'),button=$('chat-check-storage');
+    if(!output)return;
+    if(!navigator.storage?.estimate){output.textContent='This browser does not provide a storage estimate.';return;}
+    if(button)button.disabled=true;
+    output.textContent='Checking device storage…';
+    try{
+      const estimate=await navigator.storage.estimate();
+      const used=Number(estimate.usage)||0,quota=Number(estimate.quota)||0;
+      const fmt=value=>value>=1073741824?(value/1073741824).toFixed(2)+' GB':value>=1048576?(value/1048576).toFixed(1)+' MB':(value/1024).toFixed(0)+' KB';
+      const percent=quota?Math.min(100,Math.round(used/quota*100)):null;
+      let persistent='Storage persistence: not reported';
+      if(navigator.storage.persisted){try{persistent='Persistent storage: '+(await navigator.storage.persisted()?'enabled':'not enabled');}catch(_){}}
+      output.textContent='Used '+fmt(used)+(quota?' of '+fmt(quota)+' ('+percent+'%)':'')+'. '+persistent+'.';
+    }catch(error){output.textContent='Could not read device storage: '+(error.message||'Unknown error');}
+    finally{if(button)button.disabled=false;}
+  }
   async function openNotificationSettings(){
     $('chat-inbox-panel')?.classList.add('hidden');
     $('chat-saved-panel')?.classList.add('hidden');
@@ -2178,6 +2195,7 @@
     $('chat-access-font-size')?.addEventListener('change',saveAccessibilityPreferences);
     $('chat-access-contrast')?.addEventListener('change',saveAccessibilityPreferences);
     $('chat-access-motion')?.addEventListener('change',saveAccessibilityPreferences);
+    $('chat-check-storage')?.addEventListener('click',checkDeviceStorage);
     $('chat-export-data')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await exportAccountData();}catch(error){notify(error.message||'Data export failed.',true);}finally{button.disabled=false;}});
     $('chat-create-backup-form')?.addEventListener('submit',async event=>{
       event.preventDefault();const form=event.currentTarget,pass=form.elements.backupPassword.value,confirm=form.elements.confirmPassword.value,button=form.querySelector('button[type=submit]');
