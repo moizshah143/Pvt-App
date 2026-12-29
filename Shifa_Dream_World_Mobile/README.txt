@@ -30,7 +30,7 @@ SECURITY NOTES
 
 CURRENT RELEASE STATUS
 - Main branch is behind the social-upgrade branch. Work in progress is kept on a separate audit/fix branch until reviewed.
-- The social feed / stories / reels migration and the private-room owner-limit migration are repository changes only; they have not been applied to the live database.
+- The social feed / stories / reels, private-room owner-limit, and push-notification idempotency migrations are repository changes only; they have not been applied to the live database.
 - Push and TURN provider secrets still require account-owner configuration.
 - No physical iOS/Android device test, two-account end-to-end test, or production load test has been completed.
 - Do not describe the app as fully tested or production-ready until the release checklist in FINAL-SERVICE-SETUP.md is completed.

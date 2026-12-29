@@ -37,7 +37,7 @@ Production deployment and production database are intentionally unchanged. Do no
 - The repository audit and repair notes are in `REPO_AUDIT_REPORT.md`.
 - 23 migration filenames were aligned to the connected database's applied version IDs; 10 other tracked applied migrations already matched.
 - Seven superseded bundled migration scripts were moved to `supabase/legacy-migrations/` to prevent accidental replay of older function/policy definitions.
-- The social feed migration and private-room owner-limit migration remain pending. Neither has been applied to the live database.
+- The social feed, private-room owner-limit, and push-notification idempotency migrations remain pending. None has been applied to the live database.
 
 ## Rollout gate
 
