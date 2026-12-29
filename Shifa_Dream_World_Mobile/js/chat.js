@@ -966,9 +966,9 @@
     const index=Number.parseInt(answer,10)-1;
     if(!Number.isInteger(index)||index<0||index>=targets.length){notify('Valid chat number select karo.',true);return;}
     const target=targets[index];
-    const {error}=await client.from('chat_messages').insert({room_id:target.id,sender_id:user.id,body:msg.body,forwarded_from_id:msg.id});
+    const {data:forwarded,error}=await client.from('chat_messages').insert({room_id:target.id,sender_id:user.id,body:msg.body,forwarded_from_id:msg.id}).select('id').single();
     if(error){notify(error.message||'Message forward nahi hua.',true);return;}
-    window.pvtPush?.send('chat_message',{room_id:target.id});
+    window.pvtPush?.send('chat_message',{message_id:forwarded.id});
     notify('Message forward ho gaya.');
   }
   function renderSelectionToolbar(){
@@ -1183,7 +1183,10 @@
     $('chat-quiet-enabled').checked=!!settings.quiet_hours_enabled;
     $('chat-quiet-start').value=String(settings.quiet_start||'22:00').slice(0,5);
     $('chat-quiet-end').value=String(settings.quiet_end||'08:00').slice(0,5);
-    $('chat-notify-timezone').value=settings.timezone||timezone;
+    const timezoneSelect=$('chat-notify-timezone');
+    const selectedTimezone=settings.timezone||timezone;
+    if(timezoneSelect&&!Array.from(timezoneSelect.options).some(option=>option.value===selectedTimezone)){const option=document.createElement('option');option.value=selectedTimezone;option.textContent=selectedTimezone;timezoneSelect.append(option);}
+    if(timezoneSelect)timezoneSelect.value=selectedTimezone;
     $('chat-notify-direct').checked=settings.notify_direct_messages!==false;
     $('chat-notify-group').checked=settings.notify_group_messages!==false;
     $('chat-notify-friend').checked=settings.notify_friend_requests!==false;
