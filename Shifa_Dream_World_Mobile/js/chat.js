@@ -2356,6 +2356,7 @@
     $('chat-inbox-back')?.addEventListener('click',()=>{activeThreadId=null;$('chat-conversation')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');disconnectChannels();renderRooms();});
     $('chat-find-friends')?.addEventListener('click',()=>{if(typeof window.switchTab==='function')window.switchTab('social');});
     window.addEventListener('pvt:open-friend-chat',event=>openFriendChat(event.detail?.userId));
+    window.addEventListener('pvt:open-room',async event=>{const roomId=event.detail?.roomId;if(!roomId)return;try{await loadRooms();await openRoom(roomId);}catch(error){notify(error.message||'Chat open nahi ho saki.',true);}});
     window.addEventListener('pvt:friend-removed',async()=>{if(user){try{activeRoom=null;await loadRooms();}catch(error){notify(error.message,true);}}});
     $('chat-send-btn')?.addEventListener('click',sendText);
     $('chat-voice-record')?.addEventListener('click',()=>{if(mediaRecorder?.state==='recording')stopVoiceRecording();else startVoiceRecording();});
