@@ -881,6 +881,7 @@
     try{
       await loadDraft(activeRoom.id);
       await fetchMessages();
+      await renderScheduledMessages();
       await loadRoomReadState();
       if(activeRoom.roomType==='group') await loadGroupDetails();
       subscribeRoom();
@@ -1486,13 +1487,13 @@
       return all;
     };
     const own=async(table,column='user_id',order='id')=>fetchAll(()=>client.from(table).select('*').eq(column,uid).order(order,{ascending:true}));
-    const [profile,roomMemberships,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupVotes,reminders,createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests,pushSubscriptions]=await Promise.all([
+    const [profile,roomMemberships,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupVotes,reminders,createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests,pushSubscriptions,scheduledMessages]=await Promise.all([
       client.from('profiles').select('*').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data;}),
       own('room_members','user_id','room_id'),fetchAll(()=>client.from('friend_requests').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid)),
       fetchAll(()=>client.from('friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)),
       own('chat_message_reactions'),own('chat_message_attachments'),own('chat_message_bookmarks'),own('chat_room_pins','pinned_by','id'),own('chat_drafts','user_id','room_id'),
       own('chat_group_item_votes'),own('chat_message_reminders'),own('chat_group_invite_links','created_by'),own('chat_group_join_requests'),
-      own('user_privacy_settings','user_id','user_id'),own('user_last_seen','user_id','user_id'),own('chat_notification_settings','user_id','user_id'),own('chat_vip_contacts','user_id','vip_user_id'),own('chat_muted_rooms','user_id','room_id'),own('account_deletion_requests','user_id','user_id'),fetchAll(()=>client.from('push_subscriptions').select('id,created_at').eq('user_id',uid).order('id',{ascending:true}))
+      own('user_privacy_settings','user_id','user_id'),own('user_last_seen','user_id','user_id'),own('chat_notification_settings','user_id','user_id'),own('chat_vip_contacts','user_id','vip_user_id'),own('chat_muted_rooms','user_id','room_id'),own('account_deletion_requests','user_id','user_id'),fetchAll(()=>client.from('push_subscriptions').select('id,created_at').eq('user_id',uid).order('id',{ascending:true})),own('chat_scheduled_messages','sender_id','scheduled_for')
     ]);
     const roomIds=[...new Set(roomMemberships.map(x=>x.room_id))];
     const [rooms,messages,groupItems]=roomIds.length?await Promise.all([
@@ -1504,7 +1505,7 @@
       exportVersion:1,exportedAt:new Date().toISOString(),
       account:{id:uid,email:user.email||null,createdAt:user.created_at||null,metadata:user.user_metadata||{}},
       profile,rooms,roomMemberships,messages,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupItems,groupVotes,reminders,
-      createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests,pushSubscriptions,
+      createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests,pushSubscriptions,scheduledMessages,
       mediaManifest:{images:messages.filter(x=>x.image_path).map(x=>x.image_path),audio:messages.filter(x=>x.audio_path).map(x=>x.audio_path),documents:attachments.map(x=>({path:x.file_path,name:x.file_name,mimeType:x.mime_type,size:x.file_size}))}
     };
     if(download){
@@ -1608,6 +1609,9 @@
       restoredMessages++;
     }
     const roomSet=accessible;
+    const currentMessages=await client.from('chat_messages').select('id,client_message_id,room_id').eq('sender_id',user.id).not('client_message_id','is',null);
+    if(currentMessages.error)throw currentMessages.error;
+    const idMap=new Map((currentMessages.data||[]).map(x=>[x.client_message_id,x]));
     for(const attachment of (payload.data.attachments||[]).filter(x=>x.user_id===user.id&&roomSet.has(x.room_id))){
       const restored=idMap.get(attachment.message_id);
       if(!restored)continue;
@@ -1621,14 +1625,18 @@
       const {error}=await client.from('chat_drafts').upsert({room_id:draft.room_id,user_id:user.id,body:draft.body||'',updated_at:draft.updated_at||new Date().toISOString()},{onConflict:'room_id,user_id'});
       if(error)throw error;restoredDrafts++;
     }
-    const currentMessages=await client.from('chat_messages').select('id,client_message_id,room_id').eq('sender_id',user.id).not('client_message_id','is',null);
-    if(currentMessages.error)throw currentMessages.error;
-    const idMap=new Map((currentMessages.data||[]).map(x=>[x.client_message_id,x]));
     for(const bookmark of (payload.data.bookmarks||[]).filter(x=>x.user_id===user.id&&roomSet.has(x.room_id))){
       const restored=idMap.get(bookmark.message_id);
       if(!restored)continue;
       const {error}=await client.from('chat_message_bookmarks').upsert({user_id:user.id,room_id:restored.room_id,message_id:restored.id,created_at:bookmark.created_at},{onConflict:'user_id,message_id',ignoreDuplicates:true});
       if(error)throw error;restoredBookmarks++;
+    }
+    for(const item of (payload.data.scheduledMessages||[]).filter(x=>x.sender_id===user.id&&roomSet.has(x.room_id)&&Date.parse(x.scheduled_for)>Date.now()&&!x.sent_at&&!x.cancelled_at)){
+      const {data:exists,error:lookupError}=await client.from('chat_scheduled_messages').select('id').eq('id',item.id).maybeSingle();
+      if(lookupError)throw lookupError;
+      if(exists)continue;
+      const {error}=await client.from('chat_scheduled_messages').insert({id:item.id,room_id:item.room_id,sender_id:user.id,body:item.body,scheduled_for:item.scheduled_for});
+      if(error)throw error;
     }
     for(const settings of (payload.data.privacy||[]).filter(x=>x.user_id===user.id)){
       const {user_id,...safeSettings}=settings;const {error}=await client.from('user_privacy_settings').upsert({user_id:user.id,...safeSettings},{onConflict:'user_id'});if(error)throw error;
