@@ -172,7 +172,7 @@
         roomList.filter(item=>item.peerId===room.peerId).forEach(item=>item.presenceOnline=true);
         if(activeRoom?.peerId===room.peerId)updateConversationPresence();renderRooms();
       }).on('presence',{event:'leave'},()=>{
-        roomList.filter(item=>item.peerId===room.peerId).forEach(item=>{item.presenceOnline=false;});
+        roomList.filter(item=>item.peerId===room.peerId).forEach(item=>{item.presenceOnline=false;if(item.lastSeenAllowed)item.lastSeenAt=new Date().toISOString();});
         if(activeRoom?.peerId===room.peerId)updateConversationPresence();renderRooms();
       }).subscribe(status=>{
         if(status==='SUBSCRIBED'){
