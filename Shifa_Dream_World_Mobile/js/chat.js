@@ -608,7 +608,9 @@
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
       const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
       const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
-      const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message"><i class="fa-solid fa-pen"></i></button>':'';
+      const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&now-new Date(msg.created_at).getTime()<=15*60*1000?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message" title="Edit (15 min)"><i class="fa-solid fa-pen"></i></button>':'';
+      const copyButton=!msg.deleted_at&&msg.body?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
+      const undoButton=mine&&!msg.deleted_at&&now-new Date(msg.created_at).getTime()<=10*1000?'<button class="chat-unsend-message" data-unsend="'+safe(msg.id)+'" aria-label="Undo send" title="Undo send"><i class="fa-solid fa-rotate-left"></i></button>':'';
       const deleteButton=mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'';
       const selectable=mine&&!msg.deleted_at;
       const selected=selectedMessageIds.has(msg.id);
@@ -623,7 +625,7 @@
         const active=matches.some(item=>item.user_id===user.id);
         return '<button type="button" class="chat-reaction-chip '+(active?'active':'')+'" data-react="'+safe(msg.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'">'+emoji+(matches.length?' <span>'+matches.length+'</span>':'')+'</button>';
       }).join('')+'</div>':'';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+editButton+deleteButton+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
+      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton+undoButton+deleteButton+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
@@ -1032,12 +1034,19 @@
   async function editMessage(id) {
     const msg=roomMessages.find(m=>m.id===id);
     if(!msg||msg.sender_id!==user.id||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===id)||msg.deleted_at) return;
-    const next=prompt('Edit your message',msg.body||'');
+    if(Date.now()-new Date(msg.created_at).getTime()>15*60*1000){notify('Message edit karne ki 15-minute limit khatam ho gayi.',true);return;}
+    const next=prompt('Edit your message (15 minutes ke andar)',msg.body||'');
     if(next===null) return;
     const body=next.trim();
-    if(!body){notify('Empty message send nahi ho sakta.',true);return;}
-    const {error}=await client.from('chat_messages').update({body,edited_at:new Date().toISOString()}).eq('id',id).eq('sender_id',user.id);
-    if(error) notify(error.message,true); else await fetchMessages();
+    if(!body||body.length>4000){notify('Message 1 se 4000 characters ka hona chahiye.',true);return;}
+    const {error}=await client.from('chat_messages').update({body,edited_at:new Date().toISOString()}).eq('id',id).eq('sender_id',user.id).is('deleted_at',null);
+    if(error) notify(error.message,true); else {await fetchMessages();notify('Message edit ho gaya.');}
+  }
+  async function copyMessage(id) {
+    const msg=roomMessages.find(m=>m.id===id);
+    if(!msg||msg.deleted_at||!msg.body)return;
+    try{await navigator.clipboard.writeText(msg.body);notify('Message copied.');}
+    catch{notify('Copy permission available nahi hai.',true);}
   }
   function renderReplyComposer(){
     const bar=$('chat-reply-preview'); if(!bar) return;
@@ -1061,9 +1070,12 @@
     const room=roomList.find(item=>item.id===activeRoom.id); if(room) room.hiddenBefore=membership.hidden_before;
     replyingTo=null;renderReplyComposer();await fetchMessages();notify('Aapki chat history clear ho gayi.');
   }
-  async function deleteMessage(id) {
+  async function deleteMessage(id, undoSend=false) {
     const msg=roomMessages.find(m=>m.id===id);
-    if(!msg||msg.sender_id!==user.id||!confirm('Is message ko delete karna hai?')) return;
+    if(!msg||msg.sender_id!==user.id)return;
+    if(undoSend){
+      if(Date.now()-new Date(msg.created_at).getTime()>10*1000){notify('Undo Send ki 10-second limit khatam ho gayi.',true);return;}
+    }else if(!confirm('Is message ko delete karna hai?')) return;
     const oldImage=msg.image_path;
     const oldAudio=msg.audio_path;
     const oldAttachments=roomAttachments.filter(item=>item.message_id===id&&item.user_id===user.id);
@@ -1231,6 +1243,8 @@
       if(reaction){toggleReaction(reaction.dataset.react,reaction.dataset.emoji);return;}
       const reply=e.target.closest('[data-reply]');if(reply){startReply(reply.dataset.reply);return;}
       const edit=e.target.closest('[data-edit]');if(edit){editMessage(edit.dataset.edit);return;}
+      const copy=e.target.closest('[data-copy]');if(copy){copyMessage(copy.dataset.copy);return;}
+      const unsend=e.target.closest('[data-unsend]');if(unsend){deleteMessage(unsend.dataset.unsend,true);return;}
       const del=e.target.closest('[data-delete]');if(del){deleteMessage(del.dataset.delete);return;}
       const once=e.target.closest('[data-view-once]');if(once){openViewOnceMessage(once.dataset.viewOnce);return;}
       const img=e.target.closest('[data-image-view]');if(img){const src=img.src;const viewer=$('chat-image-viewer');$('chat-image-viewer-img').src=src;viewer.classList.remove('hidden');viewer.classList.remove('is-view-once');}
