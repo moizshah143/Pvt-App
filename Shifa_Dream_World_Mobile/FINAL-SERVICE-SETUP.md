@@ -103,3 +103,71 @@ These database limits protect authenticated accounts. They are not a global IP/W
 - Service-worker cache version advanced to v62.
 
 This is a source-level UI pass. Visual screenshots, assistive-technology checks, actual iPhone/Android testing, network throttling, and load testing remain required before claiming a final release audit.
+
+
+## 7. Browser compatibility and reduced-motion acceptance
+
+### Browser compatibility matrix
+Before release, verify the supported app flows in current stable versions of:
+- Safari on iOS (including installed PWA mode where supported).
+- Chrome on Android.
+- Chrome, Edge, Firefox, and Safari on desktop.
+- Installed PWA and normal browser-tab modes.
+- Narrow and wide viewports, portrait and landscape orientations.
+
+Check authentication, navigation, chat, uploads/downloads, notifications, calls, keyboard behavior, safe areas, storage, service-worker updates, and offline fallback. Record browser version, device/OS, result, and reproducible issue for each run. Unsupported browser features must use a tested fallback rather than silently breaking the screen.
+
+### Reduced-motion and accessibility checks
+- Confirm `prefers-reduced-motion: reduce` disables or substantially reduces non-essential transitions, aurora movement, ripple effects, shimmer, and message entrance motion.
+- Confirm core actions remain understandable without animation.
+- Check keyboard navigation, visible focus, semantic labels, screen-reader names, contrast, text scaling, touch target size, and form error announcements.
+- Check reduced-transparency preferences and ensure text remains legible.
+- Do not use motion as the only way to communicate state.
+
+## 8. Final quality audit — release acceptance checklist
+
+Mark each item **Pass / Fail / Not tested**, with device, browser, build/commit, date, and evidence. A source-code inspection alone is not a passing end-to-end test.
+
+### Screens and actions
+- [ ] Every screen checked at supported viewport sizes.
+- [ ] Every visible button, link, menu, toggle, and action checked.
+- [ ] Loading, empty, success, offline, and error states checked.
+- [ ] Keyboard, back navigation, modal dismissal, and form validation checked.
+
+### Authentication and messaging
+- [ ] Login and signup flow tested.
+- [ ] Two-account messaging test completed on separate sessions/devices.
+- [ ] Friend request send, accept, reject, and remove tested.
+- [ ] Group creation, joining, roles, permissions, and leaving tested.
+- [ ] Message reply, edit, delete, reactions, pin, search, and delivery/read state tested.
+
+### Media, notifications, and calls
+- [ ] Media upload, preview, download, expiry, and permission handling tested.
+- [ ] Push notification foreground, background, tap-through, and denied-permission states tested.
+- [ ] Voice/video and group call flows tested on different networks.
+- [ ] Reconnect, call permission denial, and network interruption tested.
+
+### Backend and security
+- [ ] Database schema, migrations, constraints, and indexes reviewed.
+- [ ] RLS policies tested as anon, authenticated owner, room member, non-member, and admin where applicable.
+- [ ] RPC authorization and rate limits tested.
+- [ ] Backup creation and restore tested with a safe test account.
+- [ ] Account deletion, data retention, and recovery procedures verified.
+- [ ] No service-role keys, provider secrets, or private tokens exposed in client files or logs.
+
+### Platform, performance, and accessibility
+- [ ] iOS Safari layout and interaction tested on real device.
+- [ ] Android Chrome layout and interaction tested on real device.
+- [ ] Browser compatibility matrix completed.
+- [ ] Performance, memory, startup, scrolling, and network-throttling checks completed.
+- [ ] Accessibility and reduced-motion checks completed.
+- [ ] Offline behavior and service-worker upgrade/recovery tested.
+
+### Final regression and release gate
+- [ ] Final regression scan completed against all previously working features.
+- [ ] Critical/high severity defects resolved or release-blocked.
+- [ ] Console, network, database, and Edge Function errors reviewed.
+- [ ] Test evidence and known limitations documented.
+- [ ] Deployment only after explicit owner approval.
+
+**Release rule:** Items not actually exercised on the required browser/device/account must remain **Not tested**. Do not describe the app as fully tested or production-ready until the applicable checks pass. No deployment is part of this checklist without separate explicit approval.
