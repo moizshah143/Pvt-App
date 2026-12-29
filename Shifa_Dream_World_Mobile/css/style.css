@@ -1219,3 +1219,13 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 /* Phase 5.12 — read receipt and typing privacy */
 #chat-read-receipts-enabled,#chat-typing-enabled{width:100%}
 .chat-receipt{color:#C4A5FF;font-size:10px;font-weight:700}
+
+/* Phase 5.13 — bilingual UI and RTL layout */
+.chat-language-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid rgba(196,165,255,.18);border-radius:14px;background:rgba(33,28,53,.72);color:#F5F1FF;font-size:13px}
+.chat-language-row select{min-width:112px;padding:8px 10px;border-radius:10px;background:#211C35;color:#F5F1FF;border:1px solid rgba(196,165,255,.3)}
+html[dir="rtl"] body,html[dir="rtl"] #app-shell{direction:rtl;font-family:"Noto Naskh Arabic","Noto Nastaliq Urdu",Tahoma,serif}
+html[dir="rtl"] #chat-message-input,html[dir="rtl"] input,html[dir="rtl"] textarea{direction:rtl;text-align:right}
+html[dir="rtl"] #chat-messages .chat-message{direction:rtl}
+html[dir="rtl"] .chat-message-meta,html[dir="rtl"] .chat-inbox-heading,html[dir="rtl"] .chat-notify-panel-head{direction:rtl}
+html[dir="rtl"] .chat-language-row{direction:rtl}
+html[dir="rtl"] .fa-solid,html[dir="rtl"] .fa-regular{direction:ltr}
