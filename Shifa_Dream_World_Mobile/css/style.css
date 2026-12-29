@@ -1592,3 +1592,29 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 @media (prefers-reduced-transparency:reduce) {
   #app-shell { backdrop-filter:none; -webkit-backdrop-filter:none; }
 }
+
+
+/* Phase 5.47 — secure global admin dashboard */
+.pvt-admin-open{display:none;align-items:center;gap:7px;padding:9px 12px;border:1px solid rgba(196,165,255,.25);border-radius:12px;background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(240,165,213,.12));color:#C4A5FF;font-size:11px;font-weight:800}
+.pvt-admin-overlay{position:fixed;inset:0;z-index:120;background:rgba(7,6,15,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:auto;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+.pvt-admin-overlay.hidden{display:none}
+.pvt-admin-shell{width:min(100%,760px);margin:0 auto;padding:20px 0 36px}
+.pvt-admin-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.pvt-admin-kicker{font-size:10px;font-weight:900;letter-spacing:.18em;color:#C4A5FF}
+.pvt-admin-top h2{font-size:27px;font-weight:900;color:#fff;margin-top:5px}
+.pvt-admin-subtitle{font-size:12px;color:#A9A1BB;margin-top:3px}
+#pvt-admin-close{width:40px;height:40px;flex:0 0 40px;border-radius:13px;background:#211C35;color:#fff;font-size:17px}
+.pvt-admin-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.pvt-admin-stats>div{padding:14px;border:1px solid rgba(196,165,255,.14);border-radius:15px;background:linear-gradient(145deg,rgba(139,92,246,.16),rgba(33,28,53,.75))}
+.pvt-admin-stats strong,.pvt-admin-stats span{display:block}.pvt-admin-stats strong{font-size:24px;color:#fff;font-weight:900}.pvt-admin-stats span{font-size:10px;color:#A9A1BB;margin-top:2px}
+.pvt-admin-note{padding:12px;border-radius:13px;background:rgba(110,219,194,.08);border:1px solid rgba(110,219,194,.18);color:#B8F1E4;font-size:11px;line-height:1.5;margin-bottom:16px}
+.pvt-admin-note i{margin-right:6px}
+.pvt-admin-section{margin-top:17px;padding:14px;border:1px solid rgba(196,165,255,.14);border-radius:17px;background:rgba(33,28,53,.52)}
+.pvt-admin-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.pvt-admin-section-head h3{font-size:15px;color:#fff;font-weight:900}.pvt-admin-section-head p{font-size:10px;color:#A9A1BB;margin-top:2px}.pvt-admin-section-head>span{min-width:27px;padding:5px 8px;text-align:center;border-radius:20px;background:rgba(139,92,246,.2);color:#C4A5FF;font-size:11px;font-weight:900}
+.pvt-admin-item{padding:12px 0;border-top:1px solid rgba(196,165,255,.12)}.pvt-admin-item-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.pvt-admin-item-head strong{font-size:12px;color:#F5F1FF}.pvt-admin-status{font-size:9px;padding:4px 7px;border-radius:20px;background:rgba(240,165,213,.12);color:#F0A5D5;text-transform:uppercase}
+.pvt-admin-item>p{font-size:11px;color:#D4CDE4;line-height:1.5;margin:8px 0;overflow-wrap:anywhere}.pvt-admin-item>small{display:block;color:#A9A1BB;font-size:9px;overflow-wrap:anywhere}
+.pvt-admin-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.pvt-admin-actions button{padding:7px 9px;border-radius:9px;background:rgba(139,92,246,.18);color:#D9C8FF;font-size:10px;font-weight:800}.pvt-admin-actions button:disabled{opacity:.45}
+.pvt-admin-empty,.pvt-admin-loading{padding:18px;text-align:center;color:#A9A1BB;font-size:12px}.pvt-admin-error{padding:14px;border:1px solid rgba(240,100,130,.3);border-radius:12px;color:#FFB4C4;background:rgba(240,100,130,.08);font-size:12px}
+@media(min-width:520px){.pvt-admin-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.pvt-admin-shell{animation:pvtSpringPop .34s cubic-bezier(.2,.8,.2,1)}}
