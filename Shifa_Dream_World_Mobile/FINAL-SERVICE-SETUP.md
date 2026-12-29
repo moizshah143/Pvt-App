@@ -57,7 +57,24 @@ The database now has `pg_cron` 1.6.4 enabled and an active job named `pvt-app-ex
 
 This does not yet schedule delivery of future messages. Scheduled-message delivery still depends on the existing app-open flow.
 
-## 4. Verification after secrets are saved
+## 4. Performance and abuse controls
+
+- Static images are assigned native lazy loading, asynchronous decoding, and low fetch priority; the app logo remains eager/high priority.
+- Service-worker static assets use a versioned cache-first strategy (cache version v61); page navigations remain network-first with an offline fallback.
+- Chat and social features share one Supabase client instead of creating separate clients.
+- Signed image/audio/file URLs are cached in memory until shortly before expiry, reducing repeat Storage requests.
+- Scheduled-message and reminder checks run only while the app is visible and online, at a 30-second interval; returning to the app triggers an immediate check.
+- A duplicate chat-encryption realtime subscription was removed.
+- Database-side per-account limits are atomic and protected from parallel-request races:
+  - Chat messages: 12 per 10 seconds.
+  - Friend requests: 10 per hour.
+  - Social profile searches: 30 per minute, with query length capped at 40 characters.
+- Rate-limit counters are stored in the unexposed `private` schema. RLS is enabled, and `anon` / `authenticated` have no direct table access or permission to call the private limiter.
+- All current `public` tables have RLS enabled.
+
+These database limits protect authenticated accounts. They are not a global IP/WAF limit for anonymous traffic against the hosting domain. No production load/stress test or real device performance test has been run. Supabase Security Advisor still reports callable SECURITY DEFINER RPCs used by app features and the disabled leaked-password protection setting; these require continued review/dashboard configuration.
+
+## 5. Verification after secrets are saved
 
 - Push: enable notifications on two devices/accounts; verify background delivery and tap-through.
 - TURN: initiate audio and video calls on different networks; confirm relay candidates are gathered and calls connect.
