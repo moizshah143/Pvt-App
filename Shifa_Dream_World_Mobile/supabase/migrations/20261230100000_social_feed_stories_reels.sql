@@ -244,16 +244,13 @@ using (user_id = (select auth.uid()));
 
 create policy "comments visible with their post" on public.social_post_comments
 for select to authenticated
-using (exists (
-  select 1 from public.social_posts p
-  where p.id = post_id and private.can_view_social_content(p.user_id)
-));
+using (private.can_view_social_post(post_id));
 
 create policy "users comment on visible posts" on public.social_post_comments
 for insert to authenticated
 with check (
   user_id = (select auth.uid())
-  and exists (select 1 from public.social_posts p where p.id = post_id and private.can_view_social_content(p.user_id))
+  and private.can_view_social_post(post_id)
 );
 
 create policy "users edit own comments" on public.social_post_comments
