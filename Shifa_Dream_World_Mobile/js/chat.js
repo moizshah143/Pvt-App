@@ -204,16 +204,23 @@
     if(last.error)console.warn('Last seen init:',last.error.message);
     $('chat-online-visibility').value=data.online_status_visibility||'friends';
     $('chat-lastseen-visibility').value=data.last_seen_visibility||'friends';
+    $('chat-read-receipts-enabled').value=data.read_receipts_enabled===false?'off':'on';
+    $('chat-typing-enabled').value=data.typing_indicators_enabled===false?'off':'on';
     await startOwnPrivacyPresence();
   }
   async function savePrivacySettings(){
     await saveLastSeen();
-    const payload={user_id:user.id,online_status_visibility:$('chat-online-visibility').value,last_seen_visibility:$('chat-lastseen-visibility').value,updated_at:new Date().toISOString()};
+    const typingWasEnabled=privacySettings?.typing_indicators_enabled!==false;
+    const payload={user_id:user.id,online_status_visibility:$('chat-online-visibility').value,last_seen_visibility:$('chat-lastseen-visibility').value,read_receipts_enabled:$('chat-read-receipts-enabled').value==='on',typing_indicators_enabled:$('chat-typing-enabled').value==='on',updated_at:new Date().toISOString()};
     const {data,error}=await client.from('user_privacy_settings').upsert(payload,{onConflict:'user_id'}).select('*').single();
     if(error){notify(error.message||'Privacy settings save nahi huin.',true);return;}
     privacySettings=data;
+    if(typingWasEnabled&&!data.typing_indicators_enabled&&messageChannel)await messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user.id,stopped:true}});
+    if(!data.typing_indicators_enabled){typingUsers.clear();$('chat-typing').textContent='';}
+    if(activeRoom)await markRead();
     await startOwnPrivacyPresence();
     await refreshFriendPresence();
+    if(activeRoom)await loadRoomReadState();
     notify('Privacy settings save ho gayin.');
   }
   function formatTime(value) {
@@ -739,7 +746,7 @@
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
       const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
-      const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
+      const receipt=mine&&activeRoom.roomType!=='group'&&privacySettings?.read_receipts_enabled!==false&&activeRoom.peerReadReceiptsAllowed!==false?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReadAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&now-new Date(msg.created_at).getTime()<=15*60*1000?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message" title="Edit (15 min)"><i class="fa-solid fa-pen"></i></button>':'';
       const copyButton=!msg.deleted_at&&msg.body?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
       const undoButton=mine&&!msg.deleted_at&&now-new Date(msg.created_at).getTime()<=10*1000?'<button class="chat-unsend-message" data-unsend="'+safe(msg.id)+'" aria-label="Undo send" title="Undo send"><i class="fa-solid fa-rotate-left"></i></button>':'';
@@ -820,6 +827,7 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_views',filter:'room_id=eq.'+activeRoom.id},async()=>{await fetchMessages();})
       .on('broadcast',{event:'typing'},payload=>{
         const who=payload.payload?.user_id;
+        if(privacySettings?.typing_indicators_enabled===false){typingUsers.clear();$('chat-typing').textContent='';return;}
         if(who && who!==user.id && payload.payload?.stopped){typingUsers.delete(who);$('chat-typing').textContent=typingUsers.size?'Typing…':'';}
         else if(who && who!==user.id){
           typingUsers.add(who); $('chat-typing').textContent='Typing…';
@@ -832,7 +840,13 @@
   async function loadRoomReadState() {
     if(!activeRoom) return;
     const {data}=await client.from('room_members').select('user_id,last_read_at').eq('room_id',activeRoom.id).neq('user_id',user.id);
+    const peerId=data?.[0]?.user_id;
     activeRoom.lastReadAt=data?.[0]?.last_read_at||null;
+    activeRoom.peerReadReceiptsAllowed=true;
+    if(peerId&&activeRoom.roomType==='direct'){
+      const peerSettings=await client.from('user_privacy_settings').select('read_receipts_enabled').eq('user_id',peerId).maybeSingle();
+      if(peerSettings.data)activeRoom.peerReadReceiptsAllowed=peerSettings.data.read_receipts_enabled!==false;
+    }
     await renderMessages();
   }
   async function openRoom(id) {
@@ -1251,6 +1265,7 @@
   }
   async function updateTyping() {
     if(!messageChannel||!activeRoom) return;
+    if(privacySettings?.typing_indicators_enabled===false){await messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user.id,stopped:true}});return;}
     await messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user.id}});
     clearTimeout(typingTimer);
     typingTimer=setTimeout(()=>messageChannel?.send({type:'broadcast',event:'typing',payload:{user_id:user.id,stopped:true}}),1400);
