@@ -351,9 +351,11 @@
     if(profileError) throw profileError;
     const owner=activeRoom.role==='owner';
     const manager=owner||activeRoom.role==='admin';
+    const {data:rolePermissions}=await client.from('chat_group_role_permissions').select('admin_remove_members').eq('room_id',activeRoom.id).maybeSingle();
+    const canRemove=owner||(activeRoom.role==='admin'&&!!rolePermissions?.admin_remove_members);
     $('chat-group-members').innerHTML=(data||[]).map(m=>{
       const p=(profiles||[]).find(x=>x.user_id===m.user_id)||{};
-      const remove=owner&&m.user_id!==user.id&&m.role!=='owner'?'<button type="button" class="chat-group-remove" data-group-remove="'+safe(m.user_id)+'">Remove</button>':'';
+      const remove=canRemove&&m.user_id!==user.id&&m.role!=='owner'?'<button type="button" class="chat-group-remove" data-group-remove="'+safe(m.user_id)+'">Remove</button>':'';
       const roleLabel=m.role==='owner'?'Owner':m.role==='admin'?'Admin':'Member';
       const roleControl=owner&&m.user_id!==user.id&&m.role!=='owner'?'<button type="button" class="chat-group-role" data-role-user="'+safe(m.user_id)+'" data-role-current="'+safe(m.role)+'">'+(m.role==='admin'?'Remove admin':'Make admin')+'</button>':'';
       const transferControl=owner&&m.user_id!==user.id&&m.role==='member'?'<button type="button" class="chat-group-transfer" data-transfer-owner="'+safe(m.user_id)+'">Make owner</button>':'';
