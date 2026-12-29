@@ -2189,6 +2189,7 @@
   async function verifyMfaLogin(event){event.preventDefault();const code=$('chat-mfa-login-code').value.trim();if(!/^[0-9]{6}$/.test(code)){notify('Enter a valid 6-digit code.',true);return;}const {error}=await client.auth.mfa.verify({factorId:pendingMfaFactorId,challengeId:pendingMfaChallengeId,code});if(error){$('chat-mfa-gate-status').textContent=error.message;return;}await client.auth.refreshSession();pendingMfaFactorId=null;pendingMfaChallengeId=null;$('chat-mfa-gate').classList.add('hidden');await onSession((await client.auth.getSession()).data.session);}
   async function onSession(session) {
     user=session?.user||null;
+    window.dispatchEvent(new CustomEvent('pvt:auth-state',{detail:{signedIn:!!user}}));
     if(passwordRecovery){
       authPanel?.classList.remove('hidden'); roomPanel?.classList.add('hidden');
       $('chat-signin-form')?.classList.add('hidden'); $('chat-signup-form')?.classList.add('hidden');
