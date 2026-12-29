@@ -30,7 +30,7 @@
     const rail=$('feed-story-rail');if(!rail)return;
     if(!user){rail.innerHTML='<p class="pvt-feed-loading">Sign in to see stories.</p>';return;}
     const {data,error}=await client.from('social_stories').select('id,user_id,media_path,media_type,caption,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(30);
-    if(error){rail.innerHTML='<p class="pvt-feed-loading">Stories will appear when the social update is enabled.</p>';return;}
+    if(error){rail.innerHTML='<p class="pvt-feed-loading">Stories could not be loaded. Check your connection and try again.</p>';return;}
     stories=data||[];
     const ids=[...new Set(stories.map(s=>s.user_id))];
     const {data:profiles}=ids.length?await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids):{data:[]};
