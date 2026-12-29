@@ -70,6 +70,7 @@
     if($('social-following-count'))$('social-following-count').textContent=followingError?'—':String(followingCount||0);
     const privacy=$('social-profile-card')?.querySelector('.pvt-profile-private');
     if(privacy){privacy.innerHTML=profile.is_private?'<i class="fa-solid fa-lock"></i> Private':'<i class="fa-solid fa-earth-americas"></i> Public';}
+    window.pvtSocialLoadProfileGrid?.('posts');
   }
   async function saveProfile(event){
     event.preventDefault(); const form=event.currentTarget;
@@ -260,9 +261,7 @@
     $('social-edit-profile-close')?.addEventListener('click',()=>$('social-profile-editor')?.classList.add('hidden'));
     document.querySelectorAll('[data-profile-grid]').forEach(button=>button.addEventListener('click',()=>{
       document.querySelectorAll('[data-profile-grid]').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-selected',active?'true':'false');});
-      const kind=button.dataset.profileGrid,empty=$('social-profile-grid');
-      const copy={posts:['fa-regular fa-images','No posts yet','Share a photo or video to start your profile grid.'],reels:['fa-solid fa-clapperboard','No reels yet','Your short videos will appear here.'],tagged:['fa-solid fa-user-tag','No tagged posts','Posts you are tagged in will appear here.']}[kind];
-      if(empty)empty.innerHTML='<div class="pvt-profile-empty"><i class="'+copy[0]+'"></i><strong>'+copy[1]+'</strong><span>'+copy[2]+'</span></div>';
+      window.pvtSocialLoadProfileGrid?.(button.dataset.profileGrid);
     }));
     $('social-share-profile')?.addEventListener('click',async()=>{
       const textToShare='Find me on Pvt App: @'+(profile?.username||'');
