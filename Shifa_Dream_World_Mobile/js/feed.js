@@ -146,6 +146,22 @@
     const result=exists.data?await client.from('social_saved_posts').delete().eq('post_id',id).eq('user_id',user.id):await client.from('social_saved_posts').insert({post_id:id,user_id:user.id});
     if(result.error)notice(result.error.message);else{notice(exists.data?'Post removed from saved':'Post saved');await renderPosts('feed-post-list',false);}
   }
+  async function loadFollowList(kind){
+    const list=$('social-follow-list');if(!list||!user)return;
+    $('social-follow-list-title').textContent=kind==='followers'?'Followers':'Following';
+    list.innerHTML='<p class="pvt-feed-loading">Loading…</p>';
+    const field=kind==='followers'?'following_id':'follower_id',target=kind==='followers'?'follower_id':'following_id';
+    const {data:links,error}=await client.from('social_follows').select('follower_id,following_id').eq(field,user.id).order('created_at',{ascending:false});
+    if(error){list.innerHTML='<p class="pvt-feed-loading">Follow lists will be available after the social update is rolled out.</p>';return;}
+    const ids=(links||[]).map(row=>row[target]);
+    if(!ids.length){list.innerHTML='<p class="pvt-feed-loading">No '+kind+' yet.</p>';return;}
+    const [profilesResult,followingResult]=await Promise.all([
+      client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids),
+      client.from('social_follows').select('following_id').eq('follower_id',user.id).in('following_id',ids)
+    ]);
+    const followed=new Set((followingResult.data||[]).map(x=>x.following_id));
+    list.innerHTML=(profilesResult.data||[]).map(p=>'<article class="pvt-close-friend-row"><img src="'+safe(p.avatar_url||fallback)+'" alt=""><span><strong>'+safe(p.display_name||'Pvt App member')+'</strong><small>@'+safe(p.username||'member')+'</small></span>'+(p.user_id===user.id?'<small>You</small>':followed.has(p.user_id)?'<small>Following</small>':'')+'</article>').join('')||'<p class="pvt-feed-loading">No visible accounts in this list.</p>';
+  }
   async function loadCloseFriends(){
     const list=$('social-close-friends-list');if(!list||!user)return;
     list.innerHTML='<p class="pvt-feed-loading">Loading friends…</p>';
@@ -183,6 +199,8 @@
     try{if(navigator.share)await navigator.share({title:'Pvt App post',text});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);notice('Post details copied.');}else notice(text);}catch(error){if(error?.name!=='AbortError')notice('Share nahi ho saka.');}
   }
   function bind(){
+    document.querySelectorAll('[data-profile-follow-list]').forEach(button=>button.addEventListener('click',()=>{showModal('social-follow-list-modal');loadFollowList(button.dataset.profileFollowList);}));
+    $('social-follow-list-close')?.addEventListener('click',()=>hideModal('social-follow-list-modal'));
     $('social-manage-close-friends')?.addEventListener('click',()=>{if(!user){notice('Pehle sign in karo.');return;}showModal('social-close-friends-modal');loadCloseFriends();});
     $('social-close-friends-close')?.addEventListener('click',()=>hideModal('social-close-friends-modal'));
     $('social-close-friends-save')?.addEventListener('click',saveCloseFriends);
