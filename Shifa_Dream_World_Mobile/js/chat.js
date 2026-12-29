@@ -1347,13 +1347,13 @@
       return all;
     };
     const own=async(table,column='user_id')=>fetchAll(()=>client.from(table).select('*').eq(column,uid));
-    const [profile,roomMemberships,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupVotes,reminders,createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms]=await Promise.all([
+    const [profile,roomMemberships,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupVotes,reminders,createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests]=await Promise.all([
       client.from('profiles').select('*').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data;}),
       own('room_members'),fetchAll(()=>client.from('friend_requests').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid)),
       fetchAll(()=>client.from('friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)),
       own('chat_message_reactions'),own('chat_message_attachments'),own('chat_message_bookmarks'),own('chat_room_pins','pinned_by'),own('chat_drafts'),
       own('chat_group_item_votes'),own('chat_message_reminders'),own('chat_group_invite_links','created_by'),own('chat_group_join_requests'),
-      own('user_privacy_settings'),own('user_last_seen'),own('chat_notification_settings'),own('chat_vip_contacts'),own('chat_muted_rooms')
+      own('user_privacy_settings'),own('user_last_seen'),own('chat_notification_settings'),own('chat_vip_contacts'),own('chat_muted_rooms'),own('account_deletion_requests')
     ]);
     const roomIds=[...new Set(roomMemberships.map(x=>x.room_id))];
     const [rooms,messages,groupItems]=roomIds.length?await Promise.all([
@@ -1366,7 +1366,7 @@
       account:{id:uid,email:user.email||null,createdAt:user.created_at||null,metadata:user.user_metadata||{}},
       profile,rooms,roomMemberships,messages,friendRequests,friendships,
       reactions,attachments,bookmarks,pins,drafts,groupItems,groupVotes,reminders,
-      createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,
+      createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests,
       mediaManifest:{note:'Private media file bytes are not embedded in this JSON export. These are the attachment references returned by the account data queries.',images:messages.filter(x=>x.image_path).map(x=>x.image_path),audio:messages.filter(x=>x.audio_path).map(x=>x.audio_path),documents:attachments.map(x=>({path:x.file_path,name:x.file_name,mimeType:x.mime_type,size:x.file_size}))}
     };
     const blob=new Blob([JSON.stringify(exportData,null,2)],{type:'application/json'});
