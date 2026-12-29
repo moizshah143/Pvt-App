@@ -683,12 +683,20 @@
   async function ensureEncryptionIdentity(){
     if(localEncryptionIdentity)return localEncryptionIdentity;
     if(!user||!crypto?.subtle||!indexedDB)throw new Error('This device does not support secure encryption storage.');
-    const local=await readLocalEncryptionIdentity();
+    let local=await readLocalEncryptionIdentity();
     const {data:rows,error}=await client.from('user_encryption_keys').select('id,public_key,fingerprint').eq('user_id',user.id).is('revoked_at',null).limit(1);
     if(error)throw error;
     if(local){
-      if(!rows?.[0]||rows[0].id!==local.keyId)throw new Error('This account has a different encryption key on the server. Key recovery is required before sending encrypted messages.');
-      localEncryptionIdentity={...local,serverKey:rows[0]};return localEncryptionIdentity;
+      if(rows?.[0]){
+        if(local.keyId&&rows[0].id!==local.keyId)throw new Error('This account has a different encryption key on the server. Key recovery is required before sending encrypted messages.');
+        if(!local.keyId){local={...local,keyId:rows[0].id};await saveLocalEncryptionIdentity(local);}
+        localEncryptionIdentity={...local,serverKey:rows[0]};return localEncryptionIdentity;
+      }
+      if(local.keyId)throw new Error('This account has a different encryption key on the server. Key recovery is required before sending encrypted messages.');
+      const {data:published,error:publishError}=await client.from('user_encryption_keys').insert({user_id:user.id,public_key:local.publicKey,fingerprint:local.fingerprint}).select('id,public_key,fingerprint').single();
+      if(publishError)throw publishError;
+      local={...local,keyId:published.id};await saveLocalEncryptionIdentity(local);
+      localEncryptionIdentity={...local,serverKey:published};return localEncryptionIdentity;
     }
     if(rows?.length)throw new Error('Your existing encryption private key is not on this device. Do not create a new key; key recovery is required.');
     const generated=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
@@ -696,11 +704,12 @@
     const privateJwk=await crypto.subtle.exportKey('jwk',generated.privateKey);
     const privateKey=await crypto.subtle.importKey('jwk',privateJwk,{name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
     const fingerprint=bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({crv:publicJwk.crv,kty:publicJwk.kty,x:publicJwk.x,y:publicJwk.y})))));
+    local={userId:user.id,keyId:null,privateKey,publicKey:publicJwk,fingerprint};
+    await saveLocalEncryptionIdentity(local);
     const {data:created,error:createError}=await client.from('user_encryption_keys').insert({user_id:user.id,public_key:publicJwk,fingerprint}).select('id,public_key,fingerprint').single();
     if(createError)throw createError;
-    const stored={userId:user.id,keyId:created.id,privateKey,publicKey:publicJwk,fingerprint:created.fingerprint};
-    await saveLocalEncryptionIdentity(stored);
-    localEncryptionIdentity={...stored,serverKey:created};return localEncryptionIdentity;
+    local={...local,keyId:created.id};await saveLocalEncryptionIdentity(local);
+    localEncryptionIdentity={...local,serverKey:created};return localEncryptionIdentity;
   }
   async function getPeerEncryptionKey(peerId){
     if(peerEncryptionKeyCache.has(peerId))return peerEncryptionKeyCache.get(peerId);
