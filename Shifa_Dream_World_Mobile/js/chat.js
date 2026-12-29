@@ -1268,6 +1268,68 @@
     if(error){notify(error.message||'Reminder save nahi hua.',true);return;}
     notify('Message reminder save ho gaya.');
   }
+  async function scheduleCurrentMessage(){
+    const input=$('chat-message-input'),body=input?.value.trim();
+    if(!activeRoom||!body){notify('Schedule karne se pehle message likhein.',true);return;}
+    const offset=new Date().getTimezoneOffset()*60000;
+    const localDefault=new Date(Date.now()+3600000-offset).toISOString().slice(0,16);
+    const raw=prompt('Message kis date/time par send karna hai? (local time: YYYY-MM-DDTHH:mm)',localDefault);
+    if(raw===null)return;
+    const due=new Date(raw);
+    if(!Number.isFinite(due.getTime())||due.getTime()<Date.now()+60000||due.getTime()>Date.now()+30*86400000){
+      notify('Schedule time 1 minute se 30 days ke darmiyan honi chahiye.',true);return;
+    }
+    const {error}=await client.from('chat_scheduled_messages').insert({
+      room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null,thread_id:activeThreadId,scheduled_for:due.toISOString()
+    });
+    if(error){notify(error.message||'Message schedule nahi hua.',true);return;}
+    input.value='';input.style.height='auto';await clearDraft(activeRoom.id);
+    replyingTo=null;renderReplyComposer();await renderScheduledMessages();
+    notify('Message schedule ho gaya. App khuli hogi to scheduled time par send hoga.');
+  }
+  async function renderScheduledMessages(){
+    const target=$('chat-scheduled-list');if(!target||!user||!activeRoom)return;
+    const {data,error}=await client.from('chat_scheduled_messages').select('id,body,scheduled_for').eq('room_id',activeRoom.id).eq('sender_id',user.id).is('sent_at',null).is('cancelled_at',null).order('scheduled_for',{ascending:true}).limit(10);
+    if(error){target.innerHTML='';return;}
+    target.innerHTML=(data||[]).length?'<div class="chat-scheduled-heading">Scheduled messages</div>'+(data||[]).map(item=>'<div class="chat-scheduled-row"><span><strong>'+safe(item.body.slice(0,100))+'</strong><small>'+safe(new Date(item.scheduled_for).toLocaleString())+'</small></span><button type="button" data-scheduled-cancel="'+safe(item.id)+'" aria-label="Cancel scheduled message">Cancel</button></div>').join(''):'';
+  }
+  async function cancelScheduledMessage(id){
+    const {error}=await client.from('chat_scheduled_messages').update({cancelled_at:new Date().toISOString()}).eq('id',id).eq('sender_id',user.id).is('sent_at',null).is('cancelled_at',null);
+    if(error){notify(error.message||'Scheduled message cancel nahi hua.',true);return;}
+    await renderScheduledMessages();notify('Scheduled message cancel ho gaya.');
+  }
+  let scheduledMessageCheckBusy=false;
+  async function processScheduledMessages(){
+    if(!user||!client||!navigator.onLine||scheduledMessageCheckBusy)return;
+    scheduledMessageCheckBusy=true;
+    try{
+      const now=new Date().toISOString();
+      const {data:due,error}=await client.from('chat_scheduled_messages').select('id,room_id,sender_id,body,reply_to,thread_id').eq('sender_id',user.id).is('sent_at',null).is('cancelled_at',null).lte('scheduled_for',now).order('scheduled_for',{ascending:true}).limit(10);
+      if(error)throw error;
+      let changed=false;
+      for(const item of due||[]){
+        const {data:member,error:memberError}=await client.from('room_members').select('room_id').eq('room_id',item.room_id).eq('user_id',user.id).maybeSingle();
+        if(memberError)continue;
+        if(!member){await client.from('chat_scheduled_messages').update({cancelled_at:new Date().toISOString()}).eq('id',item.id).is('sent_at',null);continue;}
+        let messageId=null;
+        const {data:sent,error:sendError}=await client.from('chat_messages').insert({
+          room_id:item.room_id,sender_id:user.id,body:item.body,reply_to:item.reply_to,thread_id:item.thread_id,client_message_id:item.id
+        }).select('id').single();
+        if(sendError){
+          const existing=await client.from('chat_messages').select('id').eq('client_message_id',item.id).maybeSingle();
+          if(existing.error||!existing.data)continue;
+          messageId=existing.data.id;
+        }else messageId=sent.id;
+        const {data:marked,error:markError}=await client.from('chat_scheduled_messages').update({sent_at:new Date().toISOString(),sent_message_id:messageId}).eq('id',item.id).is('sent_at',null).is('cancelled_at',null).select('id').maybeSingle();
+        if(markError||!marked)continue;
+        window.pvtPush?.send('chat_message',{message_id:messageId});
+        changed=true;
+      }
+      if(changed){if(activeRoom)await fetchMessages();await loadRooms();}
+      if(activeRoom)await renderScheduledMessages();
+    }catch(error){console.warn('Scheduled messages:',error.message||error);}
+    finally{scheduledMessageCheckBusy=false;}
+  }
   async function checkMessageReminders(){
     if(!user||!client)return;
     const {data,error}=await client.from('chat_message_reminders').select('id,note').is('notified_at',null).lte('remind_at',new Date().toISOString()).limit(10);
@@ -1781,6 +1843,10 @@
     $('chat-vip-list')?.addEventListener('click',e=>{const b=e.target.closest('[data-vip-remove]');if(b)removeVipContact(b.dataset.vipRemove);});
     $('chat-mute-room-btn')?.addEventListener('click',toggleRoomMute);
     checkMessageReminders();window.setInterval(checkMessageReminders,30000);
+    processScheduledMessages();window.setInterval(processScheduledMessages,15000);
+    $('chat-schedule-message')?.addEventListener('click',scheduleCurrentMessage);
+    $('chat-scheduled-list')?.addEventListener('click',event=>{const button=event.target.closest('[data-scheduled-cancel]');if(button)cancelScheduledMessage(button.dataset.scheduledCancel);});
+
     $('chat-saved-back')?.addEventListener('click',returnFromSaved);
     $('chat-saved-list')?.addEventListener('click',async e=>{
       const remove=e.target.closest('[data-saved-remove]');if(remove){await removeSavedBookmark(remove.dataset.savedRemove);return;}
