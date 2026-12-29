@@ -1185,3 +1185,27 @@ button,input,textarea{touch-action:manipulation}button:focus-visible,input:focus
 .chat-link-preview-copy small{font-size:11px;color:#A9A1BB;overflow-wrap:anywhere}
 .chat-remind-message{border:0;background:transparent;color:#A9A1BB;padding:5px 7px;border-radius:9px;cursor:pointer}
 .chat-remind-message:hover{background:rgba(196,165,255,.13);color:#C4A5FF}
+
+/* Phase 5.10 — smart notifications and quiet hours */
+.chat-inbox-actions button{position:relative}
+.chat-unread-count{min-width:19px;height:19px;padding:0 5px;display:inline-grid;place-items:center;border-radius:999px;background:#8B5CF6;color:#fff;font-size:9px;font-weight:900}
+.chat-notify-panel-head,.chat-vip-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chat-notify-panel-head h3{font-size:22px;font-weight:900;color:#F5F1FF}
+.chat-notify-check{display:flex;align-items:center;gap:11px;padding:10px 2px;color:#F5F1FF}
+.chat-notify-check input{width:17px;height:17px;accent-color:#8B5CF6;flex:0 0 auto}
+.chat-notify-check span,.chat-vip-head>div{display:flex;flex-direction:column;gap:3px}
+.chat-notify-check strong,.chat-vip-head strong{font-size:12px;font-weight:800}
+.chat-notify-check small,.chat-vip-head small{font-size:10px;color:#A9A1BB}
+.chat-notify-divider{height:1px;background:rgba(196,165,255,.14);margin:4px 0}
+.chat-notify-time-row,.chat-vip-add-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.chat-notify-time-row label,.chat-notify-field{display:flex;flex-direction:column;gap:6px;color:#A9A1BB;font-size:10px;font-weight:700}
+.chat-notify-time-row input,.chat-notify-field select,.chat-vip-add-row select{width:100%;min-width:0;padding:10px;border:1px solid rgba(196,165,255,.2);border-radius:10px;background:#211C35;color:#F5F1FF;font-size:11px;color-scheme:dark}
+.chat-vip-add-row{grid-template-columns:1fr auto}
+.chat-vip-add-row button{padding:0 17px;border-radius:10px;background:#8B5CF6;color:white;font-size:11px;font-weight:800}
+.chat-vip-list{display:flex;flex-direction:column;gap:7px}
+.chat-vip-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid rgba(196,165,255,.16);border-radius:11px;background:rgba(33,28,53,.65)}
+.chat-vip-row>span{display:flex;flex-direction:column;gap:3px}
+.chat-vip-row strong{font-size:11px;color:#F5F1FF}
+.chat-vip-row small,.chat-notify-note{font-size:9px;color:#A9A1BB}
+.chat-vip-row button{width:28px;height:28px;border-radius:8px;background:rgba(240,165,213,.12);color:#F0A5D5}
+#chat-mute-room-btn.is-muted{color:#F0A5D5;background:rgba(240,165,213,.12)}
