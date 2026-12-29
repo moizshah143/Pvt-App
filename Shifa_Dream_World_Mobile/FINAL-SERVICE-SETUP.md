@@ -171,3 +171,47 @@ Mark each item **Pass / Fail / Not tested**, with device, browser, build/commit,
 - [ ] Deployment only after explicit owner approval.
 
 **Release rule:** Items not actually exercised on the required browser/device/account must remain **Not tested**. Do not describe the app as fully tested or production-ready until the applicable checks pass. No deployment is part of this checklist without separate explicit approval.
+
+
+## 9. Next premium UX and feature upgrade — approved scope
+
+The following work is approved as the next implementation scope. Approval of this scope is not evidence that the features below have already been implemented or tested.
+
+### UX and visual system
+- Refine Home, Inbox, Chat, Friends, Profile, Settings, media viewer, and call screens as one coherent Midnight Aurora design system.
+- Improve hierarchy, typography, spacing, touch targets, empty/loading/error states, icon consistency, and responsive layouts.
+- Add user-selectable chat wallpapers, accent palettes, bubble styles, font scaling, and system/light/dark appearance where each screen supports it.
+- Keep existing navigation and working features intact.
+
+### Motion system
+- Apply purposeful spring feedback, shared-element transitions, modal and navigation transitions, subtle aurora movement, message/reaction feedback, voice waveform playback, and skeleton loading.
+- Respect `prefers-reduced-motion` and `prefers-reduced-transparency`; provide non-animated state feedback and avoid unnecessary continuous effects.
+- Verify animation performance on lower-powered mobile devices before release.
+
+### Languages and translation
+- Keep the currently implemented English and Urdu interface language support.
+- Add Roman Urdu and further languages only with reviewed translation dictionaries for all interface strings, including dynamically rendered content and accessible labels.
+- Message translation must be a separate feature: detect or select source language, call a configured translation provider securely, show original and translated text, allow copy, and handle provider errors/rate limits.
+- Do not expose provider credentials in browser code. Provider, cost, privacy, retention, and user-consent behavior must be decided before enabling remote translation.
+
+### Messaging and media upgrades
+- Improve message search, saved messages, scheduled messages, disappearing-message controls, reply/edit/forward/reactions, shared media gallery, link previews, document previews, download management, and voice-to-text.
+- Preserve access controls and encryption limitations; never imply that media or group messages are end-to-end encrypted unless that exact path is implemented and independently verified.
+
+### Personalisation and account experience
+- Add chat-specific wallpaper and bubble settings, notification sound preferences, text-size controls, theme presets, QR friend add, and in-app help/feedback.
+- Make preferences persist per account where appropriate and define safe defaults for signed-out users.
+
+### Platform and reliability
+- Implement and test backup/restore, multi-device sync, and an admin moderation workflow as separate backend-backed features with authorization, auditability, and recovery procedures.
+- Add connection status, retry/reconnect states, data/storage management, and accessible screen-reader/keyboard behavior.
+- Confirm that backup restore cannot overwrite another user's content and that admin actions are restricted to verified admin roles.
+
+### Required acceptance gates
+- Every feature must have a working UI, backend authorization where needed, error/loading/empty states, and a documented test.
+- Translation must be tested with real provider responses and failure handling.
+- Backup/restore and multi-device sync require separate-account and cross-device tests.
+- Admin dashboard requires role-based access and audit logging.
+- Run regression checks on existing authentication, messaging, groups, friends, media, notifications, calls, RLS, and PWA behavior.
+- Items not actually exercised remain **Not tested**. No feature is considered complete merely because its UI or roadmap entry exists.
+- No deployment until the owner explicitly approves it.
