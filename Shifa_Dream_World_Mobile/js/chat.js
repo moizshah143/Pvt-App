@@ -263,14 +263,15 @@
     const profiles=friendIds.length?(await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',friendIds)).data||[]:[];
     const profileMap=new Map(profiles.map(p=>[p.user_id,p]));
     roomList=await Promise.all(valid.map(async row=>{
+      const isGroup=row.chat_rooms.room_type==='group';
       const [countResult,messageResult,unreadResult]=await Promise.all([
-        client.from('room_members').select('*',{count:'exact',head:true}).eq('room_id',row.room_id),
-        client.from('chat_messages').select('body,caption,created_at,deleted_at,expires_at').eq('room_id',row.room_id).is('thread_id',null).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle(),
+        isGroup?client.from('room_members').select('*',{count:'exact',head:true}).eq('room_id',row.room_id):Promise.resolve({count:2}),
+        client.from('chat_messages').select('body,caption,created_at,deleted_at,expires_at,encryption_version').eq('room_id',row.room_id).is('thread_id',null).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle(),
         client.from('chat_messages').select('id',{count:'exact',head:true}).eq('room_id',row.room_id).neq('sender_id',user.id).is('deleted_at',null).gte('created_at',row.last_read_at||row.chat_rooms.created_at)
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
-      return {id:row.room_id,peerId:peer?.user_id||null,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.encryption_version===1?'🔒 Encrypted message':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
+      return {id:row.room_id,peerId:peer?.user_id||null,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:isGroup?(countResult.count||1):2,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.encryption_version===1?'🔒 Encrypted message':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
     }));
     if(activeRoom&&!roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
     await refreshFriendPresence();
