@@ -1,6 +1,7 @@
 (function(){
   'use strict';
   const translations={
+    'Two-step verification':'دو مرحلوں کی تصدیق','Enter the current code from your authenticator app to continue.':'جاری رکھنے کے لیے اپنے آتھنٹیکیٹر ایپ کا موجودہ کوڈ درج کریں۔','6-digit authenticator code':'6 ہندسوں کا آتھنٹیکیٹر کوڈ','Verify and continue':'تصدیق کریں اور جاری رکھیں','Account Security':'اکاؤنٹ سیکیورٹی','Authenticator and signed-in sessions':'آتھنٹیکیٹر اور فعال سیشنز','Set up authenticator app':'آتھنٹیکیٹر ایپ سیٹ اپ کریں','Verification code':'تصدیقی کوڈ','Verify and enable 2FA':'تصدیق کرکے 2FA فعال کریں','Cancel setup':'سیٹ اپ منسوخ کریں','Turn off authenticator':'آتھنٹیکیٹر بند کریں','Current session':'موجودہ سیشن','Sign out other devices':'دیگر ڈیوائسز سے سائن آؤٹ کریں','This device':'یہ ڈیوائس','Two-step verification is enabled.':'دو مرحلوں کی تصدیق فعال ہے۔','Two-step verification is not enabled.':'دو مرحلوں کی تصدیق فعال نہیں ہے۔',
     'Welcome to your chat':'اپنی چیٹ میں خوش آمدید',
     'Sign in or create an account to continue.':'جاری رکھنے کے لیے سائن اِن کریں یا اکاؤنٹ بنائیں۔',
     'Email':'ای میل','Password':'پاس ورڈ','Sign in':'سائن اِن','Forgot password?':'پاس ورڈ بھول گئے؟',
