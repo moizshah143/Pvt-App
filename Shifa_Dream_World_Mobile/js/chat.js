@@ -652,6 +652,124 @@
     const {error}=await client.from('chat_drafts').delete().eq('room_id',roomId).eq('user_id',user.id);
     if(error) console.warn('Draft clear:',error.message);
   }
+  const E2EE_DB='pvt-app-e2ee-v1';
+  let localEncryptionIdentity=null;
+  let peerEncryptionKeyCache=new Map();
+  function encryptionDb(){
+    return new Promise((resolve,reject)=>{
+      const request=indexedDB.open(E2EE_DB,1);
+      request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('identity'))request.result.createObjectStore('identity',{keyPath:'userId'});};
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||new Error('Encryption key storage unavailable.'));
+    });
+  }
+  async function readLocalEncryptionIdentity(){
+    const db=await encryptionDb();
+    const value=await new Promise((resolve,reject)=>{
+      const request=db.transaction('identity','readonly').objectStore('identity').get(user.id);
+      request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+    });db.close();return value;
+  }
+  async function saveLocalEncryptionIdentity(value){
+    const db=await encryptionDb();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('identity','readwrite');tx.objectStore('identity').put(value);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    });db.close();
+  }
+  function bytesToBase64(bytes){let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary);}
+  function base64ToBytes(value){return Uint8Array.from(atob(value),char=>char.charCodeAt(0));}
+  function bytesToHex(bytes){return Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join('');}
+  async function ensureEncryptionIdentity(){
+    if(localEncryptionIdentity)return localEncryptionIdentity;
+    if(!user||!crypto?.subtle||!indexedDB)throw new Error('This device does not support secure encryption storage.');
+    const local=await readLocalEncryptionIdentity();
+    const {data:rows,error}=await client.from('user_encryption_keys').select('id,public_key,fingerprint').eq('user_id',user.id).is('revoked_at',null).limit(1);
+    if(error)throw error;
+    if(local){
+      if(!rows?.[0]||rows[0].id!==local.keyId)throw new Error('This account has a different encryption key on the server. Key recovery is required before sending encrypted messages.');
+      localEncryptionIdentity={...local,serverKey:rows[0]};return localEncryptionIdentity;
+    }
+    if(rows?.length)throw new Error('Your existing encryption private key is not on this device. Do not create a new key; key recovery is required.');
+    const generated=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+    const publicJwk=await crypto.subtle.exportKey('jwk',generated.publicKey);
+    const privateJwk=await crypto.subtle.exportKey('jwk',generated.privateKey);
+    const privateKey=await crypto.subtle.importKey('jwk',privateJwk,{name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+    const fingerprint=bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({crv:publicJwk.crv,kty:publicJwk.kty,x:publicJwk.x,y:publicJwk.y})))));
+    const {data:created,error:createError}=await client.from('user_encryption_keys').insert({user_id:user.id,public_key:publicJwk,fingerprint}).select('id,public_key,fingerprint').single();
+    if(createError)throw createError;
+    const stored={userId:user.id,keyId:created.id,privateKey,publicKey:publicJwk,fingerprint:created.fingerprint};
+    await saveLocalEncryptionIdentity(stored);
+    localEncryptionIdentity={...stored,serverKey:created};return localEncryptionIdentity;
+  }
+  async function getPeerEncryptionKey(peerId){
+    if(peerEncryptionKeyCache.has(peerId))return peerEncryptionKeyCache.get(peerId);
+    const {data,error}=await client.from('user_encryption_keys').select('id,user_id,public_key,fingerprint').eq('user_id',peerId).is('revoked_at',null).limit(1).maybeSingle();
+    if(error)throw error;
+    if(data)peerEncryptionKeyCache.set(peerId,data);
+    return data||null;
+  }
+  async function deriveRoomMessageKey(roomId,peerId){
+    const identity=await ensureEncryptionIdentity();
+    const peer=await getPeerEncryptionKey(peerId);
+    if(!peer)throw new Error('Doosre member ne abhi encryption key setup nahi ki. Unhein is chat mein encryption setup karne ko kahein.');
+    const peerPublic=await crypto.subtle.importKey('jwk',peer.public_key,{name:'ECDH',namedCurve:'P-256'},false,[]);
+    const shared=await crypto.subtle.deriveBits({name:'ECDH',public:peerPublic},identity.privateKey,256);
+    const material=await crypto.subtle.importKey('raw',shared,'HKDF',false,['deriveKey']);
+    const ids=[user.id,peerId].sort();
+    return {key:await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode(roomId),info:new TextEncoder().encode('pvt-app-e2ee-v1:'+ids.join(':'))},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']),identity,peer};
+  }
+  function messageAad(roomId,senderId,recipientId){return new TextEncoder().encode('pvt-app-message-v1:'+roomId+':'+senderId+':'+recipientId);}
+  async function encryptRoomMessage(roomId,peerId,body){
+    const {key,identity,peer}=await deriveRoomMessageKey(roomId,peerId);
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const aad=messageAad(roomId,user.id,peerId);
+    const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad,tagLength:128},key,new TextEncoder().encode(body));
+    return {encrypted_payload:{v:1,iv:bytesToBase64(iv),ciphertext:bytesToBase64(new Uint8Array(cipher))},encryption_version:1,encryption_sender_key_id:identity.keyId,encryption_recipient_key_id:peer.id};
+  }
+  async function decryptRoomMessage(message){
+    if(message.encryption_version!==1||!message.encrypted_payload)return message.body||'';
+    const peerId=message.sender_id===user.id?activeRoom?.peerId:message.sender_id;
+    if(!peerId)throw new Error('Peer encryption identity missing.');
+    const {key}=await deriveRoomMessageKey(message.room_id,peerId);
+    const recipientId=message.sender_id===user.id?peerId:user.id;
+    const aad=messageAad(message.room_id,message.sender_id,recipientId);
+    const cipher=message.encrypted_payload;
+    if(cipher.v!==1||!cipher.iv||!cipher.ciphertext)throw new Error('Unsupported encrypted message.');
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64ToBytes(cipher.iv),additionalData:aad,tagLength:128},key,base64ToBytes(cipher.ciphertext));
+    return new TextDecoder().decode(plain);
+  }
+  async function refreshRoomEncryption(){
+    if(!activeRoom||activeRoom.roomType!=='direct'){if(activeRoom)activeRoom.e2eeEnabled=false;return;}
+    const {data,error}=await client.from('chat_room_encryption').select('enabled').eq('room_id',activeRoom.id).maybeSingle();
+    if(error)throw error;
+    activeRoom.e2eeEnabled=!!data?.enabled;
+    const button=$('chat-e2ee-btn');
+    if(button){button.classList.toggle('is-active',activeRoom.e2eeEnabled);button.title=activeRoom.e2eeEnabled?'End-to-end encryption is on':'Set up end-to-end encryption';button.setAttribute('aria-pressed',String(activeRoom.e2eeEnabled));}
+    const note=$('chat-e2ee-note');
+    if(note){note.textContent=activeRoom.e2eeEnabled?'End-to-end encrypted · text messages only on this phase':'Private chat · encryption not enabled';note.classList.toggle('active',activeRoom.e2eeEnabled);note.classList.remove('hidden');}
+  }
+  async function toggleRoomEncryption(){
+    if(!activeRoom||activeRoom.roomType!=='direct'){notify('E2EE abhi sirf one-to-one chats mein available hai.',true);return;}
+    try{
+      const identity=await ensureEncryptionIdentity();
+      if(activeRoom.e2eeEnabled){
+        if(!confirm('Encryption off karne se naye messages normal text mein send honge. Continue?'))return;
+        const {error}=await client.from('chat_room_encryption').update({enabled:false,updated_at:new Date().toISOString()}).eq('room_id',activeRoom.id);
+        if(error)throw error;
+        activeRoom.e2eeEnabled=false;await refreshRoomEncryption();notify('New messages ke liye encryption off ho gayi.');return;
+      }
+      const peer=await getPeerEncryptionKey(activeRoom.peerId);
+      if(!peer){notify('Aapki encryption identity set ho gayi. Doosre member ko bhi is chat mein lock icon dabakar setup karna hoga.',true);return;}
+      const {data:existing,error:readError}=await client.from('chat_room_encryption').select('room_id').eq('room_id',activeRoom.id).maybeSingle();
+      if(readError)throw readError;
+      const change=existing
+        ? await client.from('chat_room_encryption').update({enabled:true,updated_at:new Date().toISOString()}).eq('room_id',activeRoom.id)
+        : await client.from('chat_room_encryption').insert({room_id:activeRoom.id,enabled:true,enabled_by:user.id});
+      if(change.error)throw change.error;
+      activeRoom.e2eeEnabled=true;await refreshRoomEncryption();notify('End-to-end encryption enabled.');await fetchMessages();
+    }catch(error){notify(error.message||'Encryption setup failed.',true);}
+  }
   async function signedImage(path,expiresIn=3600) {
     const {data,error}=await client.storage.from('chat-images').createSignedUrl(path, expiresIn);
     return error ? '' : data.signedUrl;
@@ -677,6 +795,7 @@
     if(!messagesEl) return;
     const previousBottom=messagesEl.scrollHeight-messagesEl.scrollTop-messagesEl.clientHeight;
     const nearBottom=previousBottom<100;
+    await Promise.all(roomMessages.map(async msg=>{if(msg.encryption_version===1){try{msg.displayBody=await decryptRoomMessage(msg);msg.decryptFailed=false;}catch(error){msg.displayBody='';msg.decryptFailed=true;}}else msg.displayBody=msg.body||'';}));
     const media=await Promise.all(roomMessages.map(async msg=>{
       const remaining=msg.expires_at?Math.max(1,Math.min(3600,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):3600;
       const attachment=roomAttachments.find(item=>item.message_id===msg.id)||null;
@@ -694,14 +813,14 @@
       const pinned=visiblePins[0];
       const pinnedMessage=pinned&&roomMessages.find(msg=>msg.id===pinned.message_id);
       pinBanner.classList.toggle('hidden',!pinnedMessage);
-      pinBanner.innerHTML=pinnedMessage?'<span class="chat-pin-banner-icon"><i class="fa-solid fa-thumbtack"></i></span><span class="chat-pin-banner-copy"><strong>Pinned message</strong><small>'+safe((pinnedMessage.body||pinnedMessage.caption||(pinnedMessage.image_path?'Photo':pinnedMessage.audio_path?'Voice message':'Attachment')).slice(0,90))+'</small></span><button type="button" data-pin-jump="'+safe(pinnedMessage.id)+'">View</button>':'';
+      pinBanner.innerHTML=pinnedMessage?'<span class="chat-pin-banner-icon"><i class="fa-solid fa-thumbtack"></i></span><span class="chat-pin-banner-copy"><strong>Pinned message</strong><small>'+safe((pinnedMessage.displayBody||pinnedMessage.body||pinnedMessage.caption||(pinnedMessage.image_path?'Photo':pinnedMessage.audio_path?'Voice message':'Attachment')).slice(0,90))+'</small></span><button type="button" data-pin-jump="'+safe(pinnedMessage.id)+'">View</button>':'';
     }
     let lastDay='';
     const now=Date.now();
     const visibleMessages=roomMessages.filter(msg=>{
       if(msg.expires_at&&new Date(msg.expires_at).getTime()<=now)return false;
       const attachment=roomAttachments.find(item=>item.message_id===msg.id);
-      const haystack=[msg.body,msg.caption,attachment?.file_name].filter(Boolean).join(' ').toLocaleLowerCase();
+      const haystack=[msg.displayBody,msg.caption,attachment?.file_name].filter(Boolean).join(' ').toLocaleLowerCase();
       if(searchTerm&&!haystack.includes(searchTerm))return false;
       const hasImage=!!msg.image_path,hasAudio=!!msg.audio_path,hasDocument=!!attachment;
       const hasLink=/(https?:\/\/|www\.)/i.test(msg.body||'');
@@ -726,7 +845,7 @@
       const mine=msg.sender_id===user.id;
       const sender=senderProfiles.get(msg.sender_id);
       const replied=msg.reply_to?roomMessages.find(item=>item.id===msg.reply_to):null;
-      const replyText=replied?.body||replied?.caption||(replied?.audio_path?'Voice message':'Earlier message');
+      const replyText=replied?.displayBody||replied?.body||replied?.caption||(replied?.audio_path?'Voice message':'Earlier message');
       const replyQuote=msg.reply_to?'<div class="chat-reply-quote"><strong>Replying to</strong><span>'+safe(replyText)+'</span></div>':'';
       const forwardedLabel=msg.forwarded_from_id?'<div class="chat-forwarded-label"><i class="fa-solid fa-share"></i> Forwarded</div>':'';
       const mediaItem=mediaById.get(msg.id)||{};
@@ -742,14 +861,14 @@
             ? '<div class="chat-audio-player"><div class="chat-audio-label"><i class="fa-solid fa-microphone"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small></div><audio controls preload="none" src="'+safe(mediaItem.audioUrl||'')+'" aria-label="Voice message audio"></audio></div>'
             : mediaItem.attachment
               ? '<a class="chat-file-card" href="'+safe(mediaItem.fileUrl||'#')+'" target="_blank" rel="noopener noreferrer" download="'+safe(mediaItem.attachment.file_name)+'"><span class="chat-file-icon"><i class="fa-solid fa-file-arrow-down"></i></span><span class="chat-file-details"><strong>'+safe(mediaItem.attachment.file_name)+'</strong><small>'+safe(fileSizeLabel(mediaItem.attachment.file_size))+' · '+safe(mediaItem.attachment.mime_type)+'</small></span><i class="fa-solid fa-download chat-file-download"></i></a>'
-              : '<p class="chat-bubble-text">'+safe(msg.body)+'</p>'+linkPreviewMarkup(msg.body));
+              : msg.encryption_version===1?(msg.decryptFailed?'<p class="chat-deleted">🔒 Unable to decrypt on this device</p>':'<p class="chat-bubble-text">'+safe(msg.displayBody)+'</p>'):'<p class="chat-bubble-text">'+safe(msg.body)+'</p>'+linkPreviewMarkup(msg.body));
       const senderLabel=activeRoom.roomType==='group'&&!mine&&!msg.deleted_at?'<span class="chat-sender-name">'+safe(sender?.display_name||sender?.username||'Group member')+'</span>':'';
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
-      const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
+      const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body&&msg.encryption_version!==1?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
       const receipt=mine&&activeRoom.roomType!=='group'&&privacySettings?.read_receipts_enabled!==false&&activeRoom.peerReadReceiptsAllowed!==false?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReceiptAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
-      const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&now-new Date(msg.created_at).getTime()<=15*60*1000?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message" title="Edit (15 min)"><i class="fa-solid fa-pen"></i></button>':'';
-      const copyButton=!msg.deleted_at&&msg.body?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
+      const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.encryption_version!==1&&now-new Date(msg.created_at).getTime()<=15*60*1000?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message" title="Edit (15 min)"><i class="fa-solid fa-pen"></i></button>':'';
+      const copyButton=!msg.deleted_at&&(msg.displayBody||msg.body)?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
       const undoButton=mine&&!msg.deleted_at&&now-new Date(msg.created_at).getTime()<=10*1000?'<button class="chat-unsend-message" data-unsend="'+safe(msg.id)+'" aria-label="Undo send" title="Undo send"><i class="fa-solid fa-rotate-left"></i></button>':'';
       const deleteButton=mine&&!msg.deleted_at?'<button class="chat-delete-message" data-delete="'+safe(msg.id)+'" aria-label="Delete message"><i class="fa-solid fa-trash"></i></button>':'';
       const selectable=mine&&!msg.deleted_at;
@@ -880,6 +999,7 @@
     setStatus('Connecting…');
     try{
       await loadDraft(activeRoom.id);
+      await refreshRoomEncryption();
       await fetchMessages();
       await renderScheduledMessages();
       await loadRoomReadState();
@@ -1047,8 +1167,10 @@
         setStatus('Offline · message queued securely on this device');
         return;
       }
+      if(activeRoom.e2eeEnabled&&!navigator.onLine)throw new Error('Encrypted messages ko abhi online send karna zaroori hai.');
       const clientMessageId=crypto.randomUUID();
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null,thread_id:activeThreadId,client_message_id:clientMessageId}).select('id').single();
+      const encrypted=activeRoom.e2eeEnabled?await encryptRoomMessage(activeRoom.id,activeRoom.peerId,body):{};
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:activeRoom.e2eeEnabled?'':body,...encrypted,reply_to:replyingTo?.id||null,thread_id:activeThreadId,client_message_id:clientMessageId}).select('id').single();
       if(error) throw error;
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       input.value='';
@@ -1272,6 +1394,7 @@
   async function scheduleCurrentMessage(){
     const input=$('chat-message-input'),body=input?.value.trim();
     if(!activeRoom||!body){notify('Schedule karne se pehle message likhein.',true);return;}
+    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein scheduled messages abhi available nahi.',true);return;}
     const offset=new Date().getTimezoneOffset()*60000;
     const localDefault=new Date(Date.now()+3600000-offset).toISOString().slice(0,16);
     const raw=prompt('Message kis date/time par send karna hai? (local time: YYYY-MM-DDTHH:mm)',localDefault);
@@ -1853,6 +1976,7 @@
     checkMessageReminders();window.setInterval(checkMessageReminders,30000);
     processScheduledMessages();window.setInterval(processScheduledMessages,15000);
     $('chat-schedule-message')?.addEventListener('click',scheduleCurrentMessage);
+    $('chat-e2ee-btn')?.addEventListener('click',toggleRoomEncryption);
     $('chat-scheduled-list')?.addEventListener('click',event=>{const button=event.target.closest('[data-scheduled-cancel]');if(button)cancelScheduledMessage(button.dataset.scheduledCancel);});
 
     $('chat-saved-back')?.addEventListener('click',returnFromSaved);
