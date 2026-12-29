@@ -56,8 +56,20 @@
     $('social-avatar-preview').src=profile.avatar_url||fallbackAvatar;
     $('social-display-name').textContent=profile.display_name||'Your profile';
     $('social-username-label').textContent='@'+(profile.username||'username');
-    const {count}=await client.from('friendships').select('*',{count:'exact',head:true}).or('user_low.eq.'+user.id+',user_high.eq.'+user.id);
+    if($('social-profile-handle'))$('social-profile-handle').textContent='@'+(profile.username||'username');
+    if($('social-profile-bio'))$('social-profile-bio').textContent=profile.bio||'Add a little about yourself.';
+    const [{count},{count:postCount,error:postError},{count:followerCount,error:followerError},{count:followingCount,error:followingError}]=await Promise.all([
+      client.from('friendships').select('*',{count:'exact',head:true}).or('user_low.eq.'+user.id+',user_high.eq.'+user.id),
+      client.from('social_posts').select('*',{count:'exact',head:true}).eq('user_id',user.id),
+      client.from('social_follows').select('*',{count:'exact',head:true}).eq('following_id',user.id),
+      client.from('social_follows').select('*',{count:'exact',head:true}).eq('follower_id',user.id)
+    ]);
     $('social-friends-count').textContent=(count||0)+' friends';
+    if($('social-post-count'))$('social-post-count').textContent=postError?'—':String(postCount||0);
+    if($('social-followers-count'))$('social-followers-count').textContent=followerError?'—':String(followerCount||0);
+    if($('social-following-count'))$('social-following-count').textContent=followingError?'—':String(followingCount||0);
+    const privacy=$('social-profile-card')?.querySelector('.pvt-profile-private');
+    if(privacy){privacy.innerHTML=profile.is_private?'<i class="fa-solid fa-lock"></i> Private':'<i class="fa-solid fa-earth-americas"></i> Public';}
   }
   async function saveProfile(event){
     event.preventDefault(); const form=event.currentTarget;
@@ -237,6 +249,19 @@
     $('social-show-signup').addEventListener('click',()=>{$('social-signin-form').classList.add('hidden');$('social-signup-form').classList.remove('hidden');});
     $('social-show-signin').addEventListener('click',()=>{$('social-signup-form').classList.add('hidden');$('social-signin-form').classList.remove('hidden');});
     $('social-profile-form').addEventListener('submit',saveProfile);
+    $('social-edit-profile-toggle')?.addEventListener('click',()=>{$('social-profile-editor')?.classList.remove('hidden');$('social-profile-editor')?.scrollIntoView({behavior:'smooth',block:'start'});});
+    $('social-edit-profile-close')?.addEventListener('click',()=>$('social-profile-editor')?.classList.add('hidden'));
+    document.querySelectorAll('[data-profile-grid]').forEach(button=>button.addEventListener('click',()=>{
+      document.querySelectorAll('[data-profile-grid]').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-selected',active?'true':'false');});
+      const kind=button.dataset.profileGrid,empty=$('social-profile-grid');
+      const copy={posts:['fa-regular fa-images','No posts yet','Share a photo or video to start your profile grid.'],reels:['fa-solid fa-clapperboard','No reels yet','Your short videos will appear here.'],tagged:['fa-solid fa-user-tag','No tagged posts','Posts you are tagged in will appear here.']}[kind];
+      if(empty)empty.innerHTML='<div class="pvt-profile-empty"><i class="'+copy[0]+'"></i><strong>'+copy[1]+'</strong><span>'+copy[2]+'</span></div>';
+    }));
+    $('social-share-profile')?.addEventListener('click',async()=>{
+      const textToShare='Find me on Pvt App: @'+(profile?.username||'');
+      try{if(navigator.share)await navigator.share({title:'Pvt App profile',text:textToShare});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textToShare);notice('Profile username copied.');}else notice(textToShare);}
+      catch(error){if(error?.name!=='AbortError')notice('Profile share nahi ho saka.',true);}
+    });
     $('social-search-btn').addEventListener('click',searchUsers);
     $('social-load-blocked')?.addEventListener('click',loadBlockedUsers);
     $('social-search-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchUsers();}});
