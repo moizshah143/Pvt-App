@@ -1951,3 +1951,7 @@ button:not(:disabled){touch-action:manipulation}
 
 .pvt-caption-tag,.pvt-caption-mention{display:inline;padding:0;border:0;background:transparent;color:#c4a5ff;font:inherit;cursor:pointer}
 .pvt-caption-tag:hover,.pvt-caption-mention:hover{text-decoration:underline;color:#f0a5d5}
+
+#social-activity-badge{display:inline-flex;align-items:center;justify-content:center;min-width:1.25rem;height:1.25rem;padding:0 .35rem;border-radius:999px;background:#8b5cf6;color:#fff;font-size:.68rem;font-weight:800}
+#social-view-activity .social-user-row{align-items:center}
+#social-view-activity .social-user-meta small{display:block;color:#a9a1bb;margin-top:.15rem}
