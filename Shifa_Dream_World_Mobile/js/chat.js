@@ -1337,13 +1337,86 @@
       return '<div class="chat-vip-row"><span><strong>'+safe(p.display_name||p.username||'Friend')+'</strong><small>@'+safe(p.username||'friend')+'</small></span><button type="button" data-vip-remove="'+safe(item.vip_user_id)+'" aria-label="Remove VIP contact"><i class="fa-solid fa-xmark"></i></button></div>';
     }).join(''):'<p class="chat-empty-hint">No VIP contacts selected yet.</p>';
   }
+
+  async function exportAccountData(){
+    if(!user?.id)throw new Error('Sign in to export your data.');
+    const uid=user.id;
+    const fetchAll=async build=>{
+      const all=[];let from=0;const pageSize=500;
+      while(true){const {data,error}=await build().range(from,from+pageSize-1);if(error)throw error;const rows=data||[];all.push(...rows);if(rows.length<pageSize)break;from+=pageSize;}
+      return all;
+    };
+    const own=async(table,column='user_id')=>fetchAll(()=>client.from(table).select('*').eq(column,uid).order('created_at',{ascending:true}));
+    const [profile,roomMemberships,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupVotes,reminders,createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms]=await Promise.all([
+      client.from('profiles').select('*').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data;}),
+      own('room_members'),fetchAll(()=>client.from('friend_requests').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid)),
+      fetchAll(()=>client.from('friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)),
+      own('chat_message_reactions'),own('chat_message_attachments'),own('chat_message_bookmarks'),own('chat_room_pins','pinned_by'),own('chat_drafts'),
+      own('chat_group_item_votes'),own('chat_message_reminders'),own('chat_group_invite_links','created_by'),own('chat_group_join_requests'),
+      own('user_privacy_settings'),own('user_last_seen'),own('chat_notification_settings'),own('chat_vip_contacts'),own('chat_muted_rooms')
+    ]);
+    const roomIds=[...new Set(roomMemberships.map(x=>x.room_id))];
+    const [rooms,messages,groupItems]=roomIds.length?await Promise.all([
+      fetchAll(()=>client.from('chat_rooms').select('*').in('id',roomIds)),
+      fetchAll(()=>client.from('chat_messages').select('*').in('room_id',roomIds).order('created_at',{ascending:true})),
+      fetchAll(()=>client.from('chat_group_items').select('*').in('room_id',roomIds))
+    ]):[[],[],[]];
+    const exportData={
+      exportVersion:1,exportedAt:new Date().toISOString(),
+      account:{id:uid,email:user.email||null,createdAt:user.created_at||null,metadata:user.user_metadata||{}},
+      profile,rooms,roomMemberships,messages,friendRequests,friendships,
+      reactions,attachments,bookmarks,pins,drafts,groupItems,groupVotes,reminders,
+      createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,
+      mediaManifest:{note:'Private media file bytes are not embedded in this JSON export. These are the attachment references returned by the account data queries.',images:messages.filter(x=>x.image_path).map(x=>x.image_path),audio:messages.filter(x=>x.audio_path).map(x=>x.audio_path),documents:attachments.map(x=>({path:x.file_path,name:x.file_name,mimeType:x.mime_type,size:x.file_size}))}
+    };
+    const blob=new Blob([JSON.stringify(exportData,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pvt-app-data-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    notify('Your data export has been prepared.');
+  }
+  async function loadDeletionRequest(){
+    const status=$('chat-delete-request-status'),cancel=$('chat-cancel-delete-request');
+    if(!status||!user?.id)return;
+    const {data,error}=await client.from('account_deletion_requests').select('status,requested_at').eq('user_id',user.id).maybeSingle();
+    if(error)throw error;
+    if(!data){status.textContent='No account deletion request is active.';cancel?.classList.add('hidden');return;}
+    status.textContent=data.status==='pending'?'Deletion request pending since '+new Date(data.requested_at).toLocaleString():data.status==='processing'?'Deletion request is being processed.':data.status==='completed'?'Deletion request completed.': 'Previous deletion request was cancelled.';
+    cancel?.classList.toggle('hidden',data.status!=='pending');
+  }
+  async function submitDeletionRequest(event){
+    event.preventDefault();const form=event.currentTarget,password=form.elements.password.value;
+    const confirmed=form.elements.confirm.checked;
+    if(!confirmed){notify('Please confirm the deletion request first.',true);return;}
+    const button=form.querySelector('button[type=submit]');button.disabled=true;
+    try{
+      const {data:authData,error:authError}=await client.auth.signInWithPassword({email:user.email,password});
+      if(authError)throw new Error('Password verification failed. Check your current password.');
+      if(authData.user?.id!==user.id)throw new Error('Signed-in account verification failed.');
+      const {data:existing,error:readError}=await client.from('account_deletion_requests').select('status').eq('user_id',user.id).maybeSingle();
+      if(readError)throw readError;
+      if(existing?.status==='pending'||existing?.status==='processing'){notify('A deletion request is already active.',true);await loadDeletionRequest();return;}
+      const payload={user_id:user.id,status:'pending',requested_at:new Date().toISOString(),cancelled_at:null};
+      const result=existing
+        ? await client.from('account_deletion_requests').update(payload).eq('user_id',user.id)
+        : await client.from('account_deletion_requests').insert(payload);
+      if(result.error)throw result.error;
+      form.reset();await loadDeletionRequest();notify('Deletion request submitted. Your account is still active until an administrator completes the request.');
+    }catch(error){notify(error.message||'Could not submit deletion request.',true);}
+    finally{button.disabled=false;}
+  }
+  async function cancelDeletionRequest(){
+    if(!user?.id)return;
+    const {error}=await client.from('account_deletion_requests').update({status:'cancelled',cancelled_at:new Date().toISOString()}).eq('user_id',user.id).eq('status','pending');
+    if(error){notify(error.message,true);return;}
+    await loadDeletionRequest();notify('Pending deletion request cancelled.');
+  }
+
   async function openNotificationSettings(){
     $('chat-inbox-panel')?.classList.add('hidden');
     $('chat-saved-panel')?.classList.add('hidden');
     $('chat-conversation')?.classList.add('hidden');
     $('chat-notification-settings')?.classList.remove('hidden');
     if($('chat-account-email'))$('chat-account-email').textContent='Current email: '+(user?.email||'Unavailable');
-    try{await loadNotificationSettings();await loadPrivacySettings();await loadAccountSecurity();}catch(error){notify(error.message||'Notification settings load nahi huin.',true);}
+    try{await loadNotificationSettings();await loadPrivacySettings();await loadAccountSecurity();await loadDeletionRequest();}catch(error){notify(error.message||'Settings load nahi huin.',true);}
   }
   async function saveNotificationSettings(){
     const start=$('chat-quiet-start').value,end=$('chat-quiet-end').value;
@@ -1443,6 +1516,9 @@
     $('chat-open-notification-settings')?.addEventListener('click',openNotificationSettings);
     $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
     $('chat-privacy-save')?.addEventListener('click',savePrivacySettings);
+    $('chat-export-data')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await exportAccountData();}catch(error){notify(error.message||'Data export failed.',true);}finally{button.disabled=false;}});
+    $('chat-delete-account-form')?.addEventListener('submit',submitDeletionRequest);
+    $('chat-cancel-delete-request')?.addEventListener('click',cancelDeletionRequest);
     $('chat-change-password-form')?.addEventListener('submit',async event=>{
       event.preventDefault();const form=event.currentTarget,currentPassword=form.elements.currentPassword.value,newPassword=form.elements.newPassword.value,confirmPassword=form.elements.confirmPassword.value;
       if(newPassword.length<8){notify('New password kam az kam 8 characters ka hona chahiye.',true);return;}
