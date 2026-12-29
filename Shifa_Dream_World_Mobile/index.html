@@ -40,9 +40,21 @@
       <span id="toast-msg">Saved</span>
     </div>
 
-    <!-- Main app opens directly, without a separate welcome gate. -->
+    <section id="welcome-gate" class="pvt-welcome-gate" aria-labelledby="welcome-title">
+      <div class="pvt-welcome-orb pvt-welcome-orb-one"></div><div class="pvt-welcome-orb pvt-welcome-orb-two"></div>
+      <div class="pvt-welcome-card">
+        <img src="icon.svg" alt="" width="76" height="76" class="pvt-welcome-logo">
+        <p class="pvt-welcome-kicker">YOUR SPACE · YOUR PEOPLE</p>
+        <h1 id="welcome-title">A little space, just for you.</h1>
+        <p class="pvt-welcome-copy">Share moments, talk to your people and keep your circle close.</p>
+        <button id="welcome-create-account" class="pvt-welcome-primary" type="button">Create account <i class="fa-solid fa-arrow-right"></i></button>
+        <button id="welcome-sign-in" class="pvt-welcome-secondary" type="button">Sign in</button>
+        <p class="pvt-welcome-foot">PRIVATE BY DESIGN <span>✦</span> MADE TO CONNECT</p>
+      </div>
+    </section>
+
     <!-- ==================== MAIN APP ==================== -->
-    <div id="main-app" class="relative z-10 flex-1 flex flex-col">
+    <div id="main-app" class="relative z-10 flex-1 flex flex-col hidden">
 
       <!-- Top App Bar -->
       <header class="sticky top-0 z-30 bg-[#10101C]/90 backdrop-blur-md border-b border-[#403451]/60 px-4 py-3.5 flex items-center justify-between">
