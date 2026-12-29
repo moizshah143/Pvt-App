@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
     let tag = 'pvt-app-update';
     let notificationKind: 'direct' | 'group' | 'friend' = 'direct';
     let roomId: string | null = null;
-    let eventType: 'chat_message' | 'friend_request' | null = null;
+    let eventType: 'chat_message' | 'friend_request' | 'dm_request' | null = null;
     let eventId: string | null = null;
 
     if (input.type === 'chat_message' && typeof input.message_id === 'string') {
@@ -97,6 +97,20 @@ Deno.serve(async (req: Request) => {
       body = (sender?.display_name || sender?.username || 'Someone') + ' sent you a friend request';
       url = './index.html?tab=social&view=requests';
       tag = 'friend-' + caller.id;
+    } else if (input.type === 'dm_request' && typeof input.request_id === 'string') {
+      const { data: request, error: requestError } = await admin.from('chat_message_requests')
+        .select('id,recipient_id').eq('id', input.request_id).eq('sender_id', caller.id).eq('status', 'pending').maybeSingle();
+      if (requestError || !request) return reply({ error: 'Pending message request not found.' }, 403);
+      recipientIds = [request.recipient_id];
+      eventType = 'dm_request';
+      eventId = request.id;
+      notificationKind = 'friend';
+      const { data: sender } = await admin.from('profiles')
+        .select('display_name,username').eq('user_id', caller.id).maybeSingle();
+      title = 'New message request';
+      body = (sender?.display_name || sender?.username || 'Someone') + ' sent you a message request';
+      url = './index.html?tab=social&view=requests';
+      tag = 'dm-request-' + caller.id;
     } else {
       return reply({ error: 'Unsupported notification event.' }, 400);
     }
