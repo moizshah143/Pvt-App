@@ -7,8 +7,8 @@
   const overlay=$('pvt-call-overlay');
   let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null;
   let pendingOffer=null,pendingCandidates=[],callState='idle',peerName='Private contact';
-  let durationTimer=null,callStartedAt=0,timeoutTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user';
-  const events=['call-invite','call-answer','call-ice','call-end','call-reject','call-busy'];
+  let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
+  const events=['call-invite','call-answer','call-ice','call-end','call-reject','call-busy','call-ice-restart','call-ice-restart-answer'];
   function status(value){$('pvt-call-status').textContent=value;}
   function show(){overlay?.classList.remove('hidden');}
   function hide(){overlay?.classList.add('hidden');}
@@ -41,7 +41,7 @@
   }
   async function getPeer(){
     const {data,error}=await client.from('room_members').select('user_id').eq('room_id',room.roomId).neq('user_id',user.id).limit(1);
-    if(error)throw error;const peer=data?.[0]?.user_id;if(!peer)throw new Error('Doosra member nahi mila.');
+    if(error)throw error;const peer=data?.[0]?.user_id;if(!peer)throw new Error('Doosra member nahi mila.');peerId=peer;
     const {data:profile}=await client.from('profiles').select('display_name,username').eq('user_id',peer).maybeSingle();
     peerName=profile?.display_name||profile?.username||'Private contact';return peer;
   }
@@ -54,7 +54,9 @@
     $('pvt-call-orb')?.classList.toggle('hidden',mediaType==='video'&&state==='active');
     $('pvt-call-video-stage')?.classList.toggle('hidden',mediaType!=='video'||!['outgoing','incoming','active'].includes(state));
     $('pvt-call-camera')?.classList.toggle('hidden',state!=='active'||mediaType!=='video');
-    $('pvt-call-switch-camera')?.classList.toggle('hidden',state!=='active'||mediaType!=='video');
+    $('pvt-call-switch-camera')?.classList.toggle('hidden',state!=='active'||mediaType!=='video'||screenSharing);
+    $('pvt-call-screen-share')?.classList.toggle('hidden',state!=='active'||mediaType!=='video');
+    $('pvt-call-screen-share')?.setAttribute('aria-pressed',String(screenSharing));
     $('pvt-call-close').classList.toggle('hidden',!['ended','rejected','failed'].includes(state));
   }
   async function acquireMedia(){
@@ -63,7 +65,9 @@
     return navigator.mediaDevices.getUserMedia(constraints);
   }
   function makePeer(){
-    pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+    const configuredServers=Array.isArray(window.PVT_ICE_SERVERS)?window.PVT_ICE_SERVERS.filter(server=>server&&server.urls):[];
+    const iceServers=configuredServers.length?configuredServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+    pc=new RTCPeerConnection({iceServers,iceCandidatePoolSize:4});
     pendingCandidates=[];
     pc.ontrack=event=>{
       const stream=event.streams[0]||new MediaStream([event.track]);
@@ -76,12 +80,13 @@
     pc.onconnectionstatechange=()=>{
       if(!pc)return;
       if(pc.connectionState==='connected'){setCallUI('active','Connected');startDuration();}
-      if(['failed','disconnected'].includes(pc.connectionState))status('Connection interrupted…');
+      if(['failed','disconnected'].includes(pc.connectionState)){status('Connection interrupted — trying to reconnect…');scheduleIceRecovery();}
     };
     return pc;
   }
   async function addLocalTracks(){
     localStream=await acquireMedia();
+    cameraTrack=localStream.getVideoTracks()[0]||null;
     localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
     const local=$('pvt-call-local-video');if(local){local.srcObject=localStream;local.play().catch(()=>{});}
   }
@@ -96,6 +101,55 @@
   async function flushCandidates(){
     if(!pc?.remoteDescription)return;
     for(const candidate of pendingCandidates.splice(0)){try{await pc.addIceCandidate(new RTCIceCandidate(candidate));}catch(error){console.warn(error.message);}}
+  }
+  async function restartIceNegotiation(){
+    if(!pc||pc.signalingState==='closed'||recovering||!channel||!peerId||user.id>peerId)return;
+    recovering=true;
+    try{
+      const offer=await pc.createOffer({iceRestart:true});
+      await pc.setLocalDescription(offer);
+      await waitForIceGathering();
+      await send('call-ice-restart',{sdp:pc.localDescription});
+    }catch(error){status('Could not reconnect. Please try ending and restarting the call.');console.warn('ICE restart:',error.message);}
+    finally{recovering=false;}
+  }
+  function scheduleIceRecovery(){
+    clearTimeout(recoveryTimer);
+    recoveryTimer=setTimeout(()=>{
+      if(pc&&['failed','disconnected'].includes(pc.connectionState))restartIceNegotiation();
+    },3500);
+  }
+  async function startScreenShare(){
+    if(!pc||callState!=='active'||mediaType!=='video'||!navigator.mediaDevices?.getDisplayMedia)return;
+    try{
+      screenStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:15,max:30}},audio:false});
+      const track=screenStream.getVideoTracks()[0];
+      const sender=pc.getSenders().find(item=>item.track?.kind==='video');
+      if(!track||!sender)throw new Error('Screen sharing is not available in this call.');
+      await sender.replaceTrack(track);
+      screenSharing=true;
+      const local=$('pvt-call-local-video');if(local){local.srcObject=screenStream;local.play().catch(()=>{});}
+      track.addEventListener('ended',stopScreenShare,{once:true});
+      $('pvt-call-screen-share').innerHTML='<i class="fa-solid fa-stop"></i><span>Stop sharing</span>';
+      $('pvt-call-screen-share').setAttribute('aria-label','Stop screen sharing');
+      setCallUI('active','Sharing your screen');
+    }catch(error){
+      if(error.name!=='NotAllowedError')notify(error.message||'Screen sharing could not start.');
+      await stopScreenShare();
+    }
+  }
+  async function stopScreenShare(){
+    if(screenStream)screenStream.getTracks().forEach(track=>{if(track.readyState!=='ended')track.stop();});
+    screenStream=null;
+    if(screenSharing&&pc&&cameraTrack&&cameraTrack.readyState==='live'){
+      const sender=pc.getSenders().find(item=>item.track?.kind==='video');
+      try{await sender?.replaceTrack(cameraTrack);}catch(error){console.warn('Restore camera track:',error.message);}
+    }
+    screenSharing=false;
+    const local=$('pvt-call-local-video');if(local&&localStream){local.srcObject=localStream;local.play().catch(()=>{});}
+    const button=$('pvt-call-screen-share');
+    if(button){button.innerHTML='<i class="fa-solid fa-display"></i><span>Share screen</span>';button.setAttribute('aria-label','Share screen');button.setAttribute('aria-pressed','false');}
+    if(callState==='active')status('Connected');
   }
   async function startOutgoing(type='audio'){
     if(callState!=='idle'||!room||room.memberCount!==2)return;
@@ -134,6 +188,13 @@
       }else if(event==='call-end'||event==='call-reject'){
         await finishCall(true,event==='call-reject'?'Call declined':'Call ended');
       }else if(event==='call-busy'&&callState==='outgoing')await finishCall(true,'Line is busy');
+      else if(event==='call-ice-restart'&&pc&&callState!=='idle'){
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitForIceGathering();
+        await send('call-ice-restart-answer',{sdp:pc.localDescription});
+      }else if(event==='call-ice-restart-answer'&&pc&&callState!=='idle'){
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      }
     }catch(error){console.warn('Call signal:',error.message);}
   }
   function startDuration(){
@@ -141,11 +202,12 @@
     durationTimer=setInterval(()=>{const seconds=Math.floor((Date.now()-callStartedAt)/1000);status(Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));},1000);
   }
   async function finishCall(closePanel=false,message='Call ended'){
-    clearTimeout(timeoutTimer);timeoutTimer=null;if(durationTimer)clearInterval(durationTimer);durationTimer=null;
+    clearTimeout(timeoutTimer);clearTimeout(recoveryTimer);timeoutTimer=null;recoveryTimer=null;if(durationTimer)clearInterval(durationTimer);durationTimer=null;
+    await stopScreenShare();
     if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null;}
     if(pc){pc.ontrack=null;pc.close();pc=null;}
     for(const id of ['pvt-call-remote-audio','pvt-call-remote-video','pvt-call-local-video']){const el=$(id);if(el){if(el.pause)el.pause();el.srcObject=null;}}
-    pendingOffer=null;pendingCandidates=[];muted=false;cameraEnabled=true;facingMode='user';
+    pendingOffer=null;pendingCandidates=[];muted=false;cameraEnabled=true;facingMode='user';cameraTrack=null;peerId=null;recovering=false;
     $('pvt-call-mute').innerHTML='<i class="fa-solid fa-microphone"></i><span>Mute</span>';
     $('pvt-call-camera').innerHTML='<i class="fa-solid fa-video"></i><span>Camera off</span>';
     callState='idle';if(closePanel){setCallUI('ended',message);$('pvt-call-close').classList.remove('hidden');}else hide();
@@ -165,6 +227,7 @@
     cameraEnabled=!cameraEnabled;track.enabled=cameraEnabled;
     $('pvt-call-camera').innerHTML=cameraEnabled?'<i class="fa-solid fa-video-slash"></i><span>Camera off</span>':'<i class="fa-solid fa-video"></i><span>Camera on</span>';
   });
+  $('pvt-call-screen-share')?.addEventListener('click',()=>screenSharing?stopScreenShare():startScreenShare());
   $('pvt-call-switch-camera')?.addEventListener('click',async()=>{
     if(!pc||mediaType!=='video')return;
     const next=facingMode==='user'?'environment':'user';
@@ -174,7 +237,7 @@
       if(!track||!sender)throw new Error('Camera switch unavailable.');
       await sender.replaceTrack(track);
       const old=localStream.getVideoTracks()[0];if(old){localStream.removeTrack(old);old.stop();}
-      localStream.addTrack(track);facingMode=next;
+      localStream.addTrack(track);cameraTrack=track;facingMode=next;
       $('pvt-call-local-video').srcObject=localStream;
     }catch(error){notify('Camera switch nahi hui: '+error.message);}
   });
