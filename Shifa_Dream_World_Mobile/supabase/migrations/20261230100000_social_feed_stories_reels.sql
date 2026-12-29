@@ -120,6 +120,64 @@ $$;
 revoke all on function private.can_view_social_content(uuid) from public, anon;
 grant execute on function private.can_view_social_content(uuid) to authenticated;
 
+create or replace function private.can_view_social_post(p_post_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.social_posts p
+    where p.id = p_post_id
+      and private.can_view_social_content(p.user_id)
+      and (
+        p.user_id = (select auth.uid())
+        or p.visibility = 'public'
+        or (p.visibility = 'followers' and exists (
+          select 1 from public.social_follows f
+          where f.follower_id = (select auth.uid()) and f.following_id = p.user_id
+        ))
+        or (p.visibility = 'friends' and exists (
+          select 1 from public.friendships fr
+          where fr.user_low = least((select auth.uid()),p.user_id)
+            and fr.user_high = greatest((select auth.uid()),p.user_id)
+        ))
+      )
+  );
+$;
+
+create or replace function private.can_view_social_story(p_story_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.social_stories s
+    where s.id = p_story_id
+      and s.expires_at > now()
+      and private.can_view_social_content(s.user_id)
+      and (
+        s.user_id = (select auth.uid())
+        or s.audience = 'everyone'
+        or (s.audience = 'friends' and exists (
+          select 1 from public.friendships fr
+          where fr.user_low = least((select auth.uid()),s.user_id)
+            and fr.user_high = greatest((select auth.uid()),s.user_id)
+        ))
+        or (s.audience = 'close_friends' and exists (
+          select 1 from public.social_close_friends cf
+          where cf.owner_id = s.user_id and cf.member_id = (select auth.uid())
+        ))
+      )
+  );
+$;
+
+revoke all on function private.can_view_social_post(uuid),private.can_view_social_story(uuid) from public, anon;
+grant execute on function private.can_view_social_post(uuid),private.can_view_social_story(uuid) to authenticated;
+
 alter table public.social_follows enable row level security;
 alter table public.social_posts enable row level security;
 alter table public.social_post_likes enable row level security;
@@ -151,22 +209,7 @@ using (follower_id = (select auth.uid()));
 
 create policy "social posts visible by audience" on public.social_posts
 for select to authenticated
-using (
-  private.can_view_social_content(user_id)
-  and (
-    user_id = (select auth.uid())
-    or visibility = 'public'
-    or (visibility = 'followers' and exists (
-      select 1 from public.social_follows f
-      where f.follower_id = (select auth.uid()) and f.following_id = social_posts.user_id
-    ))
-    or (visibility = 'friends' and exists (
-      select 1 from public.friendships fr
-      where fr.user_low = least((select auth.uid()),social_posts.user_id)
-        and fr.user_high = greatest((select auth.uid()),social_posts.user_id)
-    ))
-  )
-);
+using (private.can_view_social_post(id));
 
 create policy "users create own social posts" on public.social_posts
 for insert to authenticated
@@ -185,14 +228,14 @@ create policy "likes visible with their post" on public.social_post_likes
 for select to authenticated
 using (exists (
   select 1 from public.social_posts p
-  where p.id = post_id and private.can_view_social_content(p.user_id)
+  where p.id = post_id and private.can_view_social_post(p.id)
 ));
 
 create policy "users like visible posts" on public.social_post_likes
 for insert to authenticated
 with check (
   user_id = (select auth.uid())
-  and exists (select 1 from public.social_posts p where p.id = post_id and private.can_view_social_content(p.user_id))
+  and private.can_view_social_post(post_id)
 );
 
 create policy "users remove own likes" on public.social_post_likes
@@ -237,23 +280,7 @@ with check (owner_id = (select auth.uid()) and owner_id <> member_id);
 
 create policy "active stories visible to selected audience" on public.social_stories
 for select to authenticated
-using (
-  expires_at > now()
-  and private.can_view_social_content(user_id)
-  and (
-    user_id = (select auth.uid())
-    or audience = 'everyone'
-    or (audience = 'friends' and exists (
-      select 1 from public.friendships fr
-      where fr.user_low = least((select auth.uid()),social_stories.user_id)
-        and fr.user_high = greatest((select auth.uid()),social_stories.user_id)
-    ))
-    or (audience = 'close_friends' and exists (
-      select 1 from public.social_close_friends cf
-      where cf.owner_id = social_stories.user_id and cf.member_id = (select auth.uid())
-    ))
-  )
-);
+using (private.can_view_social_story(id));
 
 create policy "users create own stories" on public.social_stories
 for insert to authenticated
@@ -274,7 +301,7 @@ create policy "users view accessible stories" on public.social_story_views
 for insert to authenticated
 with check (
   viewer_id = (select auth.uid())
-  and exists (select 1 from public.social_stories s where s.id = story_id and s.expires_at > now() and private.can_view_social_content(s.user_id))
+  and private.can_view_social_story(story_id)
 );
 
 create policy "story reactions visible to story owner and reactor" on public.social_story_reactions
@@ -288,7 +315,7 @@ create policy "users react to accessible stories" on public.social_story_reactio
 for insert to authenticated
 with check (
   user_id = (select auth.uid())
-  and exists (select 1 from public.social_stories s where s.id = story_id and s.expires_at > now() and private.can_view_social_content(s.user_id))
+  and private.can_view_social_story(story_id)
 );
 
 create policy "users remove own story reactions" on public.social_story_reactions
@@ -311,11 +338,11 @@ using (
     (storage.foldername(name))[1] = (select auth.uid())::text
     or exists (
       select 1 from public.social_posts p
-      where p.media_path = name and private.can_view_social_content(p.user_id)
+      where p.media_path = name and private.can_view_social_post(p.id)
     )
     or exists (
       select 1 from public.social_stories s
-      where s.media_path = name and s.expires_at > now() and private.can_view_social_content(s.user_id)
+      where s.media_path = name and private.can_view_social_story(s.id)
     )
   )
 );
