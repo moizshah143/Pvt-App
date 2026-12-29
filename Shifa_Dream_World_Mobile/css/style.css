@@ -1281,3 +1281,16 @@ button,[role="button"],a,input,select,textarea{touch-action:manipulation}
 @media(max-width:520px){.chat-e2ee-fingerprints{grid-template-columns:1fr}}
 
 .chat-e2ee-backup-state{font-size:9px;color:#A9A1BB;margin:5px auto}
+
+/* Phase 5.22 · small-group video call */
+.pvt-group-call-card{width:min(100%,760px);min-height:520px;max-height:92vh;overflow:auto;padding:22px 18px}
+.pvt-group-call-tiles{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;min-height:180px}
+.pvt-group-call-tile{position:relative;min-width:0;aspect-ratio:4/3;overflow:hidden;border:1px solid rgba(196,165,255,.25);border-radius:16px;background:#090812}
+.pvt-group-call-tile video{width:100%;height:100%;object-fit:cover}
+.pvt-group-call-tile:first-child video{transform:scaleX(-1)}
+.pvt-group-call-name{position:absolute;left:8px;bottom:8px;padding:4px 8px;border-radius:8px;background:rgba(16,16,28,.78);color:#fff;font-size:10px;font-weight:700}
+.pvt-group-call-card .pvt-call-actions{margin-top:12px;padding-top:10px;gap:14px;flex-wrap:wrap}
+.pvt-group-call-card .pvt-call-action{width:58px;height:58px}
+#chat-group-video-call-btn{flex:0 0 34px}
+#chat-group-video-call-btn:not(.hidden){display:grid}
+@media(max-width:520px){.pvt-group-call-card{min-height:0;padding:18px 12px}.pvt-group-call-tiles{gap:7px}.pvt-group-call-tile{border-radius:11px}.pvt-group-call-card .pvt-call-action{width:52px;height:52px}}
