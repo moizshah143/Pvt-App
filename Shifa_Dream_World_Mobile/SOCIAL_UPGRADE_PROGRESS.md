@@ -2,7 +2,7 @@
 
 Working branch: `fix/full-repo-audit` (based on `feature/instagram-social-upgrade`)
 
-The production Supabase database has received the original four social rollout migrations plus 14 subsequent social feature/security migrations. The production Vercel deployment and `main` branch remain unchanged.
+The production Supabase database has received the original four social rollout migrations plus 15 subsequent social feature/security migrations. The production Vercel deployment and `main` branch remain unchanged.
 
 ## Implemented on this branch
 
@@ -13,8 +13,11 @@ The production Supabase database has received the original four social rollout m
 - Direct-message request inbox with rate-limited sending, accept/decline, direct-room creation and E2EE-aware initial-message handling.
 - In-app social activity notifications for follows, follow requests, friend requests, DM requests, likes, comments/replies and story reactions.
 - DM push notification support added to the branch Edge Function source; it is not yet deployed.
-- Fourteen new social feature/security migrations are tracked in the app migration directory with version prefixes matching the live database ledger, including privacy-aware profile counters, social notifications, and DM requests.
+- Fifteen new social feature/security migrations are tracked in the app migration directory with version prefixes matching the live database ledger, including privacy-aware profile counters, social notifications, and DM requests.
 - Nested comments/replies, clickable hashtag filters and @mention profile navigation.
+- Simplified sign-in and account creation with name/email/password validation, confirm-password check, confirmation resend, password reset, inline error/success feedback and friendly invalid-credential messaging.
+- Signup display names saved by the auth-user profile trigger; session bootstrap deduplicated and stale user state cleared on sign-out.
+- Direct/group call media and Realtime channels cleaned up when the user signs out.
 - Public-account follow/unfollow; private accounts continue using the existing friend-request approval flow.
 - Friends list online/offline indicators using the existing privacy-aware private Realtime presence channels and last-seen data.
 - Social feed client for image/video posts, likes, comments, saves, sharing, and post audience selection.
@@ -27,7 +30,7 @@ The production Supabase database has received the original four social rollout m
 
 ## Live backend rollout
 
-Applied successfully to Supabase (80 ledger entries; 51 tracked migration files match the live ledger):
+Applied successfully to Supabase (81 ledger entries; 52 tracked migration files match the live ledger):
 
 1. `social_feed_stories_reels`
 2. `private_room_owner_limit`
@@ -38,12 +41,20 @@ Verified: 9 social tables, 24 social RLS policies, private `social-media` bucket
 
 Edge Functions: `push-notify` ACTIVE version 4; `turn-credentials` ACTIVE version 1.
 
+## Verified chat and call backend controls
+
+- Chat message read/insert/update/delete policies restrict access to authenticated members of the relevant room.
+- Room and room-membership reads are restricted to current room members; room membership changes use protected RPCs.
+- Private Realtime policies restrict direct/group chat and call signalling to members of the room; presence has separate privacy checks.
+- Four chat-related tables are included in the Supabase Realtime publication.
+- Supabase project reports `ACTIVE_HEALTHY`.
+
 ## Remaining provider setup and QA
 
 - Add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` to Supabase Edge Function secrets; then test an authenticated push notification.
 - Confirm `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` are configured; then test an authenticated call setup.
 - Enable leaked-password protection in Supabase Auth.
-- Test with two real accounts: login, chat, media sharing, feed, follows, stories, reels, room cap, and privacy rules.
+- Run authenticated two-account tests for sign-up, email confirmation/resend, sign-in, password reset, chat text/media/realtime, direct/group calls, feed, follows, stories, reels, room cap, and privacy rules.
 - Complete iOS Safari and Android Chrome QA, offline/PWA checks, accessibility, and performance testing.
 
 ## Not yet implemented / not yet verified
@@ -51,7 +62,7 @@ Edge Functions: `push-notify` ACTIVE version 4; `turn-credentials` ACTIVE versio
 - Story highlights/archive and richer story navigation/viewer controls.
 - Post tagging, discovery ranking and comment moderation.
 - DM push notification code is in the repair branch, but the deployed Edge Function remains v4 until the final rollout; VAPID secrets must be configured before delivery can be tested.
-- Cloudflare TURN provider secrets and authenticated call setup still need verification.
+- Cloudflare TURN provider secrets and authenticated call setup still need verification; calls currently have a STUN fallback, which is not a guarantee that every NAT/network can connect.
 - Leaked-password protection remains disabled in Supabase Auth.
 - Authenticated two-account tests for feed, stories, reels, follows, private follow requests, DM requests, comments/replies, likes, saves, private media and private-room limits.
 - iOS Safari, Android Chrome, offline/PWA, accessibility, performance and real load testing.
