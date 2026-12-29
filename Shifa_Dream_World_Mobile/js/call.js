@@ -10,6 +10,7 @@
   let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
   let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true;
   const groupPeers=new Map();
+  const groupPendingCandidates=new Map();
   const events=['call-invite','call-answer','call-ice','call-end','call-reject','call-busy','call-ice-restart','call-ice-restart-answer'];
   const groupEvents=['group-call-invite','group-call-join','group-call-offer','group-call-answer','group-call-ice','group-call-leave','group-call-end'];
   function status(value){$('pvt-call-status').textContent=value;}
@@ -288,6 +289,7 @@
     if(groupPeers.has(remoteId)||!groupLocalStream)return;
     const peer=new RTCPeerConnection({iceServers:groupIceServers(),iceCandidatePoolSize:2});
     groupPeers.set(remoteId,peer);
+    groupPendingCandidates.set(remoteId,groupPendingCandidates.get(remoteId)||[]);
     groupLocalStream.getTracks().forEach(track=>peer.addTrack(track,groupLocalStream));
     peer.ontrack=event=>{
       const stream=event.streams[0]||new MediaStream([event.track]);
@@ -355,14 +357,16 @@
         if(!groupPeers.has(payload.sender_id))await createGroupPeer(payload.sender_id,false);
         const peer=groupPeers.get(payload.sender_id);
         await peer.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        for(const candidate of groupPendingCandidates.get(payload.sender_id)||[]){try{await peer.addIceCandidate(new RTCIceCandidate(candidate));}catch(error){console.warn(error.message);}}
+        groupPendingCandidates.delete(payload.sender_id);
         const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
         await sendGroup('group-call-answer',{target_id:payload.sender_id,sdp:peer.localDescription});
       }else if(event==='group-call-answer'&&payload.target_id===user.id){
-        const peer=groupPeers.get(payload.sender_id);if(peer)await peer.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        const peer=groupPeers.get(payload.sender_id);if(peer){await peer.setRemoteDescription(new RTCSessionDescription(payload.sdp));for(const candidate of groupPendingCandidates.get(payload.sender_id)||[]){try{await peer.addIceCandidate(new RTCIceCandidate(candidate));}catch(error){console.warn(error.message);}}groupPendingCandidates.delete(payload.sender_id);}
       }else if(event==='group-call-ice'&&payload.target_id===user.id){
-        const peer=groupPeers.get(payload.sender_id);if(peer&&payload.candidate)await peer.addIceCandidate(new RTCIceCandidate(payload.candidate));
+        const peer=groupPeers.get(payload.sender_id);if(payload.candidate){if(peer?.remoteDescription)await peer.addIceCandidate(new RTCIceCandidate(payload.candidate));else{const pending=groupPendingCandidates.get(payload.sender_id)||[];if(pending.length<64)pending.push(payload.candidate);groupPendingCandidates.set(payload.sender_id,pending);}}
       }else if(event==='group-call-leave'){
-        const peer=groupPeers.get(payload.sender_id);if(peer){peer.close();groupPeers.delete(payload.sender_id);}
+        const peer=groupPeers.get(payload.sender_id);if(peer){peer.close();groupPeers.delete(payload.sender_id);}groupPendingCandidates.delete(payload.sender_id);
         removeGroupTile(payload.sender_id);
         groupStatus('Connected participants: '+(groupPeers.size+1)+' · Maximum 4');
       }else if(event==='group-call-end'){
@@ -375,7 +379,7 @@
   }
   async function finishGroupCall(broadcast=true){
     if(broadcast&&groupCallId&&groupCallActive){try{await sendGroup(groupCallInitiator?'group-call-end':'group-call-leave',{});}catch{}}
-    groupPeers.forEach(peer=>peer.close());groupPeers.clear();
+    groupPeers.forEach(peer=>peer.close());groupPeers.clear();groupPendingCandidates.clear();
     if(groupLocalStream){groupLocalStream.getTracks().forEach(track=>track.stop());groupLocalStream=null;}
     groupCallActive=false;groupCallInitiator=false;groupMuted=false;groupCameraEnabled=true;
     $('pvt-group-call-tiles')?.replaceChildren();
