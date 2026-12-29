@@ -680,6 +680,38 @@
   function bytesToBase64(bytes){let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary);}
   function base64ToBytes(value){return Uint8Array.from(atob(value),char=>char.charCodeAt(0));}
   function bytesToHex(bytes){return Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join('');}
+  const E2EE_BACKUP_ITERATIONS=450000;
+  async function deriveEncryptionBackupKey(passphrase,salt,iterations=E2EE_BACKUP_ITERATIONS){
+    const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  async function encryptPrivateKeyBackup(privateJwk,keyId,passphrase){
+    const salt=crypto.getRandomValues(new Uint8Array(16));
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const key=await deriveEncryptionBackupKey(passphrase,salt);
+    const aad=new TextEncoder().encode('pvt-app-e2ee-key-backup-v1:'+user.id+':'+keyId);
+    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad,tagLength:128},key,new TextEncoder().encode(JSON.stringify(privateJwk)));
+    return {user_id:user.id,key_id:keyId,kdf:'PBKDF2-SHA-256',iterations:E2EE_BACKUP_ITERATIONS,salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(new Uint8Array(encrypted))};
+  }
+  async function restorePrivateKeyBackup(serverKey){
+    const {data:backup,error}=await client.from('user_encryption_key_backups').select('*')
+      .eq('user_id',user.id).eq('key_id',serverKey.id).maybeSingle();
+    if(error)throw error;
+    if(!backup)throw new Error('Is encryption key ka encrypted recovery backup available nahi. Is device ka purana private key delete ya reset na karo.');
+    const passphrase=window.prompt('Apna E2EE recovery passphrase enter karo. Yeh passphrase server par save nahi hota:');
+    if(passphrase===null)throw new Error('Key recovery cancelled.');
+    const key=await deriveEncryptionBackupKey(passphrase,base64ToBytes(backup.salt),backup.iterations);
+    const aad=new TextEncoder().encode('pvt-app-e2ee-key-backup-v1:'+user.id+':'+serverKey.id);
+    let privateJwk;
+    try{
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64ToBytes(backup.iv),additionalData:aad,tagLength:128},key,base64ToBytes(backup.ciphertext));
+      privateJwk=JSON.parse(new TextDecoder().decode(plain));
+    }catch{throw new Error('Recovery passphrase incorrect hai ya backup corrupt hai.');}
+    const privateKey=await crypto.subtle.importKey('jwk',privateJwk,{name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+    const local={userId:user.id,keyId:serverKey.id,privateKey,publicKey:serverKey.public_key,fingerprint:serverKey.fingerprint,backupSaved:true};
+    await saveLocalEncryptionIdentity(local);
+    return local;
+  }
   async function ensureEncryptionIdentity(){
     if(localEncryptionIdentity)return localEncryptionIdentity;
     if(!user||!crypto?.subtle||!indexedDB)throw new Error('This device does not support secure encryption storage.');
@@ -698,17 +730,35 @@
       local={...local,keyId:published.id};await saveLocalEncryptionIdentity(local);
       localEncryptionIdentity={...local,serverKey:published};return localEncryptionIdentity;
     }
-    if(rows?.length)throw new Error('Your existing encryption private key is not on this device. Do not create a new key; key recovery is required.');
+    if(rows?.length){
+      local=await restorePrivateKeyBackup(rows[0]);
+      localEncryptionIdentity={...local,serverKey:rows[0]};
+      return localEncryptionIdentity;
+    }
+    const passphrase=window.prompt('Create an E2EE recovery passphrase (minimum 12 characters). Keep it somewhere safe; without it this key cannot be restored:');
+    if(passphrase===null)throw new Error('Encryption key setup cancelled. A recovery passphrase is required.');
+    if(passphrase.length<12)throw new Error('Recovery passphrase kam az kam 12 characters ka hona chahiye.');
+    const confirmation=window.prompt('Recovery passphrase dobara enter karo:');
+    if(confirmation!==passphrase)throw new Error('Recovery passphrase match nahi hua. Dobara try karo.');
     const generated=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
     const publicJwk=await crypto.subtle.exportKey('jwk',generated.publicKey);
     const privateJwk=await crypto.subtle.exportKey('jwk',generated.privateKey);
     const privateKey=await crypto.subtle.importKey('jwk',privateJwk,{name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
     const fingerprint=bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({crv:publicJwk.crv,kty:publicJwk.kty,x:publicJwk.x,y:publicJwk.y})))));
-    local={userId:user.id,keyId:null,privateKey,publicKey:publicJwk,fingerprint};
+    local={userId:user.id,keyId:null,privateKey,publicKey:publicJwk,fingerprint,backupSaved:false};
     await saveLocalEncryptionIdentity(local);
     const {data:created,error:createError}=await client.from('user_encryption_keys').insert({user_id:user.id,public_key:publicJwk,fingerprint}).select('id,public_key,fingerprint').single();
     if(createError)throw createError;
     local={...local,keyId:created.id};await saveLocalEncryptionIdentity(local);
+    try{
+      const envelope=await encryptPrivateKeyBackup(privateJwk,created.id,passphrase);
+      const {error:backupError}=await client.from('user_encryption_key_backups').upsert(envelope,{onConflict:'user_id,key_id'});
+      if(backupError)throw backupError;
+      local={...local,backupSaved:true};await saveLocalEncryptionIdentity(local);
+    }catch(backupError){
+      console.warn('Encrypted key backup was not saved:',backupError.message);
+      notify('Encryption key ready hai, lekin recovery backup save nahi hua. Is key ko reset na karo; backup issue baad mein fix karna hoga.',true);
+    }
     localEncryptionIdentity={...local,serverKey:created};return localEncryptionIdentity;
   }
   async function getPeerEncryptionKey(peerId){
