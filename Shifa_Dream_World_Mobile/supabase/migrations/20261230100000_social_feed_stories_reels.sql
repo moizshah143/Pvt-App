@@ -45,12 +45,21 @@ create table if not exists public.social_saved_posts (
   primary key (user_id,post_id)
 );
 
+create table if not exists public.social_close_friends (
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  member_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner_id,member_id),
+  constraint social_close_friends_no_self check (owner_id <> member_id)
+);
+
 create table if not exists public.social_stories (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   media_path text not null,
   media_type text not null check (media_type in ('image','video')),
   caption text not null default '' check (char_length(caption) <= 300),
+  audience text not null default 'everyone' check (audience in ('everyone','friends','close_friends')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '24 hours'),
   constraint social_stories_media_path_not_blank check (length(btrim(media_path)) > 0),
@@ -117,6 +126,7 @@ alter table public.social_post_likes enable row level security;
 alter table public.social_post_comments enable row level security;
 alter table public.social_saved_posts enable row level security;
 alter table public.social_stories enable row level security;
+alter table public.social_close_friends enable row level security;
 alter table public.social_story_views enable row level security;
 alter table public.social_story_reactions enable row level security;
 
@@ -220,11 +230,29 @@ with check (
   and exists (select 1 from public.social_posts p where p.id = post_id and private.can_view_social_content(p.user_id))
 );
 
-create policy "active stories visible by profile privacy" on public.social_stories
+create policy "users manage their close friends list" on public.social_close_friends
+for all to authenticated
+using (owner_id = (select auth.uid()))
+with check (owner_id = (select auth.uid()) and owner_id <> member_id);
+
+create policy "active stories visible to selected audience" on public.social_stories
 for select to authenticated
 using (
   expires_at > now()
   and private.can_view_social_content(user_id)
+  and (
+    user_id = (select auth.uid())
+    or audience = 'everyone'
+    or (audience = 'friends' and exists (
+      select 1 from public.friendships fr
+      where fr.user_low = least((select auth.uid()),social_stories.user_id)
+        and fr.user_high = greatest((select auth.uid()),social_stories.user_id)
+    ))
+    or (audience = 'close_friends' and exists (
+      select 1 from public.social_close_friends cf
+      where cf.owner_id = social_stories.user_id and cf.member_id = (select auth.uid())
+    ))
+  )
 );
 
 create policy "users create own stories" on public.social_stories
@@ -296,5 +324,5 @@ create policy "social media owner deletes" on storage.objects
 for delete to authenticated
 using (bucket_id = 'social-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
-grant select,insert,update,delete on public.social_follows,public.social_posts,public.social_post_likes,public.social_post_comments,public.social_saved_posts,public.social_stories,public.social_story_views,public.social_story_reactions to authenticated;
-revoke all on public.social_follows,public.social_posts,public.social_post_likes,public.social_post_comments,public.social_saved_posts,public.social_stories,public.social_story_views,public.social_story_reactions from anon;
+grant select,insert,update,delete on public.social_follows,public.social_posts,public.social_post_likes,public.social_post_comments,public.social_saved_posts,public.social_stories,public.social_story_views,public.social_story_reactions,public.social_close_friends to authenticated;
+revoke all on public.social_follows,public.social_posts,public.social_post_likes,public.social_post_comments,public.social_saved_posts,public.social_stories,public.social_story_views,public.social_story_reactions,public.social_close_friends from anon;
