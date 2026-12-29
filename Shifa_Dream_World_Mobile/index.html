@@ -356,12 +356,35 @@
       <main id="tab-profile" class="app-tab hidden content-pad space-y-4 view-fade">
         <div class="section-heading"><p class="social-kicker">PROFILE</p><h2 class="text-2xl font-extrabold">My Profile</h2><p class="text-sm social-muted">Manage your identity and privacy.</p></div>
         <section id="social-profile-auth" class="social-panel space-y-3"><div class="social-avatar-mark"><i class="fa-solid fa-user-lock"></i></div><h3 class="text-center font-bold">Sign in to manage your profile</h3><p class="text-center text-xs social-muted">Your profile, username and settings will appear here after login.</p><button type="button" class="social-primary" onclick="switchTab('social')">Go to Friends &amp; Sign in</button></section>
-        <section id="social-profile-card" class="hidden"><div class="social-profile-card">
-            <div class="social-profile-top">
+        <section id="social-profile-card" class="hidden">
+          <div class="pvt-profile-shell">
+            <div class="pvt-profile-topline"><strong id="social-profile-handle">@username</strong><span class="pvt-profile-private"><i class="fa-solid fa-lock"></i> Private</span></div>
+            <div class="pvt-profile-identity">
               <img id="social-avatar-preview" class="social-avatar" src="" alt="Your profile picture" loading="lazy" decoding="async" fetchpriority="low">
-              <div class="min-w-0 flex-1"><strong id="social-display-name" class="block truncate">Your profile</strong><span id="social-username-label" class="social-muted text-xs">@username</span><span id="social-friends-count" class="social-count">0 friends</span></div>
-              <span class="social-private-pill"><i class="fa-solid fa-lock"></i> PRIVATE</span>
+              <div class="pvt-profile-stats">
+                <div><strong id="social-post-count">—</strong><span>Posts</span></div>
+                <div><strong id="social-followers-count">—</strong><span>Followers</span></div>
+                <div><strong id="social-following-count">—</strong><span>Following</span></div>
+              </div>
             </div>
+            <div class="pvt-profile-bio">
+              <strong id="social-display-name">Your profile</strong>
+              <p id="social-profile-bio">Add a little about yourself.</p>
+              <span id="social-friends-count" class="social-count">0 friends</span>
+            </div>
+            <div class="pvt-profile-actions">
+              <button id="social-edit-profile-toggle" type="button" class="social-primary">Edit profile</button>
+              <button id="social-share-profile" type="button" class="social-action secondary"><i class="fa-solid fa-arrow-up-from-bracket"></i> Share profile</button>
+            </div>
+            <div class="pvt-profile-highlights" id="social-profile-highlights"><div class="pvt-highlight-empty"><span>＋</span><small>New story</small></div></div>
+            <div class="pvt-profile-content-tabs" role="tablist" aria-label="Profile content">
+              <button type="button" class="active" data-profile-grid="posts" aria-selected="true"><i class="fa-solid fa-grid-2"></i><span>Posts</span></button>
+              <button type="button" data-profile-grid="reels" aria-selected="false"><i class="fa-solid fa-clapperboard"></i><span>Reels</span></button>
+              <button type="button" data-profile-grid="tagged" aria-selected="false"><i class="fa-solid fa-user-tag"></i><span>Tagged</span></button>
+            </div>
+            <div id="social-profile-grid" class="pvt-profile-grid"><div class="pvt-profile-empty"><i class="fa-regular fa-images"></i><strong>Your posts will appear here</strong><span>Share a photo or video to start your profile grid.</span></div></div>
+            <div id="social-profile-editor" class="hidden pvt-profile-editor">
+              <div class="pvt-profile-editor-head"><strong>Edit profile</strong><button id="social-edit-profile-close" type="button" class="chat-clear-btn" aria-label="Close profile editor"><i class="fa-solid fa-xmark"></i></button></div>
             <form id="social-profile-form" class="space-y-3">
               <label class="social-label">Display name<input name="display_name" required maxlength="40" placeholder="Your name"></label>
               <label class="social-label">Username <span class="social-muted">(3–24 letters, numbers or _)</span><input name="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" placeholder="your_username"></label>
@@ -370,7 +393,9 @@
               <label class="social-toggle"><input name="is_private" type="checkbox" checked><span><strong>Private profile</strong><small>Only approved friends can see your profile details.</small></span></label>
               <button class="social-primary" type="submit">Save profile <i class="fa-solid fa-check"></i></button>
             </form>
-          </div></section>
+            </div>
+          </div>
+        </section>
       </main>
 
       <!-- Fixed Bottom Navigation Bar -->
