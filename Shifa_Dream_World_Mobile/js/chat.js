@@ -2079,7 +2079,8 @@
       const percent=quota?Math.min(100,Math.round(used/quota*100)):null;
       let persistent='Storage persistence: not reported';
       if(navigator.storage.persisted){try{persistent='Persistent storage: '+(await navigator.storage.persisted()?'enabled':'not enabled');}catch(_){}}
-      output.textContent='Used '+fmt(used)+(quota?' of '+fmt(quota)+' ('+percent+'%)':'')+'. '+persistent+'.';
+      const capacityNote=percent>=90?' Device storage is nearly full; review downloads and unused files.':percent>=75?' Device storage is getting high.':'';
+      output.textContent='Used '+fmt(used)+(quota?' of '+fmt(quota)+' ('+percent+'%)':'')+'. '+persistent+'.'+capacityNote;
     }catch(error){output.textContent='Could not read device storage: '+(error.message||'Unknown error');}
     finally{if(button)button.disabled=false;}
   }
