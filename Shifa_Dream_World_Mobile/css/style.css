@@ -1234,3 +1234,7 @@ html[dir="rtl"] .fa-solid,html[dir="rtl"] .fa-regular{direction:ltr}
 .chat-security-status,.chat-session-box{padding:12px 14px;border:1px solid rgba(196,165,255,.18);border-radius:14px;background:rgba(33,28,53,.72);color:#F5F1FF;font-size:13px}
 .chat-mfa-qr{display:block;width:min(220px,100%);height:auto;margin:0 auto;padding:10px;background:#fff;border-radius:12px}
 #chat-mfa-gate{max-width:520px;margin:12px auto}
+
+/* Phase 5.15 — recovery and account credentials */
+#chat-change-password-form,#chat-change-email-form{padding:14px;border:1px solid rgba(196,165,255,.14);border-radius:16px;background:rgba(16,16,28,.35)}
+#chat-recovery-form .chat-quiet-btn{margin-top:2px}
