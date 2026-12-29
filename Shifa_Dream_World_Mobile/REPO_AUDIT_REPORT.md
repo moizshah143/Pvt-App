@@ -80,7 +80,7 @@ These are static checks. They do not prove real-device behavior, account-to-acco
 ## Security review and remaining warnings
 
 - No critical issue was returned by the latest Supabase issue scan.
-- The 34 authenticated-callable SECURITY DEFINER warnings remain visible. The reviewed functions use a pinned empty search_path, require an authenticated user, and are not executable by `anon`. Admin RPCs additionally check membership in `private.app_admins`. These warnings were not blindly silenced because the app relies on authenticated RPC operations; each function still needs ongoing authorization review.
+- The 35 authenticated-callable SECURITY DEFINER warnings remain visible. The reviewed functions use a pinned empty search_path, require an authenticated user, and are not executable by `anon`. Admin RPCs additionally check membership in `private.app_admins`. These warnings were not blindly silenced because the app relies on authenticated RPC operations; each function still needs ongoing authorization review.
 - Private tables `private.app_admins`, `private.internal_rpc_rate_limits`, and `private.push_notification_events` have RLS enabled with no client policies. Client roles have no direct access; this is intentional for these internal tables.
 - Supabase Auth leaked-password protection remains disabled and must be enabled in the project Auth settings.
 - Performance advisor warnings for unused indexes are not grounds for deleting indexes without workload evidence.
