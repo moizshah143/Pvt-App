@@ -60,8 +60,8 @@ The TURN function is active, but its provider credentials could not be verified 
 
 - 23 migration filenames were aligned to the applied database version IDs; 10 other tracked applied migrations already matched.
 - Seven superseded scripts were moved to `supabase/legacy-migrations/` to prevent accidental replay of old definitions.
-- The active migration folder now has 52 SQL files: 33 historical files, 4 social rollout migrations, and 14 additional social feature/security migrations. All 52 tracked versions match the live applied ledger.
-- The live ledger has 80 entries, so 29 historical migrations are not present in this repository. This repository alone is not a complete fresh-database bootstrap.
+- The active migration folder now has 52 SQL files: 33 historical files, 4 social rollout migrations, and 15 additional social feature/security migrations. All 52 tracked versions match the live applied ledger.
+- The live ledger has 81 entries, so 29 historical migrations are not present in this repository. This repository alone is not a complete fresh-database bootstrap.
 - Do not run `db reset` or assume this folder alone can recreate production.
 
 ## Static checks
