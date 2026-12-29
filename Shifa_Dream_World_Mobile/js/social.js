@@ -3,7 +3,7 @@
   const URL = 'https://xarulqxfxyytusctiski.supabase.co';
   const KEY = 'sb_publishable_d0SKkgcfmo6ER7rutfa90Q_DEB5QNBS';
   const $ = id => document.getElementById(id);
-  const client = window.supabase?.createClient ? window.supabase.createClient(URL, KEY) : null;
+  const client = window.supabase?.createClient ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(URL, KEY))) : null;
   let user = null;
   let profile = null;
   let searchTimer = null;
