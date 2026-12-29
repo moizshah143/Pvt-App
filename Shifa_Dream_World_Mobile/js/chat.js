@@ -1342,7 +1342,8 @@
     $('chat-saved-panel')?.classList.add('hidden');
     $('chat-conversation')?.classList.add('hidden');
     $('chat-notification-settings')?.classList.remove('hidden');
-    try{await loadNotificationSettings();await loadPrivacySettings();}catch(error){notify(error.message||'Notification settings load nahi huin.',true);}
+    if($('chat-account-email'))$('chat-account-email').textContent='Current email: '+(user?.email||'Unavailable');
+    try{await loadNotificationSettings();await loadPrivacySettings();await loadAccountSecurity();}catch(error){notify(error.message||'Notification settings load nahi huin.',true);}
   }
   async function saveNotificationSettings(){
     const start=$('chat-quiet-start').value,end=$('chat-quiet-end').value;
@@ -1420,17 +1421,20 @@
     if(!client){notify('Supabase library load nahi hui.',true);return;}
     $('chat-signin-form')?.addEventListener('submit',handleAuth);
     $('chat-recovery-form')?.addEventListener('submit',async event=>{
-      event.preventDefault();const form=event.currentTarget;const password=form.elements.password.value;
+      event.preventDefault();const form=event.currentTarget;const password=form.elements.password.value,confirmPassword=form.elements.confirmPassword.value;
       if(password.length<8){notify('Password kam az kam 8 characters ka hona chahiye.',true);return;}
+      if(password!==confirmPassword){notify('Dono passwords match nahi karte.',true);return;}
       const button=form.querySelector('button[type=submit]');button.disabled=true;
-      try{const {error}=await client.auth.updateUser({password});if(error)throw error;passwordRecovery=false;form.reset();notify('Password update ho gaya.');const {data}=await client.auth.getSession();await onSession(data.session);}
+      try{const {error}=await client.auth.updateUser({password});if(error)throw error;passwordRecovery=false;form.reset();$('chat-recovery-form')?.classList.add('hidden');$('chat-signin-form')?.classList.remove('hidden');notify('Password update ho gaya. Ab naye password se sign in karo.');}
       catch(error){notify(error.message,true);}finally{button.disabled=false;}
     });
+    $('chat-recovery-back')?.addEventListener('click',()=>{passwordRecovery=false;$('chat-recovery-form')?.classList.add('hidden');$('chat-signin-form')?.classList.remove('hidden');});
     $('chat-forgot-password')?.addEventListener('click',async()=>{
       const email=$('chat-signin-form')?.elements.email?.value.trim();
       if(!email){notify('Pehle apna email enter karo.',true);return;}
-      try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;notify('Password reset email request ho gayi. Inbox aur spam folder check karo.');}
-      catch(error){notify(error.message,true);}
+      const button=$('chat-forgot-password');button.disabled=true;
+      try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;notify('Agar is email par account hai to reset link bhej diya gaya hai. Inbox aur spam folder check karo.');}
+      catch(error){notify(error.message,true);}finally{button.disabled=false;}
     });
     $('chat-signup-form')?.addEventListener('submit',handleAuth);
     $('chat-show-signup')?.addEventListener('click',()=>{$('chat-signin-form').classList.add('hidden');$('chat-signup-form').classList.remove('hidden');});
@@ -1439,6 +1443,23 @@
     $('chat-open-notification-settings')?.addEventListener('click',openNotificationSettings);
     $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
     $('chat-privacy-save')?.addEventListener('click',savePrivacySettings);
+    $('chat-change-password-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,currentPassword=form.elements.currentPassword.value,newPassword=form.elements.newPassword.value,confirmPassword=form.elements.confirmPassword.value;
+      if(newPassword.length<8){notify('New password kam az kam 8 characters ka hona chahiye.',true);return;}
+      if(newPassword!==confirmPassword){notify('Dono new passwords match nahi karte.',true);return;}
+      if(currentPassword===newPassword){notify('New password purane password se different hona chahiye.',true);return;}
+      const button=form.querySelector('button[type=submit]');button.disabled=true;
+      try{const {error}=await client.auth.updateUser({password:newPassword,current_password:currentPassword});if(error)throw error;form.reset();notify('Password successfully change ho gaya.');}
+      catch(error){notify(error.message,true);}finally{button.disabled=false;}
+    });
+    $('chat-change-email-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,newEmail=form.elements.newEmail.value.trim(),currentPassword=form.elements.currentPassword.value;
+      if(!newEmail||newEmail.toLowerCase()===String(user?.email||'').toLowerCase()){notify('Naya email current email se different enter karo.',true);return;}
+      const button=form.querySelector('button[type=submit]');button.disabled=true;
+      try{const {error}=await client.auth.updateUser({email:newEmail,current_password:currentPassword});if(error)throw error;form.reset();notify('Email change request sent. New email aur current email inbox check karo for confirmation.');}
+      catch(error){notify(error.message,true);}finally{button.disabled=false;}
+    });
+
     $('chat-mfa-enroll')?.addEventListener('click',async()=>{try{await startMfaEnrollment();}catch(e){notify(e.message,true);}});
     $('chat-mfa-verify-enroll')?.addEventListener('click',async()=>{try{await verifyMfaEnrollment();}catch(e){notify(e.message,true);}});
     $('chat-mfa-cancel-enroll')?.addEventListener('click',async()=>{if(pendingEnrollFactorId){const r=await client.auth.mfa.unenroll({factorId:pendingEnrollFactorId});if(r.error)notify(r.error.message,true);pendingEnrollFactorId=null;}$('chat-mfa-setup')?.classList.add('hidden');});
