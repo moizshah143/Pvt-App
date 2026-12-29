@@ -660,7 +660,7 @@
     notify('Private room ban gaya. Invite code share karo.');
   }
   async function joinRoom(code) {
-    const normalized=String(code||'').trim().toUpperCase().replace(/\\s+/g,'');
+    const normalized=String(code||'').trim().toUpperCase().replace(/\s+/g,'');
     if(!/^[A-Z0-9]{12,20}$/.test(normalized)) throw new Error('Private room code 12 se 20 letters/numbers ka hona chahiye.');
     const {data,error}=await client.rpc('join_private_chat_room',{p_invite_code:normalized});
     if(error) throw error;
