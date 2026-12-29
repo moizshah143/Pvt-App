@@ -1269,3 +1269,13 @@ button,[role="button"],a,input,select,textarea{touch-action:manipulation}
 #chat-e2ee-btn.is-active{color:#6EDBC2;background:rgba(110,219,194,.1)}
 
 .chat-e2ee-note{overflow-wrap:anywhere;line-height:1.5}
+
+.chat-e2ee-fingerprints{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px auto;max-width:760px;text-align:left}
+.chat-e2ee-fingerprints span{display:grid;gap:4px;min-width:0;padding:8px;border:1px solid rgba(196,165,255,.16);border-radius:10px;background:rgba(33,28,53,.55)}
+.chat-e2ee-fingerprints b{font-size:10px;color:#C4A5FF}
+.chat-e2ee-fingerprints code{font-size:9px;color:#fff;overflow-wrap:anywhere;user-select:all}
+.chat-e2ee-trust-state{font-size:10px;margin:5px auto}
+.chat-e2ee-trust-state.verified{color:#6EDBC2}
+.chat-e2ee-trust-state.unverified{color:#F0A5D5}
+.chat-e2ee-verify{margin:4px auto 2px;font-size:10px!important;padding:6px 10px!important}
+@media(max-width:520px){.chat-e2ee-fingerprints{grid-template-columns:1fr}}
