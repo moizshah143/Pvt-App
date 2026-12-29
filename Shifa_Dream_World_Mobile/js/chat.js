@@ -1835,9 +1835,12 @@
           pendingConfirmationEmail='';
           setAuthFeedback('Your account is ready. You are signed in.',false);
           notify('Account created successfully.');
+        }else if(Array.isArray(data.user?.identities)&&data.user.identities.length===0){
+          pendingConfirmationEmail='';
+          setAuthFeedback('If this email already has an account, choose Sign in. If it is a new account, check Inbox and Spam for the confirmation email.',false,false);
         }else{
           pendingConfirmationEmail=email;
-          setAuthFeedback('Account created. Open the confirmation email we sent, then return here and sign in. Check Spam/Junk too.',false,true);
+          setAuthFeedback('Account request received. Open the confirmation email, then return here and sign in. Check Spam/Junk too.',false,true);
         }
       }else{
         const {data,error}=await client.auth.signInWithPassword({email,password});
