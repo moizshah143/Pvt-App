@@ -224,10 +224,10 @@
     notify('Privacy settings save ho gayin.');
   }
   function formatTime(value) {
-    return new Intl.DateTimeFormat(undefined, {hour:'numeric', minute:'2-digit'}).format(new Date(value));
+    return new Intl.DateTimeFormat(window.pvtI18n?.getLanguage()==='ur'?'ur-PK':'en-PK', {hour:'numeric', minute:'2-digit'}).format(new Date(value));
   }
   function formatDay(value) {
-    return new Intl.DateTimeFormat(undefined, {day:'numeric',month:'short',year:'numeric'}).format(new Date(value));
+    return new Intl.DateTimeFormat(window.pvtI18n?.getLanguage()==='ur'?'ur-PK':'en-PK', {day:'numeric',month:'short',year:'numeric'}).format(new Date(value));
   }
   function renderRooms() {
     if (!chatRoomList) return;
