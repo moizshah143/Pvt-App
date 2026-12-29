@@ -1948,3 +1948,6 @@ button:not(:disabled){touch-action:manipulation}
 #social-public-profile-modal .pvt-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 #social-public-profile-modal .pvt-profile-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
 @media(prefers-reduced-motion:reduce){.pvt-comment-row,.pvt-comment-reply{scroll-behavior:auto}}
+
+.pvt-caption-tag,.pvt-caption-mention{display:inline;padding:0;border:0;background:transparent;color:#c4a5ff;font:inherit;cursor:pointer}
+.pvt-caption-tag:hover,.pvt-caption-mention:hover{text-decoration:underline;color:#f0a5d5}
