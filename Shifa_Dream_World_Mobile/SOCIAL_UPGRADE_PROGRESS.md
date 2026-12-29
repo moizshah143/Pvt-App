@@ -8,7 +8,9 @@ The production Supabase database has received the four backend migrations listed
 
 - Five-tab navigation: Home, Explore, Reels, Chats, Profile.
 - Smoother tab transitions, reduced-motion handling, browser back/forward support, active-tab styling.
-- Instagram-inspired profile presentation with editable bio/avatar/name, privacy state, post/follower/following counts, follower/following lists, and post/Reel grid.
+- Instagram-inspired profile presentation with editable bio/avatar/name, privacy state, post/follower/following counts, follower/following lists, post/Reel grid, privacy-aware public profile previews and shareable profile deep links.
+- Dedicated private-profile follow requests with a separate inbox, accept/decline workflow, rate limiting and block checks.
+- Nested comments/replies, clickable hashtag filters and @mention profile navigation.
 - Public-account follow/unfollow; private accounts continue using the existing friend-request approval flow.
 - Friends list online/offline indicators using the existing privacy-aware private Realtime presence channels and last-seen data.
 - Social feed client for image/video posts, likes, comments, saves, sharing, and post audience selection.
@@ -42,10 +44,9 @@ Edge Functions: `push-notify` ACTIVE version 4; `turn-credentials` ACTIVE versio
 
 ## Not yet implemented / not yet verified
 
-- Public profile deep links and full viewing of other users' profiles.
-- Dedicated follow-request workflow for private profiles (existing friend requests remain the approval path).
-- Full comment threads/nested replies, tagging, hashtags, mentions, discovery ranking, and story highlights/archive.
-- Expanded DM requests and all social notification types.
+- Post tagging and discovery ranking; hashtag filters and @mention profile navigation now work in captions.
+- Story highlights/archive and richer story navigation/viewer controls.
+- DM request inbox and expanded in-app/push social notification types.
 - Successful authenticated end-to-end tests for push, TURN, media privacy, and multi-account flows.
 - Real-device and load testing. No concurrent-user capacity guarantee is made.
 
