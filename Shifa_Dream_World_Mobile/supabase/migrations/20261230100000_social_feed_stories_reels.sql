@@ -273,7 +273,15 @@ with check (
 create policy "users manage their close friends list" on public.social_close_friends
 for all to authenticated
 using (owner_id = (select auth.uid()))
-with check (owner_id = (select auth.uid()) and owner_id <> member_id);
+with check (
+  owner_id = (select auth.uid())
+  and owner_id <> member_id
+  and exists (
+    select 1 from public.friendships fr
+    where fr.user_low = least((select auth.uid()),member_id)
+      and fr.user_high = greatest((select auth.uid()),member_id)
+  )
+);
 
 create policy "active stories visible to selected audience" on public.social_stories
 for select to authenticated
