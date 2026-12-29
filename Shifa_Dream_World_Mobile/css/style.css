@@ -1889,3 +1889,6 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 .pvt-close-friend-row small{color:#9e94b0;font-size:9px}
 .pvt-close-friend-row input{width:18px;height:18px;accent-color:#8B5CF6}
 .pvt-highlight-empty{border:0;background:transparent;cursor:pointer}
+
+.pvt-profile-stats>button{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;background:transparent;border:0;padding:2px;cursor:pointer}
+.pvt-profile-stats>button:active{transform:scale(.96)}
