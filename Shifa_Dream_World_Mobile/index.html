@@ -237,6 +237,17 @@
             </form>
             <div id="chat-feedback-status" class="chat-security-status" role="status">Your recent feedback will appear here.</div>
             <div id="chat-feedback-list" class="chat-feedback-list"><p class="chat-notify-note">Loading your feedback…</p></div>
+            <div class="chat-notify-divider"></div>
+            <div class="chat-vip-head"><div><strong>Accessibility</strong><small>Adjust reading and motion preferences</small></div></div>
+            <div class="chat-accessibility-settings">
+              <label class="chat-label" for="chat-access-font-size">Text size</label>
+              <select id="chat-access-font-size" class="chat-input">
+                <option value="normal">Standard</option><option value="large">Large</option><option value="xlarge">Extra large</option>
+              </select>
+              <label class="chat-access-toggle"><input type="checkbox" id="chat-access-contrast"> <span>Increase contrast</span></label>
+              <label class="chat-access-toggle"><input type="checkbox" id="chat-access-motion"> <span>Reduce animations</span></label>
+              <p class="chat-notify-note">These preferences are saved on this device. Your chat messages are not changed.</p>
+            </div>
 </section>
           <section id="chat-saved-panel" class="hidden chat-glass-card p-4 space-y-3">
             <div class="flex items-center justify-between gap-3"><div><p class="chat-eyebrow">YOUR PRIVATE COLLECTION</p><h3 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Saved Messages</h3></div><button id="chat-saved-back" type="button" class="chat-secondary-btn"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button></div>
