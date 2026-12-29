@@ -1892,3 +1892,27 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 
 .pvt-profile-stats>button{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;background:transparent;border:0;padding:2px;cursor:pointer}
 .pvt-profile-stats>button:active{transform:scale(.96)}
+
+
+/* Pvt App welcome + refined liquid-glass interaction layer */
+.pvt-welcome-gate{position:fixed;inset:0;z-index:200;display:grid;place-items:center;overflow:hidden;padding:24px;background:radial-gradient(ellipse at 18% 15%,rgba(139,92,246,.22),transparent 42%),radial-gradient(ellipse at 85% 82%,rgba(240,165,213,.14),transparent 38%),#10101c;transition:opacity .22s ease,transform .22s ease}
+.pvt-welcome-gate.hidden{display:none}
+.pvt-welcome-gate.is-leaving{opacity:0;transform:scale(1.025);pointer-events:none}
+.pvt-welcome-orb{position:absolute;width:260px;height:260px;border-radius:50%;filter:blur(2px);pointer-events:none;background:radial-gradient(circle at 35% 30%,rgba(196,165,255,.26),rgba(139,92,246,.06) 55%,transparent 72%);animation:pvtOrbFloat 9s ease-in-out infinite alternate}
+.pvt-welcome-orb-one{top:-90px;left:-80px}.pvt-welcome-orb-two{right:-110px;bottom:-100px;animation-delay:-4s;background:radial-gradient(circle at 35% 30%,rgba(240,165,213,.22),rgba(139,92,246,.05) 58%,transparent 72%)}
+.pvt-welcome-card{position:relative;width:min(100%,410px);padding:34px 25px 24px;text-align:center;border:1px solid rgba(220,204,255,.22);border-radius:32px;background:linear-gradient(145deg,rgba(44,35,66,.78),rgba(22,19,34,.82));box-shadow:0 28px 90px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.17);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%)}
+.pvt-welcome-logo{display:block;margin:0 auto 18px;filter:drop-shadow(0 8px 22px rgba(139,92,246,.38))}
+.pvt-welcome-kicker{color:#c4a5ff;font-size:9px;font-weight:900;letter-spacing:.22em}
+.pvt-welcome-card h1{margin:12px 0 9px;color:#fff;font-size:clamp(29px,8vw,38px);line-height:1.08;font-weight:900;letter-spacing:-.055em}
+.pvt-welcome-copy{max-width:285px;margin:0 auto 25px;color:#bcb2ce;font-size:13px;line-height:1.65}
+.pvt-welcome-primary,.pvt-welcome-secondary{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:51px;margin-top:10px;border-radius:17px;font-size:13px;font-weight:850;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease}
+.pvt-welcome-primary{color:#fff;background:linear-gradient(115deg,#8052e8,#a66be9 55%,#d46eae);box-shadow:0 9px 24px rgba(139,92,246,.28),inset 0 1px rgba(255,255,255,.35)}
+.pvt-welcome-secondary{color:#e9ddff;border:1px solid rgba(196,165,255,.22);background:rgba(255,255,255,.055);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.pvt-welcome-primary:active,.pvt-welcome-secondary:active{transform:scale(.975)}
+.pvt-welcome-foot{margin-top:24px;color:#827891;font-size:8px;font-weight:800;letter-spacing:.14em}.pvt-welcome-foot span{padding:0 7px;color:#d9a7df}
+.pvt-ripple{position:absolute;z-index:-1;width:12px;height:12px;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,255,255,.52),rgba(196,165,255,.24) 45%,rgba(139,92,246,.08) 72%,transparent 74%);animation:pvtWaterRipple .62s ease-out forwards}
+button,.bnav-btn,[role=button]{-webkit-tap-highlight-color:transparent}
+button:not(:disabled){touch-action:manipulation}
+@keyframes pvtWaterRipple{0%{width:8px;height:8px;opacity:.72;filter:blur(0)}100%{width:190px;height:190px;opacity:0;filter:blur(1.5px)}}
+@keyframes pvtOrbFloat{from{transform:translate3d(0,0,0) scale(.94)}to{transform:translate3d(25px,32px,0) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.pvt-welcome-gate,.pvt-welcome-orb,.pvt-welcome-primary,.pvt-welcome-secondary{animation:none!important;transition:none!important}.pvt-ripple{display:none!important}}
