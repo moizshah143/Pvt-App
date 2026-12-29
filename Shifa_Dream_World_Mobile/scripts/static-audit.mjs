@@ -18,7 +18,7 @@ walk(root);
 const rel = file => path.relative(root, file).split(path.sep).join('/');
 const indexPath = path.join(root, 'index.html');
 const html = fs.readFileSync(indexPath, 'utf8');
-const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+const ids = [...html.matchAll(/(?:^|\s)id=["']([^"']+)["']/g)].map(match => match[1]);
 const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
 if (duplicateIds.length) errors.push('Duplicate HTML IDs: ' + duplicateIds.join(', '));
 
@@ -30,8 +30,9 @@ const localRefs = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)]
   .map(match => match[1])
   .filter(ref => !/^(?:https?:|#|data:|mailto:|tel:|javascript:)/i.test(ref));
 for (const ref of localRefs) {
-  const clean = decodeURIComponent(ref.split(/[?#]/, 1)[0]).replace(/^\\.\\//, '');
-  if (clean && !fs.existsSync(path.resolve(root, clean))) errors.push('Missing local asset: ' + clean);
+  const clean = decodeURIComponent(ref.split(/[?#]/, 1)[0]);
+  const relative = clean.startsWith('./') ? clean.slice(2) : clean;
+  if (relative && !fs.existsSync(path.resolve(root, relative))) errors.push('Missing local asset: ' + relative);
 }
 
 const jsFiles = files.filter(file => file.endsWith('.js'));
@@ -50,7 +51,7 @@ let depth = 0, quote = '', escaped = false, comment = false;
 for (let i = 0; i < css.length; i++) {
   const ch = css[i], next = css[i + 1];
   if (comment) { if (ch === '*' && next === '/') { comment = false; i++; } continue; }
-  if (quote) { if (escaped) escaped = false; else if (ch === '\\\\') escaped = true; else if (ch === quote) quote = ''; continue; }
+  if (quote) { if (escaped) escaped = false; else if (ch === '\\') escaped = true; else if (ch === quote) quote = ''; continue; }
   if (ch === '/' && next === '*') { comment = true; i++; continue; }
   if (ch === '"' || ch === "'") { quote = ch; continue; }
   if (ch === '{') depth++;
@@ -70,7 +71,7 @@ const duplicateVersions = [...new Set(versions.filter((version, index) => versio
 if (duplicateVersions.length) errors.push('Duplicate migration version prefixes: ' + duplicateVersions.join(', '));
 for (const name of migrations) {
   const sql = fs.readFileSync(path.join(migrationDir, name), 'utf8');
-  const tokens = sql.match(/\\$[A-Za-z_0-9]*\\$/g) || [];
+  const tokens = sql.match(/\$[A-Za-z_0-9]*\$/g) || [];
   const counts = new Map();
   for (const token of tokens) counts.set(token, (counts.get(token) || 0) + 1);
   for (const [token, count] of counts) if (count % 2 !== 0) errors.push('Unbalanced SQL dollar quote ' + token + ' in ' + name);
