@@ -361,6 +361,7 @@
             <button class="active" type="button" data-social-view="search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
             <button type="button" data-social-view="requests"><i class="fa-solid fa-user-plus"></i> Requests <span id="social-request-badge">0</span></button>
             <button type="button" data-social-view="friends"><i class="fa-solid fa-users"></i> Friends</button>
+            <button type="button" data-social-view="activity"><i class="fa-regular fa-heart"></i> Activity <span id="social-activity-badge" class="hidden">0</span></button>
           </div>
 
           <section id="social-view-search" class="social-panel space-y-3">
@@ -375,6 +376,11 @@
             <h3 class="font-bold pt-3">Follow requests</h3>
             <p class="text-xs social-muted">Private profile follow requests need your approval.</p>
             <div id="social-follow-request-list" class="social-list"><p class="social-empty">No pending follow requests.</p></div>
+          </section>
+
+          <section id="social-view-activity" class="hidden social-panel space-y-3">
+            <div><h3 class="social-section-title">Activity</h3><p class="social-muted text-xs">Follows, follow requests, likes, comments, replies and story reactions.</p></div>
+            <div id="social-activity-list" class="social-list"><p class="social-empty">No activity yet.</p></div>
           </section>
 
           <section id="social-view-friends" class="hidden social-panel space-y-3">
