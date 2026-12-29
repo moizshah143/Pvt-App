@@ -1773,3 +1773,41 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 .social-friend-status{display:block;margin-top:3px;font-size:10px;color:#968ba9}
 .social-friend-status.is-online{color:#6EDBC2;font-weight:800}
 @media(max-width:520px){.social-friend-row{gap:8px}.social-friend-row .social-action{padding:7px 8px;font-size:10px}}
+
+
+/* Phase 6.3 — Instagram-inspired profile layout, using Pvt App's own design language. */
+.pvt-profile-shell{overflow:hidden;border:1px solid rgba(196,165,255,.16);border-radius:24px;background:linear-gradient(155deg,rgba(36,29,54,.96),rgba(19,17,30,.98));box-shadow:0 18px 48px rgba(0,0,0,.22)}
+.pvt-profile-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 16px 5px;color:#f8f4ff}
+.pvt-profile-topline>strong{font-size:14px;font-weight:850;letter-spacing:-.02em}
+.pvt-profile-private{font-size:9px;color:#c4a5ff;border:1px solid rgba(196,165,255,.18);border-radius:20px;padding:5px 8px}
+.pvt-profile-identity{display:flex;align-items:center;gap:19px;padding:14px 16px 10px}
+.pvt-profile-identity .social-avatar{width:86px;height:86px;flex:0 0 86px;border-radius:50%;object-fit:cover;border:2px solid rgba(240,165,213,.7);padding:3px;background:linear-gradient(135deg,#8B5CF6,#F0A5D5);box-shadow:0 0 0 4px rgba(139,92,246,.12),0 8px 25px rgba(139,92,246,.16)}
+.pvt-profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1;gap:8px;text-align:center}
+.pvt-profile-stats>div{display:flex;flex-direction:column;gap:3px}
+.pvt-profile-stats strong{font-size:17px;color:#fff;font-weight:850;letter-spacing:-.04em}
+.pvt-profile-stats span{font-size:10px;color:#a9a1bb}
+.pvt-profile-bio{padding:3px 16px 12px}
+.pvt-profile-bio>strong{display:block;color:#fff;font-size:13px}
+.pvt-profile-bio>p{margin:4px 0 5px;color:#d0c7df;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.pvt-profile-bio .social-count{display:inline-block;color:#a9a1bb;font-size:10px}
+.pvt-profile-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 15px}
+.pvt-profile-actions .social-primary,.pvt-profile-actions .social-action{display:flex;align-items:center;justify-content:center;min-height:36px;border-radius:11px;font-size:11px}
+.pvt-profile-actions .social-action{background:rgba(255,255,255,.06);border:1px solid rgba(196,165,255,.14);color:#e8ddff}
+.pvt-profile-highlights{display:flex;gap:13px;overflow-x:auto;padding:13px 16px 15px;border-top:1px solid rgba(196,165,255,.1);scrollbar-width:none}
+.pvt-profile-highlights::-webkit-scrollbar{display:none}
+.pvt-highlight-empty{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:62px;color:#a9a1bb;font-size:9px}
+.pvt-highlight-empty>span{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:1px solid rgba(196,165,255,.35);background:rgba(139,92,246,.1);color:#e4d6ff;font-size:25px}
+.pvt-profile-content-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid rgba(196,165,255,.12);border-bottom:1px solid rgba(196,165,255,.12)}
+.pvt-profile-content-tabs button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:43px;color:#8e849f;font-size:10px}
+.pvt-profile-content-tabs button.active{color:#e9ddff}
+.pvt-profile-content-tabs button.active:after{content:"";position:absolute;left:22%;right:22%;bottom:-1px;height:2px;border-radius:4px;background:linear-gradient(90deg,#8B5CF6,#F0A5D5)}
+.pvt-profile-grid{min-height:190px;padding:12px}
+.pvt-profile-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:160px;text-align:center;color:#a9a1bb}
+.pvt-profile-empty>i{display:grid;place-items:center;width:48px;height:48px;border:1px solid rgba(196,165,255,.18);border-radius:50%;color:#c4a5ff;font-size:20px}
+.pvt-profile-empty>strong{color:#f0eaff;font-size:12px}
+.pvt-profile-empty>span{max-width:230px;font-size:10px;line-height:1.5}
+.pvt-profile-editor{margin:0 12px 14px;padding:14px;border:1px solid rgba(196,165,255,.16);border-radius:17px;background:rgba(255,255,255,.035)}
+.pvt-profile-editor-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;color:#f5efff;font-size:13px}
+.pvt-profile-editor .social-label{color:#c8bdd9}
+.pvt-profile-editor input,.pvt-profile-editor textarea{background:rgba(255,255,255,.06);border-color:rgba(196,165,255,.17);color:#fff}
+@media(max-width:390px){.pvt-profile-identity{gap:12px;padding-left:12px;padding-right:12px}.pvt-profile-identity .social-avatar{width:74px;height:74px;flex-basis:74px}.pvt-profile-stats{gap:4px}.pvt-profile-stats strong{font-size:15px}.pvt-profile-stats span{font-size:9px}}
