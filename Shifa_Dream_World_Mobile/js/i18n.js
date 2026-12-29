@@ -1,6 +1,7 @@
 (function(){
   'use strict';
   const translations={
+    'Schedule message':'پیغام شیڈول کریں','Scheduled messages':'شیڈول کیے گئے پیغامات','Cancel scheduled message':'شیڈول پیغام منسوخ کریں','Cancel':'منسوخ کریں',
     'Share screen':'اسکرین شیئر کریں','Stop sharing':'شیئرنگ بند کریں','Connection interrupted — trying to reconnect…':'کنکشن منقطع ہے — دوبارہ رابطہ ہو رہا ہے…',
     'Account & Data':'اکاؤنٹ اور ڈیٹا','Export your information or request account deletion':'اپنی معلومات ایکسپورٹ کریں یا اکاؤنٹ حذف کرنے کی درخواست دیں','Download a JSON copy of your profile, conversations you belong to, messages, saved items, settings and attachment details.':'اپنی پروفائل، گفتگو، پیغامات، محفوظ آئٹمز، سیٹنگز اور اٹیچمنٹ کی JSON کاپی ڈاؤن لوڈ کریں۔','Export my data (JSON)':'میرا ڈیٹا ایکسپورٹ کریں','Delete account':'اکاؤنٹ حذف کریں','You can submit an account deletion request after confirming your password. Your account is not deleted immediately; the request must be processed securely by the app administrator.':'پاس ورڈ کی تصدیق کے بعد اکاؤنٹ حذف کرنے کی درخواست دیں۔ اکاؤنٹ فوری حذف نہیں ہوگا؛ منتظم اسے محفوظ طریقے سے مکمل کرے گا۔','Confirm your current password':'اپنا موجودہ پاس ورڈ تصدیق کریں','I understand this submits an account deletion request.':'میں سمجھتا ہوں کہ یہ اکاؤنٹ حذف کرنے کی درخواست ہے۔','Request account deletion':'اکاؤنٹ حذف کرنے کی درخواست دیں','Cancel pending deletion request':'زیرِ التوا درخواست منسوخ کریں',
 
