@@ -1507,3 +1507,13 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 @media(min-width:760px){#app-shell{max-width:520px}#main-app .content-pad{padding-top:24px}}
 @media(prefers-reduced-motion:reduce){#tab-home .hero-glow:after,.chat-message,.pvt-skeleton:after{animation:none!important}.chat-inbox-item,.chat-room-item,.chat-conversation-row,.social-user-row,.pvt-call-action{transition:none!important}}
 @media(prefers-reduced-transparency:reduce){.chat-composer,#main-app>header,#bottom-nav,.soft-card,.pink-card,.chat-glass-card,.social-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+
+/* Phase 5.45 — modal, feedback and motion finishing */
+.chat-group-modal:not(.hidden),.pvt-call-overlay:not(.hidden){animation:pvtOverlayIn .2s ease-out both}
+.chat-group-modal:not(.hidden) .chat-group-modal-card,.pvt-call-overlay:not(.hidden) .pvt-call-card,.pvt-call-overlay:not(.hidden) .pvt-group-call-card{animation:pvtPanelIn .28s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pvtOverlayIn{from{opacity:0}to{opacity:1}}
+@keyframes pvtPanelIn{from{opacity:0;transform:translateY(12px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+#chat-room-panel [role="alert"],#chat-room-panel .chat-alert,.social-notice.error{border:1px solid rgba(240,165,213,.28);border-radius:13px;background:rgba(240,165,213,.09);color:#FFD5EA}
+#chat-room-panel [role="status"],.social-notice:not(.error){border-radius:13px;background:rgba(110,219,194,.08);color:#B8F4E4}
+#tab-home button,#tab-social button,#tab-profile button,#chat-room-panel button{min-height:40px}
+@media(prefers-reduced-motion:reduce){.chat-group-modal:not(.hidden),.pvt-call-overlay:not(.hidden),.chat-group-modal:not(.hidden) .chat-group-modal-card,.pvt-call-overlay:not(.hidden) .pvt-call-card,.pvt-call-overlay:not(.hidden) .pvt-group-call-card{animation:none!important}}
