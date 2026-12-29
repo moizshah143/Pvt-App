@@ -1326,3 +1326,15 @@ button,[role="button"],a,input,select,textarea{touch-action:manipulation}
 :where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #C4A5FF;outline-offset:3px}
 .chat-accessibility-settings{display:grid;gap:10px}.chat-access-toggle{display:flex;align-items:center;gap:10px;color:#F5F1FF;font-size:13px}.chat-access-toggle input{width:18px;height:18px;accent-color:#8B5CF6}
 @media (forced-colors:active){button,a,input,select,textarea{forced-color-adjust:auto;border:1px solid ButtonText}}
+
+
+/* Phase 5.31 — mobile rendering and low-power device polish */
+html { min-height:100%; }
+body { min-height:100svh; overscroll-behavior-y:none; }
+@supports (min-height:100dvh) { body { min-height:100dvh; } }
+.chat-messages { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scroll-behavior:auto; }
+.chat-message { contain:layout style; }
+@media (max-width:520px) {
+  .chat-messages { scroll-behavior:auto; }
+  .chat-composer { padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+}
