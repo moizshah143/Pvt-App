@@ -261,7 +261,7 @@
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
-      return {id:row.room_id,peerId:peer?.user_id||null,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
+      return {id:row.room_id,peerId:peer?.user_id||null,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:countResult.count||1,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.encryption_version===1?'🔒 Encrypted message':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
     }));
     if(activeRoom&&!roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
     await refreshFriendPresence();
@@ -740,13 +740,13 @@
     return new TextDecoder().decode(plain);
   }
   async function refreshRoomEncryption(){
-    if(!activeRoom||activeRoom.roomType!=='direct'){if(activeRoom)activeRoom.e2eeEnabled=false;return;}
+    const button=$('chat-e2ee-btn'),note=$('chat-e2ee-note');
+    if(!activeRoom||activeRoom.roomType!=='direct'){if(activeRoom)activeRoom.e2eeEnabled=false;button?.classList.add('hidden');note?.classList.add('hidden');return;}
+    button?.classList.remove('hidden');
     const {data,error}=await client.from('chat_room_encryption').select('enabled').eq('room_id',activeRoom.id).maybeSingle();
     if(error)throw error;
     activeRoom.e2eeEnabled=!!data?.enabled;
-    const button=$('chat-e2ee-btn');
     if(button){button.classList.toggle('is-active',activeRoom.e2eeEnabled);button.title=activeRoom.e2eeEnabled?'End-to-end encryption is on':'Set up end-to-end encryption';button.setAttribute('aria-pressed',String(activeRoom.e2eeEnabled));}
-    const note=$('chat-e2ee-note');
     if(note){note.textContent=activeRoom.e2eeEnabled?'End-to-end encrypted · text messages only on this phase':'Private chat · encryption not enabled';note.classList.toggle('active',activeRoom.e2eeEnabled);note.classList.remove('hidden');}
   }
   async function toggleRoomEncryption(){
@@ -1070,6 +1070,7 @@
   function cancelVoiceRecording(){if(mediaRecorder?.state==='recording'){discardCurrentRecording=true;mediaRecorder.stop();}}
   async function sendVoiceMessage() {
     if(!activeRoom||!user||!pendingVoiceBlob||sending)return;
+    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein voice messages abhi available nahi.',true);return;}
     if(pendingVoiceDuration<1000||pendingVoiceDuration>120000)return;
     const ext=pendingVoiceMime.includes('mp4')?'m4a':pendingVoiceMime.includes('ogg')?'ogg':pendingVoiceMime.includes('mpeg')?'mp3':'webm';
     const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
@@ -1160,6 +1161,7 @@
     sending=true;
     $('chat-send-btn').disabled=true;
     try{
+      if(activeRoom.e2eeEnabled&&!navigator.onLine)throw new Error('Encrypted messages ko abhi online send karna zaroori hai.');
       if(!navigator.onLine){
         await queueOfflineText(activeRoom.id,body,replyingTo?.id||null,activeThreadId);
         input.value='';input.style.height='auto';replyingTo=null;renderReplyComposer();
@@ -1167,7 +1169,6 @@
         setStatus('Offline · message queued securely on this device');
         return;
       }
-      if(activeRoom.e2eeEnabled&&!navigator.onLine)throw new Error('Encrypted messages ko abhi online send karna zaroori hai.');
       const clientMessageId=crypto.randomUUID();
       const encrypted=activeRoom.e2eeEnabled?await encryptRoomMessage(activeRoom.id,activeRoom.peerId,body):{};
       const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:activeRoom.e2eeEnabled?'':body,...encrypted,reply_to:replyingTo?.id||null,thread_id:activeThreadId,client_message_id:clientMessageId}).select('id').single();
@@ -1216,6 +1217,7 @@
   }
   async function sendImage(file,caption,viewOnce=false) {
     if(!activeRoom||!file) return;
+    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein image sharing abhi available nahi; text messages hi encrypted hain.',true);return;}
     if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){
       notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
     }
@@ -1241,6 +1243,7 @@
   }
   async function sendDocument(file) {
     if(!activeRoom||!file||sending) return;
+    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein documents abhi available nahi.',true);return;}
     const allowedTypes=[
       'application/pdf','application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
