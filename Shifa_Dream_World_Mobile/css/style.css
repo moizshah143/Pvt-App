@@ -1229,3 +1229,8 @@ html[dir="rtl"] #chat-messages .chat-message{direction:rtl}
 html[dir="rtl"] .chat-message-meta,html[dir="rtl"] .chat-inbox-heading,html[dir="rtl"] .chat-notify-panel-head{direction:rtl}
 html[dir="rtl"] .chat-language-row{direction:rtl}
 html[dir="rtl"] .fa-solid,html[dir="rtl"] .fa-regular{direction:ltr}
+
+/* Phase 5.14 — account security */
+.chat-security-status,.chat-session-box{padding:12px 14px;border:1px solid rgba(196,165,255,.18);border-radius:14px;background:rgba(33,28,53,.72);color:#F5F1FF;font-size:13px}
+.chat-mfa-qr{display:block;width:min(220px,100%);height:auto;margin:0 auto;padding:10px;background:#fff;border-radius:12px}
+#chat-mfa-gate{max-width:520px;margin:12px auto}
