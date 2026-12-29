@@ -383,6 +383,7 @@
             <div class="pvt-profile-actions">
               <button id="social-edit-profile-toggle" type="button" class="social-primary">Edit profile</button>
               <button id="social-share-profile" type="button" class="social-action secondary"><i class="fa-solid fa-arrow-up-from-bracket"></i> Share profile</button>
+              <button id="social-manage-close-friends" type="button" class="social-action secondary"><i class="fa-solid fa-star"></i> Close Friends</button>
             </div>
             <div class="pvt-profile-highlights" id="social-profile-highlights"><button type="button" class="pvt-highlight-empty" id="social-profile-add-story"><span>＋</span><small>New story</small></button></div>
             <div class="pvt-profile-content-tabs" role="tablist" aria-label="Profile content">
@@ -425,7 +426,12 @@
     </section>
     <section id="feed-story-modal" class="pvt-feed-modal hidden" role="dialog" aria-modal="true" aria-labelledby="feed-story-title">
       <div class="pvt-feed-modal-card"><header><div><p class="social-kicker">24-HOUR STORY</p><h2 id="feed-story-title">Add a story</h2></div><button id="feed-story-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></header>
-        <form id="feed-story-form" class="space-y-3"><label class="social-label">Photo or video<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label class="social-label">Caption<input name="caption" maxlength="300" placeholder="Add a caption…"></label><button type="submit" class="social-primary">Share story</button></form><p id="feed-story-status" class="social-muted" role="status"></p>
+        <form id="feed-story-form" class="space-y-3"><label class="social-label">Photo or video<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label class="social-label">Caption<input name="caption" maxlength="300" placeholder="Add a caption…"></label><label class="social-label">Audience<select name="audience"><option value="everyone">Everyone allowed by profile privacy</option><option value="friends">Friends only</option><option value="close_friends">Close Friends</option></select></label><button type="submit" class="social-primary">Share story</button></form><p id="feed-story-status" class="social-muted" role="status"></p>
+      </div>
+    </section>
+    <section id="social-close-friends-modal" class="pvt-feed-modal hidden" role="dialog" aria-modal="true" aria-labelledby="social-close-friends-title">
+      <div class="pvt-feed-modal-card"><header><div><p class="social-kicker">YOUR PRIVATE CIRCLE</p><h2 id="social-close-friends-title">Close Friends</h2></div><button id="social-close-friends-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></header>
+        <p class="social-muted text-xs">Choose which friends can see stories shared with your Close Friends audience.</p><div id="social-close-friends-list" class="pvt-close-friends-list"><p class="pvt-feed-loading">Loading friends…</p></div><button id="social-close-friends-save" type="button" class="social-primary">Save Close Friends</button><p id="social-close-friends-status" class="social-muted" role="status"></p>
       </div>
     </section>
     <section id="feed-story-viewer" class="pvt-story-viewer hidden" role="dialog" aria-modal="true" aria-label="Story viewer"><button id="feed-story-viewer-close" type="button" aria-label="Close story"><i class="fa-solid fa-xmark"></i></button><div id="feed-story-viewer-content"></div><div class="pvt-story-viewer-actions"><button type="button" data-story-reaction="❤️">❤️</button><button type="button" data-story-reaction="😍">😍</button><button type="button" data-story-reaction="🔥">🔥</button></div></section>
