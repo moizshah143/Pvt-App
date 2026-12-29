@@ -34,6 +34,8 @@
         const active = button.dataset.tab === tab;
         button.classList.toggle('active', active);
         button.setAttribute('aria-current', active ? 'page' : 'false');
+        // Give the selected destination a shared snapshot name for native tab morphing.
+        button.style.setProperty('view-transition-name', active ? 'pvt-active-nav' : 'none');
       });
       $('header-title').textContent = ({home:'Pvt App',social:'Friends',chat:'Chats',profile:'Profile'})[tab];
       window.scrollTo({top:0,behavior:'auto'});
