@@ -1346,7 +1346,7 @@
       while(true){const {data,error}=await build().range(from,from+pageSize-1);if(error)throw error;const rows=data||[];all.push(...rows);if(rows.length<pageSize)break;from+=pageSize;}
       return all;
     };
-    const own=async(table,column='user_id')=>fetchAll(()=>client.from(table).select('*').eq(column,uid).order('created_at',{ascending:true}));
+    const own=async(table,column='user_id')=>fetchAll(()=>client.from(table).select('*').eq(column,uid));
     const [profile,roomMemberships,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupVotes,reminders,createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms]=await Promise.all([
       client.from('profiles').select('*').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data;}),
       own('room_members'),fetchAll(()=>client.from('friend_requests').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid)),
