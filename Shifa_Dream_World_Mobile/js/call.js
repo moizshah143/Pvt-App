@@ -3,7 +3,7 @@
   const SUPABASE_URL='https://xarulqxfxyytusctiski.supabase.co';
   const SUPABASE_KEY='sb_publishable_d0SKkgcfmo6ER7rutfa90Q_DEB5QNBS';
   const $=id=>document.getElementById(id);
-  const client=window.supabase?.createClient?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+  const client=window.supabase?.createClient?(window.pvtSupabaseClient||(window.pvtSupabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY))):null;
   const overlay=$('pvt-call-overlay');
   let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null,activeIceServers=null;
   let pendingOffer=null,pendingCandidates=[],callState='idle',peerName='Private contact';
