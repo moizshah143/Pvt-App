@@ -105,7 +105,7 @@
     try{
       uploaded=await uploadMedia(form.elements.media.files?.[0]);
       if(uploaded.type==='video'&&!['video/mp4','video/webm'].includes(form.elements.media.files[0].type))throw new Error('Story video format supported nahi hai.');
-      const {error}=await client.from('social_stories').insert({user_id:user.id,media_path:uploaded.path,media_type:uploaded.type,caption:form.elements.caption.value.trim(),expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
+      const {error}=await client.from('social_stories').insert({user_id:user.id,media_path:uploaded.path,media_type:uploaded.type,caption:form.elements.caption.value.trim(),audience:form.elements.audience.value,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
       if(error)throw error;
       form.reset();hideModal('feed-story-modal');notice('Your story is live for 24 hours.');await loadStories();
     }catch(error){if(uploaded)await client.storage.from('social-media').remove([uploaded.path]);statusMessage('feed-story-status',error.message||'Story share nahi ho saki.');}
@@ -146,6 +146,36 @@
     const result=exists.data?await client.from('social_saved_posts').delete().eq('post_id',id).eq('user_id',user.id):await client.from('social_saved_posts').insert({post_id:id,user_id:user.id});
     if(result.error)notice(result.error.message);else{notice(exists.data?'Post removed from saved':'Post saved');await renderPosts('feed-post-list',false);}
   }
+  async function loadCloseFriends(){
+    const list=$('social-close-friends-list');if(!list||!user)return;
+    list.innerHTML='<p class="pvt-feed-loading">Loading friends…</p>';
+    const {data:links,error}=await client.from('friendships').select('user_low,user_high').or('user_low.eq.'+user.id+',user_high.eq.'+user.id);
+    if(error){list.innerHTML='<p class="pvt-feed-loading">Friends could not be loaded.</p>';return;}
+    const ids=(links||[]).map(f=>f.user_low===user.id?f.user_high:f.user_low);
+    if(!ids.length){list.innerHTML='<p class="pvt-feed-loading">Add friends first, then choose your Close Friends.</p>';return;}
+    const [profilesResult,selectedResult]=await Promise.all([
+      client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids),
+      client.from('social_close_friends').select('member_id').eq('owner_id',user.id)
+    ]);
+    if(profilesResult.error||selectedResult.error){list.innerHTML='<p class="pvt-feed-loading">Close Friends are available after the social database update.</p>';return;}
+    const selected=new Set((selectedResult.data||[]).map(x=>x.member_id));
+    list.innerHTML=(profilesResult.data||[]).map(p=>'<label class="pvt-close-friend-row"><img src="'+safe(p.avatar_url||fallback)+'" alt=""><span><strong>'+safe(p.display_name||'Pvt App member')+'</strong><small>@'+safe(p.username||'member')+'</small></span><input type="checkbox" data-close-friend="'+safe(p.user_id)+'" '+(selected.has(p.user_id)?'checked':'')+'></label>').join('')||'<p class="pvt-feed-loading">No friends found.</p>';
+  }
+  async function saveCloseFriends(){
+    const button=$('social-close-friends-save');if(!button||!user)return;
+    const selected=[...document.querySelectorAll('[data-close-friend]:checked')].map(el=>el.dataset.closeFriend);
+    button.disabled=true;statusMessage('social-close-friends-status','Saving…');
+    try{
+      const {data:current,error}=await client.from('social_close_friends').select('member_id').eq('owner_id',user.id);
+      if(error)throw error;
+      const existing=new Set((current||[]).map(x=>x.member_id));
+      const add=selected.filter(id=>!existing.has(id)),remove=[...existing].filter(id=>!selected.includes(id));
+      if(add.length){const {error:insertError}=await client.from('social_close_friends').insert(add.map(member_id=>({owner_id:user.id,member_id})));if(insertError)throw insertError;}
+      if(remove.length){const {error:deleteError}=await client.from('social_close_friends').delete().eq('owner_id',user.id).in('member_id',remove);if(deleteError)throw deleteError;}
+      statusMessage('social-close-friends-status','Close Friends list saved.');notice('Close Friends updated.');
+    }catch(error){statusMessage('social-close-friends-status',error.message||'Could not save Close Friends.');}
+    finally{button.disabled=false;}
+  }
   async function sharePost(id){
     const post=postCache.get(id);if(!post)return;
     const p=await client.from('profiles').select('username').eq('user_id',post.user_id).maybeSingle();
@@ -153,6 +183,9 @@
     try{if(navigator.share)await navigator.share({title:'Pvt App post',text});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);notice('Post details copied.');}else notice(text);}catch(error){if(error?.name!=='AbortError')notice('Share nahi ho saka.');}
   }
   function bind(){
+    $('social-manage-close-friends')?.addEventListener('click',()=>{if(!user){notice('Pehle sign in karo.');return;}showModal('social-close-friends-modal');loadCloseFriends();});
+    $('social-close-friends-close')?.addEventListener('click',()=>hideModal('social-close-friends-modal'));
+    $('social-close-friends-save')?.addEventListener('click',saveCloseFriends);
     $('feed-create-post')?.addEventListener('click',()=>{if(!user){notice('Pehle account sign in karo.');return;}showModal('feed-create-modal');});
     $('social-profile-add-story')?.addEventListener('click',()=>{if(!user){notice('Pehle sign in karo.');return;}showModal('feed-story-modal');});
     $('feed-create-close')?.addEventListener('click',()=>hideModal('feed-create-modal'));
