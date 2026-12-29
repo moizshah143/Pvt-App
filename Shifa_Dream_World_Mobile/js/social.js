@@ -80,8 +80,8 @@
       const markup=people.map(p=>{
         const req=(requests.data||[]).find(r=>(r.sender_id===user.id&&r.receiver_id===p.user_id)||(r.receiver_id===user.id&&r.sender_id===p.user_id));
         const friend=(friends.data||[]).some(f=>(f.user_low===user.id&&f.user_high===p.user_id)||(f.user_high===user.id&&f.user_low===p.user_id));
-        let action=friend?'<span class="social-action secondary">Friends ✓</span>':req?.status==='pending'?(req.sender_id===user.id?'<span class="social-action secondary">Requested</span>':'<button class="social-action" data-accept="'+safe(req.id)+'">Accept</button>'):'<button class="social-action" data-add="'+safe(p.username)+'">Add friend</button>';
-        return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username)+'</span></div>'+action+'</article>';
+        const action=friend?'<span class="social-action secondary">Friends ✓</span>':req?.status==='pending'?(req.sender_id===user.id?'<span class="social-action secondary">Requested</span>':'<button class="social-action" data-accept="'+safe(req.id)+'">Accept</button>'):'<button class="social-action" data-add="'+safe(p.username)+'">Add friend</button>';
+        return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username)+'</span></div>'+action+'<button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>';
       }).join('');
       out.innerHTML=markup;
     }catch(error){out.innerHTML='<p class="social-empty">Search error: '+safe(error.message)+'</p>';}
@@ -120,8 +120,37 @@
       const ids=data.map(f=>f.user_low===user.id?f.user_high:f.user_low);
       const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
       if(profileError)throw profileError;
-      out.innerHTML=people.map(p=>'<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-chat-friend="'+safe(p.user_id)+'" data-chat-name="'+safe(p.display_name||p.username||'Friend')+'"><i class="fa-solid fa-message"></i> Chat</button><button class="social-action secondary" data-remove="'+safe(p.user_id)+'">Remove</button></article>').join('');
+      out.innerHTML=people.map(p=>'<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-chat-friend="'+safe(p.user_id)+'" data-chat-name="'+safe(p.display_name||p.username||'Friend')+'"><i class="fa-solid fa-message"></i> Chat</button><button class="social-action secondary" data-remove="'+safe(p.user_id)+'">Remove</button><button type="button" class="social-action secondary" data-report-user="'+safe(p.user_id)+'">Report</button><button type="button" class="social-action danger" data-block-user="'+safe(p.user_id)+'">Block</button></article>').join('');
     }catch(error){out.innerHTML='<p class="social-empty">Friends load nahi huay: '+safe(error.message)+'</p>';}
+  }
+  async function reportUser(id){
+    const category=(prompt('Report category: spam, harassment, impersonation, inappropriate, other','spam')||'').trim().toLowerCase();
+    if(!['spam','harassment','impersonation','inappropriate','other'].includes(category)){notice('Valid category select karo.',true);return;}
+    const details=(prompt('Optional details (max 1000 characters):')||'').trim();
+    const {error}=await client.rpc('report_social_user',{p_user_id:id,p_category:category,p_details:details});
+    if(error)notice(error.message||'Report submit nahi hui.',true);else notice('Report submit ho gayi. Safety team review karegi.');
+  }
+  async function blockUser(id){
+    if(!confirm('Is user ko block karna hai? Friendship aur pending requests remove ho jayengi, aur direct messages band ho jayenge.'))return;
+    const {error}=await client.rpc('block_social_user',{p_user_id:id});
+    if(error){notice(error.message||'User block nahi hua.',true);return;}
+    notice('User block ho gaya.');await loadFriends();await loadBlockedUsers();
+    document.dispatchEvent(new CustomEvent('pvt:user-blocked',{detail:{userId:id}}));
+  }
+  async function unblockUser(id){
+    if(!confirm('Is user ko unblock karna hai?'))return;
+    const {error}=await client.rpc('unblock_social_user',{p_user_id:id});
+    if(error){notice(error.message||'Unblock nahi hua.',true);return;}
+    notice('User unblock ho gaya.');await loadBlockedUsers();
+  }
+  async function loadBlockedUsers(){
+    const out=$('social-blocked-list');if(!out||!user)return;
+    const {data,error}=await client.from('user_blocks').select('blocked_id,created_at').eq('blocker_id',user.id).order('created_at',{ascending:false});
+    if(error){out.innerHTML='<p class="social-empty">Blocked users load nahi huay.</p>';return;}
+    if(!data?.length){out.innerHTML='<p class="social-empty">Aapki blocked list empty hai.</p>';return;}
+    const ids=data.map(x=>x.blocked_id);
+    const {data:profiles}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
+    out.innerHTML=data.map(x=>{const p=(profiles||[]).find(y=>y.user_id===x.blocked_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button type="button" class="social-action" data-unblock-user="'+safe(x.blocked_id)+'">Unblock</button></article>';}).join('');
   }
   async function removeFriend(id){
     if(!confirm('Is friend ko remove karna hai?'))return;
@@ -161,6 +190,7 @@
     $('social-show-signin').addEventListener('click',()=>{$('social-signup-form').classList.add('hidden');$('social-signin-form').classList.remove('hidden');});
     $('social-profile-form').addEventListener('submit',saveProfile);
     $('social-search-btn').addEventListener('click',searchUsers);
+    $('social-load-blocked')?.addEventListener('click',loadBlockedUsers);
     $('social-search-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchUsers();}});
     $('social-search-input').addEventListener('input',()=>{clearTimeout(searchTimer);if($('social-search-input').value.trim().length>=3)searchTimer=setTimeout(searchUsers,450);});
     document.querySelectorAll('[data-social-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.socialView)));
@@ -171,6 +201,9 @@
       const reject=e.target.closest('[data-reject]');if(reject)rejectRequest(reject.dataset.reject);
       const chatFriend=e.target.closest('[data-chat-friend]');if(chatFriend)window.dispatchEvent(new CustomEvent('pvt:open-friend-chat',{detail:{userId:chatFriend.dataset.chatFriend,name:chatFriend.dataset.chatName||'Friend'}}));
       const remove=e.target.closest('[data-remove]');if(remove)removeFriend(remove.dataset.remove);
+      const report=e.target.closest('[data-report-user]');if(report)reportUser(report.dataset.reportUser);
+      const block=e.target.closest('[data-block-user]');if(block)blockUser(block.dataset.blockUser);
+      const unblock=e.target.closest('[data-unblock-user]');if(unblock)unblockUser(unblock.dataset.unblockUser);
     });
     client.auth.getSession().then(({data})=>onSession(data.session));
     client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>onSession(session),0);});
