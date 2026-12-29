@@ -139,6 +139,7 @@
   }
   function bind(){
     $('feed-create-post')?.addEventListener('click',()=>{if(!user){notice('Pehle account sign in karo.');return;}showModal('feed-create-modal');});
+    $('social-profile-add-story')?.addEventListener('click',()=>{if(!user){notice('Pehle sign in karo.');return;}showModal('feed-story-modal');});
     $('feed-create-close')?.addEventListener('click',()=>hideModal('feed-create-modal'));
     $('feed-story-close')?.addEventListener('click',()=>hideModal('feed-story-modal'));
     $('feed-story-viewer-close')?.addEventListener('click',()=>{$('feed-story-viewer')?.classList.add('hidden');$('feed-story-viewer-content').innerHTML='';activeStory=null;});
