@@ -237,7 +237,7 @@
     chatRoomList.innerHTML=visible.length?visible.map(room=>{
       const label=room.roomType==='group'?(room.groupName||'Group chat'):room.displayName||room.username||'Friend';
       const preview=room.lastMessage||'Send a message';
-      const avatar=room.avatarUrl&&/^https:\/\//i.test(room.avatarUrl)?'<img src="'+safe(room.avatarUrl)+'" alt="">':room.roomType==='group'?'<i class="fa-solid fa-user-group"></i>':safe((label.trim()[0]||'F').toUpperCase());
+      const avatar=room.avatarUrl&&/^https:\/\//i.test(room.avatarUrl)?'<img src="'+safe(room.avatarUrl)+'" alt="" loading="lazy" decoding="async" fetchpriority="low">':room.roomType==='group'?'<i class="fa-solid fa-user-group"></i>':safe((label.trim()[0]||'F').toUpperCase());
       const presenceText=room.roomType==='direct'?(room.presenceAllowed&&room.presenceOnline?'Active now':formatLastSeen(room.lastSeenAt)):'';
       return '<button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<i class="fa-solid fa-chevron-right"></i></span></button>';
     }).join(''):'<p class="chat-inbox-no-results">'+(roomList.length?'No conversations found.':'No conversations yet.')+'</p>';
@@ -972,7 +972,7 @@
     await Promise.all(roomMessages.map(async msg=>{if(msg.encryption_version===1){try{msg.displayBody=await decryptRoomMessage(msg);msg.decryptFailed=false;}catch(error){msg.displayBody='';msg.decryptFailed=true;}}else msg.displayBody=msg.body||'';}));
     const media=await Promise.all(roomMessages.map(async msg=>{
       const remaining=msg.expires_at?Math.max(1,Math.min(3600,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):3600;
-      const attachment=roomAttachments.find(item=>item.message_id===msg.id)||null;
+      const attachment=attachmentByMessage.get(msg.id)||null;
       return {id:msg.id,
         imageUrl:msg.image_path?(!msg.view_once||msg.sender_id===user.id?await signedImage(msg.image_path,msg.view_once?Math.min(45,remaining):remaining):''):'',
         audioUrl:msg.audio_path?await signedAudio(msg.audio_path,remaining):'',
@@ -981,8 +981,13 @@
       };
     }));
     const mediaById=new Map(media.map(item=>[item.id,item]));
+    const attachmentByMessage=new Map(roomAttachments.map(item=>[item.message_id,item]));
+    const bookmarkIds=new Set(roomBookmarks.map(item=>item.message_id));
+    const reactionsByMessage=new Map();
+    roomReactions.forEach(item=>{const list=reactionsByMessage.get(item.message_id)||[];list.push(item);reactionsByMessage.set(item.message_id,list);});
     const pinBanner=$('chat-pin-banner');
     const visiblePins=roomPins.filter(pin=>roomMessages.some(msg=>msg.id===pin.message_id&&!msg.deleted_at));
+    const pinIds=new Set(visiblePins.map(item=>item.message_id));
     if(pinBanner){
       const pinned=visiblePins[0];
       const pinnedMessage=pinned&&roomMessages.find(msg=>msg.id===pinned.message_id);
@@ -993,7 +998,7 @@
     const now=Date.now();
     const visibleMessages=roomMessages.filter(msg=>{
       if(msg.expires_at&&new Date(msg.expires_at).getTime()<=now)return false;
-      const attachment=roomAttachments.find(item=>item.message_id===msg.id);
+      const attachment=attachmentByMessage.get(msg.id);
       const haystack=[msg.displayBody,msg.caption,attachment?.file_name].filter(Boolean).join(' ').toLocaleLowerCase();
       if(searchTerm&&!haystack.includes(searchTerm))return false;
       const hasImage=!!msg.image_path,hasAudio=!!msg.audio_path,hasDocument=!!attachment;
@@ -1003,7 +1008,7 @@
       if(searchFilter==='voice'&&!hasAudio)return false;
       if(searchFilter==='documents'&&!hasDocument)return false;
       if(searchFilter==='links'&&!hasLink)return false;
-      if(searchFilter==='saved'&&!roomBookmarks.some(item=>item.message_id===msg.id))return false;
+      if(searchFilter==='saved'&&!bookmarkIds.has(msg.id))return false;
       if(searchDateFilter!=='any'){
         const d=new Date(msg.created_at).getTime();
         const age=now-d;
@@ -1026,7 +1031,7 @@
       const viewReceipt=roomMessageViews.find(item=>item.message_id===msg.id&&item.user_id===user.id);
       const imageContent=msg.view_once&&!mine
         ? (viewReceipt?'<div class="chat-view-once-state"><i class="fa-solid fa-eye-slash"></i><span>View-once photo opened</span></div>':'<button type="button" class="chat-view-once-button" data-view-once="'+safe(msg.id)+'"><i class="fa-solid fa-eye"></i><span>View photo once</span><small>Opens once · short-lived access</small></button>')
-        : '<img class="chat-image" src="'+safe(mediaItem.imageUrl||'')+'" alt="Shared image" loading="lazy" data-image-view="'+safe(msg.id)+'">';
+        : '<img class="chat-image" src="'+safe(mediaItem.imageUrl||'')+'" alt="Shared image" loading="lazy" decoding="async" fetchpriority="low" data-image-view="'+safe(msg.id)+'">';
       const content=msg.deleted_at
         ? '<p class="chat-deleted">Message deleted</p>'
         : forwardedLabel+replyQuote+(msg.image_path
@@ -1051,11 +1056,11 @@
       const selectable=mine&&!msg.deleted_at;
       const selected=selectedMessageIds.has(msg.id);
       const selectButton=selectable?'<button type="button" class="chat-select-message '+(selected?'active':'')+'" data-select-message="'+safe(msg.id)+'" aria-label="Select message"><i class="fa-'+(selected?'solid':'regular')+' fa-square-check"></i></button>':'';
-      const bookmarked=roomBookmarks.some(item=>item.message_id===msg.id&&item.user_id===user.id);
-      const pinned=visiblePins.some(item=>item.message_id===msg.id);
+      const bookmarked=bookmarkIds.has(msg.id);
+      const pinned=pinIds.has(msg.id);
       const bookmarkButton=!msg.deleted_at?'<button type="button" class="chat-save-message '+(bookmarked?'active':'')+'" data-bookmark="'+safe(msg.id)+'" aria-label="'+(bookmarked?'Remove saved message':'Save message')+'" title="'+(bookmarked?'Saved':'Save message')+'"><i class="fa-'+(bookmarked?'solid':'regular')+' fa-bookmark"></i></button>':'';
       const pinButton=!msg.deleted_at?'<button type="button" class="chat-pin-message '+(pinned?'active':'')+'" data-pin="'+safe(msg.id)+'" aria-label="'+(pinned?'Unpin message':'Pin message')+'" title="'+(pinned?'Unpin':'Pin message')+'"><i class="fa-solid fa-thumbtack"></i></button>':'';
-      const reactions=roomReactions.filter(item=>item.message_id===msg.id);
+      const reactions=reactionsByMessage.get(msg.id)||[];
       const reactionMarkup=!msg.deleted_at?'<div class="chat-reaction-row">'+['❤️','😂','👍','😮','🎉'].map(emoji=>{
         const matches=reactions.filter(item=>item.emoji===emoji);
         const active=matches.some(item=>item.user_id===user.id);
@@ -1174,7 +1179,7 @@
     $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
     $('chat-group-info')?.classList.add('hidden');
     const avatar=$('chat-conversation-avatar');
-    if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
+    if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo" loading="lazy" decoding="async">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
     setStatus('Connecting…');
     try{
       await loadDraft(activeRoom.id);
@@ -2270,7 +2275,12 @@
     const search=document.createElement('input');
     search.id='chat-search-input'; search.type='search'; search.placeholder='Search recent messages…'; search.setAttribute('aria-label','Search messages'); search.className='chat-search-input';
     messagesEl?.parentElement?.insertBefore(search,messagesEl);
-    search.addEventListener('input',()=>{searchTerm=search.value.trim().toLocaleLowerCase();renderMessages();});
+    let messageSearchTimer=0;
+    search.addEventListener('input',()=>{
+      searchTerm=search.value.trim().toLocaleLowerCase();
+      window.clearTimeout(messageSearchTimer);
+      messageSearchTimer=window.setTimeout(()=>renderMessages(),140);
+    });
     const filters=document.createElement('div');filters.className='chat-search-filters';
     filters.innerHTML='<label><span>Type</span><select id="chat-search-type" aria-label="Filter message type"><option value="all">All messages</option><option value="text">Text</option><option value="photos">Photos</option><option value="voice">Voice notes</option><option value="documents">Documents</option><option value="links">Links</option><option value="saved">Saved</option></select></label><label><span>Date</span><select id="chat-search-date" aria-label="Filter message date"><option value="any">Any time</option><option value="today">Today</option><option value="week">Last 7 days</option><option value="month">Last 30 days</option></select></label>';
     search.parentElement?.insertBefore(filters,search.nextSibling);
