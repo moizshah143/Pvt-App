@@ -51,6 +51,8 @@ Deno.serve(async (req: Request) => {
     let body = 'You have a new update.';
     let url = './index.html';
     let tag = 'pvt-app-update';
+    let notificationKind: 'direct' | 'group' | 'friend' = 'direct';
+    let roomId: string | null = null;
 
     if (input.type === 'chat_message' && typeof input.message_id === 'string') {
       const { data: message, error } = await admin.from('chat_messages')
@@ -63,10 +65,12 @@ Deno.serve(async (req: Request) => {
       const memberIds = (members || []).map((member: { user_id: string }) => member.user_id);
       if (!memberIds.includes(caller.id)) return reply({ error: 'Caller is not a room member.' }, 403);
       recipientIds = memberIds.filter((id: string) => id !== caller.id);
+      roomId = message.room_id;
       const { data: sender } = await admin.from('profiles')
         .select('display_name,username').eq('user_id', caller.id).maybeSingle();
       const { data: room } = await admin.from('chat_rooms')
         .select('room_type,group_name').eq('id', message.room_id).maybeSingle();
+      notificationKind = room?.room_type === 'group' ? 'group' : 'direct';
       title = room?.room_type === 'group' ? (room.group_name || 'Group chat') : (sender?.display_name || sender?.username || 'New message');
       body = message.audio_path ? 'Sent you a voice message' : message.image_path ? 'Sent you a photo' : 'Sent you a message';
       url = './index.html?tab=chat&room=' + encodeURIComponent(message.room_id);
@@ -80,6 +84,7 @@ Deno.serve(async (req: Request) => {
         .select('id').eq('sender_id', caller.id).eq('receiver_id', recipient.user_id).eq('status', 'pending').maybeSingle();
       if (requestError || !request) return reply({ error: 'Pending friend request not found.' }, 403);
       recipientIds = [recipient.user_id];
+      notificationKind = 'friend';
       const { data: sender } = await admin.from('profiles')
         .select('display_name,username').eq('user_id', caller.id).maybeSingle();
       title = 'New friend request';
@@ -91,8 +96,48 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!recipientIds.length) return reply({ ok: true, sent: 0 });
+    const [{ data: preferenceRows, error: preferenceError }, { data: vipRows, error: vipError }, { data: mutedRows, error: mutedError }] = await Promise.all([
+      admin.from('chat_notification_settings').select('*').in('user_id', recipientIds),
+      admin.from('chat_vip_contacts').select('user_id').in('user_id', recipientIds).eq('vip_user_id', caller.id),
+      roomId ? admin.from('chat_muted_rooms').select('user_id').in('user_id', recipientIds).eq('room_id', roomId) : Promise.resolve({ data: [], error: null })
+    ]);
+    if (preferenceError || vipError || mutedError) throw preferenceError || vipError || mutedError;
+    const preferenceMap = new Map((preferenceRows || []).map((row: Record<string, unknown>) => [String(row.user_id), row]));
+    const vipSet = new Set((vipRows || []).map((row: { user_id: string }) => row.user_id));
+    const mutedSet = new Set((mutedRows || []).map((row: { user_id: string }) => row.user_id));
+    const isQuietNow = (settings: Record<string, unknown>) => {
+      if (!settings.quiet_hours_enabled) return false;
+      const timezone = typeof settings.timezone === 'string' ? settings.timezone : 'UTC';
+      try {
+        const parts = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+        const now = parts[0] * 60 + parts[1];
+        const startText = String(settings.quiet_start || '22:00:00').slice(0, 5);
+        const endText = String(settings.quiet_end || '08:00:00').slice(0, 5);
+        const [sh, sm] = startText.split(':').map(Number);
+        const [eh, em] = endText.split(':').map(Number);
+        const start = sh * 60 + sm, end = eh * 60 + em;
+        return start === end ? true : start < end ? now >= start && now < end : now >= start || now < end;
+      } catch { return false; }
+    };
+    const eligibleRecipients = recipientIds.filter(id => {
+      const settings = preferenceMap.get(id) || {};
+      if (notificationKind === 'direct' && settings.notify_direct_messages === false) return false;
+      if (notificationKind === 'group' && settings.notify_group_messages === false) return false;
+      if (notificationKind === 'friend' && settings.notify_friend_requests === false) return false;
+      if (mutedSet.has(id)) return false;
+      const vip = vipSet.has(id);
+      if (isQuietNow(settings) && !(vip && settings.vip_bypass_quiet !== false)) return false;
+      return true;
+    });
+    const vipRecipientSet = new Set(eligibleRecipients.filter(id => vipSet.has(id)));
+    if (!eligibleRecipients.length) return reply({ ok: true, sent: 0, attempted: 0 });
+    if (vipRecipientSet.size && notificationKind !== 'friend') {
+      title = '★ VIP · ' + title;
+      body = 'VIP contact sent you ' + (notificationKind === 'group' ? 'a group message' : 'a message');
+      tag = 'vip-' + tag;
+    }
     const { data: subscriptions, error: subscriptionError } = await admin.from('push_subscriptions')
-      .select('user_id,endpoint,p256dh,auth').in('user_id', recipientIds);
+      .select('user_id,endpoint,p256dh,auth').in('user_id', eligibleRecipients);
     if (subscriptionError) throw subscriptionError;
 
     const results = await Promise.allSettled((subscriptions || []).map(async (sub: { endpoint: string; p256dh: string; auth: string }) => {
