@@ -1238,3 +1238,9 @@ html[dir="rtl"] .fa-solid,html[dir="rtl"] .fa-regular{direction:ltr}
 /* Phase 5.15 — recovery and account credentials */
 #chat-change-password-form,#chat-change-email-form{padding:14px;border:1px solid rgba(196,165,255,.14);border-radius:16px;background:rgba(16,16,28,.35)}
 #chat-recovery-form .chat-quiet-btn{margin-top:2px}
+
+/* Phase 5.16 — account data controls */
+.chat-account-data-card{padding:14px;border:1px solid rgba(196,165,255,.16);border-radius:16px;background:rgba(16,16,28,.4);display:grid;gap:12px}
+.chat-account-delete-card{border-color:rgba(240,165,213,.26)}
+.chat-danger-btn{border:1px solid rgba(240,110,145,.45);border-radius:12px;padding:12px;background:rgba(170,45,90,.18);color:#FFD9E7;font-weight:700}
+.chat-danger-btn:disabled{opacity:.55}
