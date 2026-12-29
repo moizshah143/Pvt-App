@@ -1873,3 +1873,10 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 .pvt-story-viewer-actions button{width:46px;height:46px;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(38,30,54,.9);font-size:20px}
 @media(max-width:390px){.pvt-post-actions{gap:11px}.pvt-post-actions button{font-size:9px}.pvt-post-actions button i{font-size:15px}.pvt-story-rail{gap:10px}}
 @media(prefers-reduced-motion:reduce){.pvt-feed-modal-card{animation:none!important}}
+
+.pvt-profile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px}
+.pvt-profile-grid .pvt-profile-empty{grid-column:1/-1}
+.pvt-profile-grid-item{position:relative;aspect-ratio:1;overflow:hidden;background:#171321}
+.pvt-profile-grid-item img,.pvt-profile-grid-item video{width:100%;height:100%;object-fit:cover}
+.pvt-profile-grid-item>i{position:absolute;right:8px;top:8px;color:#fff;font-size:13px;filter:drop-shadow(0 2px 5px #000)}
+.pvt-highlight-story>span{background:linear-gradient(135deg,#8B5CF6,#F0A5D5);color:#fff}
