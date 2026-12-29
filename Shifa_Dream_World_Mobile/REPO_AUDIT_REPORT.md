@@ -11,7 +11,7 @@ Production Vercel deployment: unchanged
 - The default branch is `main`; this repair branch contains the social-upgrade work plus the audit fixes.
 - The production frontend has not been merged to `main` or deployed to the Vercel production alias.
 - The repository contains the mobile PWA, chat, profile/social modules, feed/stories/reels module, push and TURN Edge Function sources, and database migrations.
-- The live database already had 62 migrations before this rollout. Four new migrations were applied successfully; the live ledger now contains 80 entries.
+- The live database already had 62 migrations before this rollout. Eighteen new migrations have since been applied; the live ledger now contains 80 entries.
 
 ## Backend rollout completed
 
