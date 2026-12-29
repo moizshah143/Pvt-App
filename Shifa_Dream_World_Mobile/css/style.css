@@ -1342,3 +1342,98 @@ body { min-height:100svh; overscroll-behavior-y:none; }
 .chat-device-storage-card{display:grid;gap:8px;padding:13px;border:1px solid rgba(196,165,255,.18);border-radius:15px;background:rgba(33,28,53,.46)}
 .chat-device-storage-card>strong{color:#F5F1FF;font-size:12px}
 .chat-device-storage-card .chat-security-status{font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+
+
+/* Phase 5.39 — final Midnight Aurora theme + iOS/Android viewport polish */
+:root {
+  color-scheme: dark;
+  --bg-blush:#10101C;
+  --card-pink:#211C35;
+  --accent-soft:#34284A;
+  --border-pink:#403451;
+  --primary:#8B5CF6;
+  --primary-dark:#7544D5;
+  --text-main:#F5F1FF;
+  --text-muted:#A9A1BB;
+  --glass-white:rgba(33,28,53,.78);
+  --glass-pink:rgba(139,92,246,.10);
+  --lg-glass:rgba(33,28,53,.72);
+  --lg-glass-strong:rgba(33,28,53,.92);
+  --lg-glass-soft:rgba(52,40,74,.55);
+  --lg-line:rgba(196,165,255,.22);
+  --lg-highlight:rgba(196,165,255,.18);
+}
+html,body {
+  background:#10101C!important;
+  background-image:none!important;
+  color:#F5F1FF;
+  overscroll-behavior-x:none;
+}
+#app-shell {
+  background:#10101C!important;
+  box-shadow:0 18px 60px rgba(0,0,0,.28)!important;
+  min-height:100vh;
+  min-height:100dvh;
+}
+.soft-card,.pink-card,.blush-paper {
+  background:linear-gradient(145deg,rgba(33,28,53,.96),rgba(24,21,40,.96))!important;
+  color:#F5F1FF!important;
+  border:1px solid rgba(196,165,255,.20)!important;
+  box-shadow:0 12px 32px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035)!important;
+}
+.soft-card p,.pink-card p,.soft-card h3,.pink-card h2,.soft-card h2 { color:inherit; }
+.hero-glow {
+  background:
+    radial-gradient(circle at 88% 12%,rgba(240,165,213,.13),transparent 32%),
+    radial-gradient(circle at 8% 100%,rgba(139,92,246,.22),transparent 42%),
+    linear-gradient(145deg,#211C35,#171426)!important;
+}
+.more-shortcuts-button,.mood-shortcut,.theme-choice {
+  background:rgba(52,40,74,.62)!important;
+  color:#F5F1FF!important;
+  border:1px solid rgba(196,165,255,.20)!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.035)!important;
+}
+#bottom-nav,.bottom-nav {
+  background:rgba(16,16,28,.96)!important;
+  border-color:rgba(196,165,255,.18)!important;
+  box-shadow:0 -10px 32px rgba(0,0,0,.30)!important;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+input,select,textarea,
+.chat-input,#chat-message-input,
+.chat-language-row select {
+  color:#F5F1FF!important;
+  background:#211C35!important;
+  border-color:rgba(196,165,255,.24)!important;
+  caret-color:#C4A5FF;
+}
+input::placeholder,textarea::placeholder { color:#A9A1BB!important;opacity:1; }
+#toast {
+  background:rgba(33,28,53,.96)!important;
+  border-color:rgba(196,165,255,.24)!important;
+  color:#F5F1FF!important;
+  box-shadow:0 12px 36px rgba(0,0,0,.38)!important;
+}
+button,a,[role="button"],input,select,textarea { touch-action:manipulation; }
+button:not(.icon-only),a[role="button"] { -webkit-tap-highlight-color:transparent; }
+#chat-message-input,input,select,textarea { font-size:16px; }
+.chat-messages,.chat-inbox-list,.chat-settings-content { overscroll-behavior:contain;-webkit-overflow-scrolling:touch; }
+.pvt-group-call-card {
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px);
+  min-height:0;
+  overscroll-behavior:contain;
+}
+@supports (height:100dvh) {
+  #app-shell,#main-app { min-height:100dvh; }
+}
+@media(max-width:520px) {
+  #app-shell { width:100%;max-width:none; }
+  #bottom-nav,.bottom-nav { padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+  .chat-composer { padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+  .pvt-group-call-card { width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px); }
+  .pvt-group-call-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(prefers-reduced-motion:reduce) {
+  html:focus-within { scroll-behavior:auto!important; }
+}
