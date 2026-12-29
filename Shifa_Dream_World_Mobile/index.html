@@ -124,6 +124,13 @@
 
           <section id="chat-notification-settings" class="hidden chat-glass-card p-4 space-y-3">
             <div class="chat-notify-panel-head"><div><p class="chat-eyebrow">YOUR ALERT CONTROLS</p><h3>Notifications</h3></div><button id="chat-notification-settings-back" type="button" class="chat-secondary-btn"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button></div>
+            <div class="chat-language-row">
+              <label for="chat-language-select">Language / زبان</label>
+              <select id="chat-language-select" aria-label="Choose app language">
+                <option value="en">English</option>
+                <option value="ur">اردو</option>
+              </select>
+            </div>
             <label class="chat-notify-check"><input id="chat-notify-direct" type="checkbox" checked><span><strong>Direct messages</strong><small>Alerts from one-to-one chats</small></span></label>
             <label class="chat-notify-check"><input id="chat-notify-group" type="checkbox" checked><span><strong>Group messages</strong><small>Alerts from group conversations</small></span></label>
             <label class="chat-notify-check"><input id="chat-notify-friend" type="checkbox" checked><span><strong>Friend requests</strong><small>Alerts when someone sends a request</small></span></label>
@@ -315,6 +322,7 @@
 
   <script src="js/app.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>
+  <script src="js/i18n.js" defer></script>
   <script src="js/push.js" defer></script>
   <script src="js/chat.js" defer></script>
   <script src="js/call.js" defer></script>
