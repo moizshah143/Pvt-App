@@ -38,29 +38,14 @@
       <span id="toast-msg">Saved</span>
     </div>
 
-    <!-- ==================== 1. WELCOME SCREEN ==================== -->
-    <section id="welcome-screen" class="relative z-10 min-h-screen flex flex-col justify-center items-center px-6 py-10 text-center view-fade">
-      <div class="w-24 h-24 rounded-full bg-[#211C35] border-2 border-[#403451] flex items-center justify-center text-4xl shadow-sm mb-6">
-        🌸
-      </div>
-      <p class="text-xs font-bold uppercase tracking-widest text-[#AAA2BD] mb-2">WELCOME TO PVT APP</p>
-      <h1 class="font-serif-soft text-5xl font-bold text-[#F5F1FF] leading-tight mb-3">
-        Pvt App
-      </h1>
-      <p class="text-sm text-[#AAA2BD] max-w-xs leading-relaxed mb-8">Your private space to connect with friends, share messages and stay in touch.</p>
-      <button id="btn-enter" class="w-full max-w-xs py-4 rounded-full bg-[#8B5CF6] hover:bg-[#7544D5] text-white font-bold text-sm shadow-lg shadow-pink-200/80 active:scale-95 transition flex items-center justify-center gap-2">
-        <span>Enter</span>
-        <i class="fa-solid fa-arrow-right"></i>
-      </button>
-      <p class="mt-6 text-[11px] font-medium text-[#AAA2BD]">Private chats • Your profile • Your connections</p>
-    </section>
-
-    <!-- ==================== 3. MAIN APP ==================== -->
-    <div id="main-app" class="hidden relative z-10 flex-1 flex flex-col">
+    <!-- Main app opens directly, without a separate welcome gate. -->
+    <!-- ==================== MAIN APP ==================== -->
+    <div id="main-app" class="relative z-10 flex-1 flex flex-col">
 
       <!-- Top App Bar -->
       <header class="sticky top-0 z-30 bg-[#10101C]/90 backdrop-blur-md border-b border-[#403451]/60 px-4 py-3.5 flex items-center justify-between">
-        <div><h1 id="header-title" class="font-serif-soft text-2xl font-bold text-[#F5F1FF] leading-none">Pvt App</h1></div>
+        <div class="pvt-brand-lockup"><img src="icon.svg" class="pvt-brand-logo" alt="Pvt App logo" width="40" height="40"><h1 id="header-title" class="font-serif-soft text-2xl font-bold text-[#F5F1FF] leading-none">Pvt App</h1></div>
+        <span class="pvt-brand-caption">PRIVATE SPACE</span>
       </header>
 
       <!-- TAB: HOME -->
