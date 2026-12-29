@@ -1279,3 +1279,5 @@ button,[role="button"],a,input,select,textarea{touch-action:manipulation}
 .chat-e2ee-trust-state.unverified{color:#F0A5D5}
 .chat-e2ee-verify{margin:4px auto 2px;font-size:10px!important;padding:6px 10px!important}
 @media(max-width:520px){.chat-e2ee-fingerprints{grid-template-columns:1fr}}
+
+.chat-e2ee-backup-state{font-size:9px;color:#A9A1BB;margin:5px auto}
