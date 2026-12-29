@@ -343,6 +343,7 @@
       else if(event.detail.previous==='social')stopSocialPresence();
     });
     window.addEventListener('popstate',()=>{const username=new URLSearchParams(location.search).get('profile');if(username)openPublicProfile(username,false);else $('social-public-profile-modal')?.classList.add('hidden');});
+    window.addEventListener('pvt:open-profile',event=>{if(event.detail?.username)openPublicProfile(event.detail.username);});
     client.auth.getSession().then(({data})=>onSession(data.session));
     client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>onSession(session),0);});
   }
