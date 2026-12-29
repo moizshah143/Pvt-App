@@ -524,6 +524,16 @@
     if(!groupLocalStream)return;groupCameraEnabled=!groupCameraEnabled;groupLocalStream.getVideoTracks().forEach(track=>track.enabled=groupCameraEnabled);
     $('pvt-group-call-camera').innerHTML=groupCameraEnabled?'<i class="fa-solid fa-video-slash"></i><span>Camera off</span>':'<i class="fa-solid fa-video"></i><span>Camera on</span>';
   });
+  window.addEventListener('pvt:auth-state',async event=>{
+    if(!event.detail?.signedIn){
+      try{await finishCall(false);await finishGroupCall(true);}catch(error){console.warn('Call cleanup:',error.message);}
+      if(channel){try{await client.removeChannel(channel);}catch{}channel=null;channelReady=null;}
+      room=null;peerId=null;user=null;hide();$('pvt-group-call-overlay')?.classList.add('hidden');
+      return;
+    }
+    try{const {data,error}=await client.auth.getUser();if(error)throw error;user=data.user||null;}
+    catch(error){console.warn('Call auth refresh:',error.message);}
+  });
   window.pvtCallSetRoom=setupRoom;
   window.addEventListener('beforeunload',()=>{if(localStream)localStream.getTracks().forEach(track=>track.stop());if(pc)pc.close();if(screenStream)screenStream.getTracks().forEach(track=>track.stop());if(groupScreenStream)groupScreenStream.getTracks().forEach(track=>track.stop());if(groupLocalStream)groupLocalStream.getTracks().forEach(track=>track.stop());groupPeers.forEach(peer=>peer.close());});
   if(client)client.auth.getUser().then(({data})=>{user=data.user||null;}).catch(()=>{});
