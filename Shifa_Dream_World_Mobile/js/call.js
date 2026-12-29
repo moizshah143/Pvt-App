@@ -331,7 +331,7 @@
     }
   }
   async function stopGroupScreenShare(){
-    const wasSharing=groupScreenSharing;
+    const wasSharing=groupScreenSharing||!!groupScreenTrack;
     groupScreenSharing=false;
     if(groupScreenStream)groupScreenStream.getTracks().forEach(track=>{if(track.readyState!=='ended')track.stop();});
     groupScreenStream=null;groupScreenTrack=null;
