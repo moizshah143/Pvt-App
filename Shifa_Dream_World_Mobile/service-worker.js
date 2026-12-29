@@ -1,4 +1,4 @@
-const CACHE='pvt-app-midnight-aurora-v60';
+const CACHE='pvt-app-midnight-aurora-v61';
 const CORE=['./','./index.html','./css/style.css','./js/app.js','./js/i18n.js','./js/push.js','./js/chat.js','./js/call.js','./js/social.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const MAX_DYNAMIC_ASSETS=100;
 self.addEventListener('install',event=>{
@@ -30,19 +30,16 @@ self.addEventListener('fetch',event=>{
     return;
   }
   if(!isStaticAsset(request,url))return;
-  const cachePromise=caches.open(CACHE);
-  const refreshPromise=cachePromise.then(async cache=>{
+  // Versioned cache-first assets avoid repeat network traffic; a cache-version bump refreshes releases.
+  event.respondWith(caches.open(CACHE).then(async cache=>{
+    const cached=await cache.match(request);
+    if(cached)return cached;
     try{
       const response=await fetch(request);
       if(response.ok){await cache.put(request,response.clone());await trimAssetCache(cache);}
       return response;
-    }catch{return null;}
-  });
-  // Register background refresh while the fetch event is still dispatching.
-  event.waitUntil(refreshPromise.then(()=>undefined));
-  event.respondWith(cachePromise.then(cache=>cache.match(request))
-    .then(cached=>cached||refreshPromise)
-    .then(response=>response||Response.error()));
+    }catch{return Response.error();}
+  }));
 });
 self.addEventListener('push',event=>{
   let payload={};
