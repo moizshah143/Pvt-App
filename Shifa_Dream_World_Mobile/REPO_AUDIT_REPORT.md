@@ -19,6 +19,7 @@ Production deployment/database: unchanged
 - Restored the private-room create/join controls and invite-code card in the chat screen.
 - Connected the existing private-room create/join functions to real UI actions.
 - Made private-room rows display as private rooms rather than generic friends.
+- Bumped the service-worker cache from v68 to v69 so updated HTML, CSS, and JavaScript are not hidden behind stale cache-first assets.
 - Added a database migration that enforces a maximum of two owned private rooms per account, with a profile-row lock to serialize concurrent creates.
 - Repaired the two malformed dollar-quoted SQL function bodies in the social migration.
 - Made social migration policy creation repeat-safe by dropping its named policies before recreating them.
