@@ -39,11 +39,29 @@
   }
   function showAuth(){$('social-auth')?.classList.remove('hidden');$('social-workspace')?.classList.add('hidden');$('social-profile-card')?.classList.add('hidden');$('social-profile-auth')?.classList.remove('hidden');}
   function showWorkspace(){$('social-auth')?.classList.add('hidden');$('social-workspace')?.classList.remove('hidden');$('social-profile-card')?.classList.remove('hidden');$('social-profile-auth')?.classList.add('hidden');}
+  async function refreshActivityBadge(){
+    if(!user)return;
+    const {count,error}=await client.from('social_notifications').select('id',{count:'exact',head:true}).is('read_at',null);
+    const badge=$('social-activity-badge');if(!badge||error)return;
+    badge.textContent=String(count||0);badge.classList.toggle('hidden',!count);
+  }
+  async function loadActivity(){
+    const out=$('social-activity-list');if(!out||!user)return;
+    out.innerHTML='<p class="social-empty">Loading activity…</p>';
+    const {data,error}=await client.rpc('list_social_notifications');
+    if(error){out.innerHTML='<p class="social-empty">Activity load nahi hui. Dobara try karo.</p>';return;}
+    const labels={follow:'started following you',follow_request:'requested to follow you',like:'liked your post',comment:'commented on your post',comment_reply:'replied to a comment',story_reaction:'reacted to your story'};
+    if(!data?.length){out.innerHTML='<p class="social-empty">No activity yet.</p>';return;}
+    out.innerHTML=data.map(n=>'<article class="social-user-row"><img src="'+safe(n.actor_avatar_url||fallbackAvatar)+'" alt=""><div class="social-user-meta"><strong>'+safe(n.actor_display_name||'Pvt App member')+'</strong><span>@'+safe(n.actor_username||'member')+' '+safe(labels[n.kind]||'interacted with you')+'</span><small>'+safe(new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(n.created_at)))+'</small></div>'+(n.actor_username?'<button type="button" class="social-action secondary" data-open-profile="'+safe(n.actor_username)+'">View</button>':'')+(!n.read_at?'<span class="social-presence-dot is-online" aria-label="Unread"></span>':'')+'</article>').join('');
+    await client.rpc('mark_social_notifications_read');
+    await refreshActivityBadge();
+  }
   function showView(name){
-    ['search','requests','friends'].forEach(v=>$('social-view-'+v)?.classList.toggle('hidden',v!==name));
+    ['search','requests','friends','activity'].forEach(v=>$('social-view-'+v)?.classList.toggle('hidden',v!==name));
     document.querySelectorAll('[data-social-view]').forEach(b=>b.classList.toggle('active',b.dataset.socialView===name));
-    if(name==='requests') loadRequests();
+    if(name==='requests'){loadRequests();loadFollowRequests();}
     if(name==='friends') loadFriends();
+    if(name==='activity') loadActivity();
   }
   async function loadProfile(){
     const {data,error}=await client.from('profiles').select('user_id,display_name,username,bio,avatar_url,is_private').eq('user_id',user.id).single();
@@ -287,7 +305,7 @@
         return;
       }
       showWorkspace();
-      await loadProfile();await loadRequests();await loadFollowRequests();
+      await loadProfile();await loadRequests();await loadFollowRequests();await refreshActivityBadge();
       const params=new URLSearchParams(location.search);
       if(params.get('view')==='requests') showView('requests');
       if(params.get('profile')) await openPublicProfile(params.get('profile'),false);
@@ -339,7 +357,7 @@
       const unblock=e.target.closest('[data-unblock-user]');if(unblock)unblockUser(unblock.dataset.unblockUser);
     });
     document.addEventListener('pvt:tab-changed',event=>{
-      if(event.detail.tab==='social'&&user){loadFriends();loadRequests();loadFollowRequests();}
+      if(event.detail.tab==='social'&&user){loadFriends();loadRequests();loadFollowRequests();refreshActivityBadge();}
       else if(event.detail.previous==='social')stopSocialPresence();
     });
     window.addEventListener('popstate',()=>{const username=new URLSearchParams(location.search).get('profile');if(username)openPublicProfile(username,false);else $('social-public-profile-modal')?.classList.add('hidden');});
