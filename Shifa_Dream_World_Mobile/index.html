@@ -216,7 +216,28 @@
             </div>
             <p class="chat-notify-note">When set to Nobody, your online status and last seen are hidden. Turning off read receipts also hides other people's Seen status from you.</p>
             <p class="chat-notify-note">Device permission and server push setup are also required for background alerts.</p>
-          </section>
+                      <div class="chat-notify-divider"></div>
+            <div class="chat-vip-head"><div><strong>Help Centre & FAQ</strong><small>Quick answers and support</small></div></div>
+            <div class="chat-help-faq">
+              <details><summary>How do I start a private chat?</summary><p>Open Find friends, search for a username, send a request and wait until it is accepted. Then open Messages to start chatting.</p></details>
+              <details><summary>How do I secure my account?</summary><p>Use a unique password and enable the authenticator option under Account Security. Never share verification codes or backup passwords.</p></details>
+              <details><summary>Why are notifications not arriving?</summary><p>Check device notification permission, browser background restrictions and your Quiet Hours settings. Push notifications also require the service to be configured.</p></details>
+              <details><summary>How do encrypted messages work?</summary><p>Direct-chat encryption applies only after both people set up keys and verify each other's fingerprints. Existing messages and media are not automatically encrypted.</p></details>
+              <details><summary>How do I block or report someone?</summary><p>Use the Report or Block controls in the Social area. Blocking prevents new direct messages between the accounts.</p></details>
+              <details><summary>How do I back up my chats?</summary><p>Use Encrypted Backup & Restore under Account & Data. Keep the backup password safe; it cannot be reset by the app.</p></details>
+            </div>
+            <div class="chat-notify-divider"></div>
+            <div class="chat-vip-head"><div><strong>Contact Support / Send Feedback</strong><small>Report a bug or suggest an improvement</small></div></div>
+            <form id="chat-feedback-form" class="space-y-3">
+              <label class="chat-label">Category<select name="category" required class="chat-input"><option value="bug">Bug report</option><option value="idea">Feature suggestion</option><option value="account">Account help</option><option value="safety">Safety concern</option><option value="other">Other</option></select></label>
+              <label class="chat-label">Subject<input name="subject" required minlength="4" maxlength="120" class="chat-input" placeholder="Short summary"></label>
+              <label class="chat-label">Details<textarea name="message" required minlength="10" maxlength="3000" rows="4" class="chat-input" placeholder="Explain what happened or what you would like improved"></textarea></label>
+              <p class="chat-notify-note">Please do not include passwords, verification codes, private keys or sensitive personal information. Maximum 5 submissions per day.</p>
+              <button type="submit" class="chat-primary-btn w-full">Submit feedback</button>
+            </form>
+            <div id="chat-feedback-status" class="chat-security-status" role="status">Your recent feedback will appear here.</div>
+            <div id="chat-feedback-list" class="chat-feedback-list"><p class="chat-notify-note">Loading your feedback…</p></div>
+</section>
           <section id="chat-saved-panel" class="hidden chat-glass-card p-4 space-y-3">
             <div class="flex items-center justify-between gap-3"><div><p class="chat-eyebrow">YOUR PRIVATE COLLECTION</p><h3 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Saved Messages</h3></div><button id="chat-saved-back" type="button" class="chat-secondary-btn"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button></div>
             <p class="text-xs text-[#AAA2BD]">Messages you bookmark from any private room appear here.</p>
