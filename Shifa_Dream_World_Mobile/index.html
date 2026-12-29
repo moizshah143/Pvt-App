@@ -114,6 +114,12 @@
             <div class="min-w-0"><p class="text-[10px] uppercase tracking-wider text-[#AAA2BD] font-bold">Signed in</p><p id="chat-user-email" class="text-xs font-bold text-[#F5F1FF] truncate"></p></div>
             <button id="chat-signout" class="chat-quiet-btn"><i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Sign out</button>
           </div>
+          <section id="chat-mfa-gate" class="hidden chat-glass-card p-5 space-y-4" aria-live="polite">
+            <div class="chat-auth-mark"><i class="fa-solid fa-shield-halved"></i></div>
+            <div><p class="chat-eyebrow">ACCOUNT SECURITY</p><h3 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Two-step verification</h3><p class="text-xs text-[#AAA2BD] mt-2">Enter the current code from your authenticator app to continue.</p></div>
+            <form id="chat-mfa-challenge-form" class="space-y-3"><label class="chat-label">6-digit authenticator code<input id="chat-mfa-login-code" class="chat-input" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></label><button type="submit" class="chat-primary-btn w-full">Verify and continue</button></form>
+            <button id="chat-mfa-gate-signout" type="button" class="chat-quiet-btn w-full">Sign out</button><p id="chat-mfa-gate-status" class="chat-notify-note" role="status"></p>
+          </section>
           <section id="chat-inbox-panel" class="chat-inbox-panel">
             <div class="chat-inbox-heading"><div><p class="chat-eyebrow">YOUR CONNECTIONS</p><h2>Messages</h2></div><div class="chat-inbox-actions"><button id="chat-create-group" type="button" aria-label="Create group chat" title="New group"><i class="fa-solid fa-user-group"></i></button><button id="chat-open-saved" type="button" aria-label="Saved messages" title="Saved messages"><i class="fa-regular fa-bookmark"></i></button><button id="chat-open-notification-settings" type="button" aria-label="Notification settings" title="Notification settings"><i class="fa-solid fa-sliders"></i></button></div></div>
             <label class="chat-inbox-search"><i class="fa-solid fa-magnifying-glass"></i><input id="chat-inbox-search" type="search" placeholder="Search conversations" autocomplete="off"></label>
@@ -151,6 +157,13 @@
             <label class="chat-notify-field">Typing Indicators<select id="chat-typing-enabled"><option value="on">Enabled</option><option value="off">Disabled</option></select></label>
             <label class="chat-notify-field">Last Seen<select id="chat-lastseen-visibility"><option value="everyone">Everyone</option><option value="friends">Friends only</option><option value="nobody">Nobody</option></select></label>
             <button id="chat-privacy-save" type="button" class="chat-primary-btn w-full">Save privacy settings</button>
+            <div class="chat-notify-divider"></div><div class="chat-vip-head"><div><strong>Account Security</strong><small>Authenticator and signed-in sessions</small></div></div>
+            <div id="chat-mfa-status" class="chat-security-status" role="status">Checking authenticator…</div>
+            <button id="chat-mfa-enroll" type="button" class="chat-secondary-btn w-full">Set up authenticator app</button>
+            <div id="chat-mfa-setup" class="hidden space-y-3"><p class="chat-notify-note">Scan this QR code with an authenticator app, then enter the 6-digit code it generates.</p><img id="chat-mfa-qr" class="chat-mfa-qr" alt="Authenticator setup QR code"><label class="chat-label">Verification code<input id="chat-mfa-enroll-code" class="chat-input" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000"></label><button id="chat-mfa-verify-enroll" type="button" class="chat-primary-btn w-full">Verify and enable 2FA</button><button id="chat-mfa-cancel-enroll" type="button" class="chat-quiet-btn w-full">Cancel setup</button></div>
+            <button id="chat-mfa-remove" type="button" class="hidden chat-quiet-btn w-full">Turn off authenticator</button>
+            <div class="chat-session-box"><strong>Current session</strong><p id="chat-current-session" class="chat-notify-note">Loading session details…</p></div>
+            <button id="chat-signout-others" type="button" class="chat-secondary-btn w-full">Sign out other devices</button><p class="chat-notify-note">Signing out other devices revokes their sessions. Your current device stays signed in.</p>
             <p class="chat-notify-note">When set to Nobody, your online status and last seen are hidden. Turning off read receipts also hides other people's Seen status from you.</p>
             <p class="chat-notify-note">Device permission and server push setup are also required for background alerts.</p>
           </section>
