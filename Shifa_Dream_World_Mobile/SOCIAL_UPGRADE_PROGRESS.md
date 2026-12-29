@@ -1,6 +1,6 @@
 # Pvt App — Social Upgrade Progress
 
-Working branch: `feature/instagram-social-upgrade`
+Working branch: `fix/full-repo-audit` (based on `feature/instagram-social-upgrade`)
 
 Production deployment and production database are intentionally unchanged. Do not deploy or apply the migration until the user explicitly asks.
 
@@ -17,6 +17,7 @@ Production deployment and production database are intentionally unchanged. Do no
 - Close Friends list management and Close Friends story audience.
 - Private social media storage bucket and RLS migration prepared for posts, follows, comments, likes, saves, stories, story views/reactions, and Close Friends.
 - Service-worker cache includes the new feed module.
+- Private-room create/join controls and invite-code sharing are restored in the chat inbox. The new backend owner-limit migration is prepared but not applied.
 
 ## Not yet complete
 
@@ -30,6 +31,13 @@ Production deployment and production database are intentionally unchanged. Do no
 - More complete Reels interactions and feed ranking.
 - Accessibility, security, database-policy, realtime and multi-account tests.
 - Browser/device QA on current Android and iOS devices.
+
+## Repository audit update
+
+- The repository audit and repair notes are in `REPO_AUDIT_REPORT.md`.
+- 23 migration filenames were aligned to the connected database's applied version IDs; 10 other tracked applied migrations already matched.
+- Seven superseded bundled migration scripts were moved to `supabase/legacy-migrations/` to prevent accidental replay of older function/policy definitions.
+- The social feed migration and private-room owner-limit migration remain pending. Neither has been applied to the live database.
 
 ## Rollout gate
 

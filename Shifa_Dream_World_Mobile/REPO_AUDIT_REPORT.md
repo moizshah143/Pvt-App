@@ -30,8 +30,10 @@ Production deployment/database: unchanged
 
 The repository previously had duplicate migration version prefixes and several migration filenames whose version numbers did not match the connected database's applied ledger. This can make a future `supabase db push` attempt to re-run changes that are already present.
 
-- Applied migrations whose names match the live ledger are being renamed to their actual applied version IDs.
-- Seven older bundled scripts that duplicate already-present group moderation, message privacy, presence, read/typing privacy, and E2EE schema changes are being moved to `supabase/legacy-migrations/` so the CLI does not accidentally replay older function/policy definitions.
+- 23 migration filenames were renamed to their actual applied version IDs; 10 other tracked applied migrations already matched the live ledger.
+- Seven older bundled scripts with schema/function/policy objects already present in the live database were moved to `supabase/legacy-migrations/` so the CLI does not accidentally replay older definitions.
+- The active migration folder now has 35 SQL files: 33 versions already present in the live ledger and 2 pending migrations. There are no duplicate migration version prefixes.
+- The live ledger has 62 entries, so 29 historical migrations are not present in this repository. The repository is not a complete fresh-database bootstrap.
 - The social feed migration and private-room limit migration remain new, pending migrations.
 - The repository does not contain all 62 historical migrations needed to reproduce the live database from an empty Supabase project. A fresh-project bootstrap is still a separate task; do not run `db reset` or assume this folder alone can recreate production.
 
