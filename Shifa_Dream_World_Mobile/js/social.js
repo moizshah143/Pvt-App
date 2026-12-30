@@ -240,8 +240,10 @@
       const unblock=e.target.closest('[data-unblock-user]');if(unblock)unblockUser(unblock.dataset.unblockUser);
     });
     let authEventReceived=false;
-    client.auth.onAuthStateChange((_event,session)=>{
+    client.auth.onAuthStateChange((event,session)=>{
       authEventReceived=true;
+      // Token rotation does not change identity; avoid reloading profile and requests.
+      if(event==='TOKEN_REFRESHED'&&(session?.user?.id||null)===(user?.id||null))return;
       setTimeout(()=>onSession(session),0);
     });
     client.auth.getSession().then(({data,error})=>{
