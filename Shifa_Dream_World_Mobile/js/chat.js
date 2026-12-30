@@ -1077,10 +1077,14 @@
       }
       return true;
     });
+    let unreadDividerAdded=false;
     messagesEl.innerHTML=visibleMessages.map(msg=>{
       const day=formatDay(msg.created_at);
       const dayLabel=day!==lastDay?(lastDay=day,'<div class="chat-day-divider"><span>'+safe(day)+'</span></div>'):'';
       const mine=msg.sender_id===user.id;
+      const isUnread=!unreadDividerAdded&&!mine&&activeRoom?.lastReadAt&&new Date(msg.created_at)>new Date(activeRoom.lastReadAt);
+      const unreadLabel=isUnread?'<div class="chat-unread-divider"><span>New messages</span></div>':'';
+      if(isUnread)unreadDividerAdded=true;
       const sender=senderProfiles.get(msg.sender_id);
       const replied=msg.reply_to?roomMessages.find(item=>item.id===msg.reply_to):null;
       const replyText=replied?.displayBody||replied?.body||replied?.caption||(replied?.audio_path?'Voice message':'Earlier message');
@@ -1096,7 +1100,7 @@
         : forwardedLabel+replyQuote+(msg.image_path
           ? imageContent+(msg.caption?'<p class="chat-caption">'+safe(msg.caption)+'</p>':'')
           : msg.audio_path
-            ? '<div class="chat-audio-player"><div class="chat-audio-label"><i class="fa-solid fa-microphone"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small></div><audio controls preload="none" src="'+safe(mediaItem.audioUrl||'')+'" aria-label="Voice message audio"></audio></div>'
+            ? '<div class="chat-audio-player"><div class="chat-audio-label"><i class="fa-solid fa-microphone"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small><button type="button" class="chat-audio-speed" data-audio-speed aria-label="Change playback speed">1×</button></div><audio controls preload="none" src="'+safe(mediaItem.audioUrl||'')+'" aria-label="Voice message audio"></audio></div>'
             : mediaItem.attachment
               ? '<a class="chat-file-card" href="'+safe(mediaItem.fileUrl||'#')+'" target="_blank" rel="noopener noreferrer" download="'+safe(mediaItem.attachment.file_name)+'"><span class="chat-file-icon"><i class="fa-solid fa-file-arrow-down"></i></span><span class="chat-file-details"><strong>'+safe(mediaItem.attachment.file_name)+'</strong><small>'+safe(fileSizeLabel(mediaItem.attachment.file_size))+' · '+safe(mediaItem.attachment.mime_type)+'</small></span><i class="fa-solid fa-download chat-file-download"></i></a>'
               : msg.encryption_version===1?(msg.decryptFailed?'<p class="chat-deleted">🔒 Unable to decrypt on this device</p>':'<p class="chat-bubble-text">'+safe(msg.displayBody)+'</p>'):'<p class="chat-bubble-text">'+safe(msg.body)+'</p>'+linkPreviewMarkup(msg.body));
@@ -1125,7 +1129,7 @@
         const active=matches.some(item=>item.user_id===user.id);
         return '<button type="button" class="chat-reaction-chip '+(active?'active':'')+'" data-react="'+safe(msg.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'">'+emoji+(matches.length?' <span>'+matches.length+'</span>':'')+'</button>';
       }).join('')+'</div>':'';
-      return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton +undoButton+deleteButton+moderateButton+(!msg.deleted_at?'<button type="button" data-remind="'+safe(msg.id)+'" class="chat-remind-message" title="Remind me"><i class="fa-regular fa-bell"></i></button>':'')+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
+      return dayLabel+unreadLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton +undoButton+deleteButton+moderateButton+(!msg.deleted_at?'<button type="button" data-remind="'+safe(msg.id)+'" class="chat-remind-message" title="Remind me"><i class="fa-regular fa-bell"></i></button>':'')+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
@@ -2533,6 +2537,7 @@
     pinBanner.addEventListener('click',e=>{const b=e.target.closest('[data-pin-jump]');if(b)jumpToPinned(b.dataset.pinJump);});
     const selectionToolbar=document.createElement('div');selectionToolbar.id='chat-selection-toolbar';selectionToolbar.className='chat-selection-toolbar hidden';messagesEl?.parentElement?.insertBefore(selectionToolbar,messagesEl);selectionToolbar.addEventListener('click',e=>{if(e.target.closest('[data-selection-clear]')){selectedMessageIds.clear();renderSelectionToolbar();renderMessages();}if(e.target.closest('[data-selection-delete]'))bulkDeleteSelected();});
     messagesEl?.addEventListener('click',e=>{
+      const speed=e.target.closest('[data-audio-speed]');if(speed){const audio=speed.closest('.chat-audio-player')?.querySelector('audio');if(audio){const rates=[1,1.5,2];const next=(Number(speed.dataset.speedIndex||0)+1)%rates.length;speed.dataset.speedIndex=String(next);audio.playbackRate=rates[next];speed.textContent=rates[next]+'×';}return;}
       const select=e.target.closest('[data-select-message]');if(select){const id=select.dataset.selectMessage;selectedMessageIds.has(id)?selectedMessageIds.delete(id):selectedMessageIds.add(id);renderSelectionToolbar();renderMessages();return;}
       const forward=e.target.closest('[data-forward]');if(forward){forwardMessage(forward.dataset.forward);return;}
       const bookmark=e.target.closest('[data-bookmark]');if(bookmark){toggleBookmark(bookmark.dataset.bookmark);return;}
