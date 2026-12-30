@@ -7,6 +7,8 @@
   const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fallback='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#39265b"/><circle cx="40" cy="30" r="13" fill="#d9c5ff"/><path d="M14 76c2-18 12-27 26-27s24 9 26 27" fill="#d9c5ff"/></svg>');
   let user=null,stories=[],activeStory=null;
+  const mutedStoryIds=()=>{try{return new Set(JSON.parse(localStorage.getItem('pvt-muted-stories:'+user.id)||'[]'));}catch{return new Set();}};
+  function saveMutedStoryIds(ids){localStorage.setItem('pvt-muted-stories:'+user.id,JSON.stringify([...ids]));}
   const notice=message=>{const el=$('social-notice');if(!el)return;el.textContent=message;el.classList.remove('hidden','error');clearTimeout(notice.timer);notice.timer=setTimeout(()=>el.classList.add('hidden'),4000);};
   const showModal=id=>$(id)?.classList.remove('hidden');
   const hideModal=id=>$(id)?.classList.add('hidden');
@@ -34,7 +36,8 @@
     if(!user){rail.innerHTML='<p class="pvt-feed-loading">Sign in to see stories.</p>';return;}
     const {data,error}=await client.from('social_stories').select('id,user_id,media_path,media_type,caption,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(30);
     if(error){rail.innerHTML='<p class="pvt-feed-loading">Stories could not be loaded. Check your connection and try again.</p>';return;}
-    stories=data||[];
+    const muted=mutedStoryIds();
+    stories=(data||[]).filter(story=>story.user_id===user.id||!muted.has(story.user_id));
     const ids=[...new Set(stories.map(s=>s.user_id))];
     const {data:profiles}=ids.length?await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids):{data:[]};
     const map=new Map((profiles||[]).map(p=>[p.user_id,p]));
@@ -76,6 +79,9 @@
       if(replyForm)replyForm.classList.toggle('hidden',story.user_id===user.id);
       statusMessage('feed-story-reply-status','');
       await loadStoryReplies();
+      const muteButton=$('feed-story-mute-toggle');
+      if(muteButton){const muted=mutedStoryIds().has(story.user_id);muteButton.classList.toggle('hidden',story.user_id===user.id);muteButton.textContent=muted?'Unmute stories':'Mute stories';}
+      await loadStoryViewers();
       const {error:viewError}=await client.from('social_story_views').insert({story_id:id,viewer_id:user.id});
       if(viewError&&viewError.code!=='23505')console.warn('Story view could not be saved:',viewError.message);
     }catch(error){notice(error.message||'Story open nahi ho saki.');}
@@ -93,6 +99,34 @@
     const map=new Map((profiles||[]).map(profile=>[profile.user_id,profile]));
     list.innerHTML=rows.map(row=>{const profile=map.get(row.sender_id)||{};const own=row.sender_id===user.id;return '<article class="pvt-story-reply '+(own?'is-mine':'')+'"><strong>'+safe(own?'You':profile.display_name||profile.username||'Pvt App member')+'</strong><p>'+safe(row.body)+'</p><time>'+safe(relativeTime(row.created_at))+'</time></article>';}).join('');
     list.scrollTop=list.scrollHeight;
+  }
+  async function loadStoryViewers(){
+    const box=$('feed-story-viewers');if(!box||!activeStory||activeStory.user_id!==user.id){box?.classList.add('hidden');return;}
+    box.classList.remove('hidden');box.innerHTML='<p class="pvt-feed-loading">Loading viewers…</p>';
+    const {data,error}=await client.from('social_story_views').select('viewer_id,created_at').eq('story_id',activeStory.id).order('created_at',{ascending:false}).limit(100);
+    if(error){box.innerHTML='<p class="pvt-feed-loading">Viewer list unavailable.</p>';return;}
+    const ids=[...new Set((data||[]).map(row=>row.viewer_id).filter(id=>id!==user.id))];
+    if(!ids.length){box.innerHTML='<p class="pvt-feed-loading">No viewers yet.</p>';return;}
+    const {data:people}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
+    const map=new Map((people||[]).map(person=>[person.user_id,person]));
+    box.innerHTML=ids.map(id=>{const p=map.get(id)||{};return '<article class="pvt-close-friend-row"><img src="'+safe(p.avatar_url||fallback)+'" alt=""><span><strong>'+safe(p.display_name||'Pvt App member')+'</strong><small>@'+safe(p.username||'member')+'</small></span></article>';}).join('');
+  }
+  async function openMutedStories(){
+    const list=$('feed-muted-stories-list');if(!list||!user)return;
+    const ids=[...mutedStoryIds()];list.innerHTML='<p class="pvt-feed-loading">Loading…</p>';
+    if(!ids.length){list.innerHTML='<p class="pvt-feed-loading">You have not muted any stories.</p>';return;}
+    const {data,error}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
+    if(error){list.innerHTML='<p class="pvt-feed-loading">Muted list unavailable.</p>';return;}
+    list.innerHTML=(data||[]).map(p=>'<article class="pvt-close-friend-row"><img src="'+safe(p.avatar_url||fallback)+'" alt=""><span><strong>'+safe(p.display_name||'Pvt App member')+'</strong><small>@'+safe(p.username||'member')+'</small></span><button type="button" class="social-action secondary" data-story-unmute="'+safe(p.user_id)+'">Unmute</button></article>').join('')||'<p class="pvt-feed-loading">No muted accounts.</p>';
+  }
+  function toggleStoryMute(){
+    if(!activeStory||activeStory.user_id===user.id)return;
+    const ids=mutedStoryIds(),isMuted=ids.has(activeStory.user_id);
+    if(isMuted)ids.delete(activeStory.user_id);else ids.add(activeStory.user_id);
+    saveMutedStoryIds(ids);
+    notice(isMuted?'Stories unmuted.':'Stories muted.');
+    if(!isMuted){$('feed-story-viewer')?.classList.add('hidden');activeStory=null;}
+    loadStories();openMutedStories();
   }
   async function sendStoryReply(event){
     event.preventDefault();if(!activeStory||!user)return;
@@ -170,7 +204,12 @@
     $('feed-story-close')?.addEventListener('click',()=>hideModal('feed-story-modal'));
     $('feed-story-viewer-close')?.addEventListener('click',()=>{$('feed-story-viewer')?.classList.add('hidden');$('feed-story-viewer-content').innerHTML='';activeStory=null;});
     $('feed-story-form')?.addEventListener('submit',createStory);
+    $('feed-manage-muted-stories')?.addEventListener('click',()=>{showModal('feed-muted-stories-modal');openMutedStories();});
+    $('feed-muted-stories-close')?.addEventListener('click',()=>hideModal('feed-muted-stories-modal'));
+    $('feed-story-mute-toggle')?.addEventListener('click',toggleStoryMute);
+    $('feed-muted-stories-list')?.addEventListener('click',event=>{const button=event.target.closest('[data-story-unmute]');if(!button)return;const ids=mutedStoryIds();ids.delete(button.dataset.storyUnmute);saveMutedStoryIds(ids);openMutedStories();loadStories();notice('Stories unmuted.');});
     $('feed-story-reply-form')?.addEventListener('submit',sendStoryReply);
+    $('feed-story-viewer')?.addEventListener('click',e=>{const button=e.target.closest('[data-story-reaction]');if(button)reactToStory(button.dataset.storyReaction);});
     $('feed-story-viewer')?.addEventListener('click',e=>{const button=e.target.closest('[data-story-reaction]');if(button)reactToStory(button.dataset.storyReaction);});
     document.addEventListener('click',e=>{
       const story=e.target.closest('[data-open-story]');if(story)openStory(story.dataset.openStory);
