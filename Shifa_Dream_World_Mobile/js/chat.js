@@ -267,10 +267,15 @@
     const profileMap=new Map(profiles.map(p=>[p.user_id,p]));
     roomList=await Promise.all(valid.map(async row=>{
       const isGroup=row.chat_rooms.room_type==='group';
+      let unreadQuery=client.from('chat_messages').select('id',{count:'exact',head:true})
+        .eq('room_id',row.room_id).neq('sender_id',user.id).is('deleted_at',null)
+        .gt('created_at',row.last_read_at||row.chat_rooms.created_at)
+        .or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
+      if(row.hidden_before)unreadQuery=unreadQuery.gt('created_at',row.hidden_before);
       const [countResult,messageResult,unreadResult]=await Promise.all([
         isGroup?client.from('room_members').select('*',{count:'exact',head:true}).eq('room_id',row.room_id):Promise.resolve({count:2}),
         client.from('chat_messages').select('body,caption,created_at,deleted_at,expires_at,encryption_version').eq('room_id',row.room_id).is('thread_id',null).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle(),
-        client.from('chat_messages').select('id',{count:'exact',head:true}).eq('room_id',row.room_id).neq('sender_id',user.id).is('deleted_at',null).gte('created_at',row.last_read_at||row.chat_rooms.created_at)
+        unreadQuery
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
