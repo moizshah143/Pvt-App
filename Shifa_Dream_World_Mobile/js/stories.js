@@ -57,7 +57,7 @@
     if(!stories.length){out.innerHTML='<p class="story-empty">No active stories yet. Share the first one.</p>';await loadReplies(accountId,revision);return;}
     const ids=[...new Set(stories.map(s=>s.user_id))];
     const {data:profiles}=await client.from('profiles').select('user_id,display_name,username').in('user_id',ids);
-    if(revision!==loadRevision||!user)return;
+    if(revision!==loadRevision||user?.id!==accountId)return;
     const map=new Map((profiles||[]).map(p=>[p.user_id,p]));
     out.innerHTML=stories.map(story=>{
       const p=map.get(story.user_id),own=story.user_id===user.id;
