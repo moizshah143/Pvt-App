@@ -24,7 +24,10 @@
     if(name==='friends') loadFriends();
   }
   async function loadProfile(){
-    const {data,error}=await client.from('profiles').select('user_id,display_name,username,bio,avatar_url,is_private').eq('user_id',user.id).single();
+    const accountId=user?.id;
+    if(!accountId)return;
+    const {data,error}=await client.from('profiles').select('user_id,display_name,username,bio,avatar_url,is_private').eq('user_id',accountId).single();
+    if(user?.id!==accountId)return;
     if(error) throw error; profile=data;
     const form=$('social-profile-form');
     form.elements.display_name.value=profile.display_name||'';
@@ -34,7 +37,8 @@
     $('social-avatar-preview').src=profile.avatar_url||fallbackAvatar;
     $('social-display-name').textContent=profile.display_name||'Your profile';
     $('social-username-label').textContent='@'+(profile.username||'username');
-    const {count}=await client.from('friendships').select('*',{count:'exact',head:true}).or('user_low.eq.'+user.id+',user_high.eq.'+user.id);
+    const {count}=await client.from('friendships').select('*',{count:'exact',head:true}).or('user_low.eq.'+accountId+',user_high.eq.'+accountId);
+    if(user?.id!==accountId)return;
     $('social-friends-count').textContent=(count||0)+' friends';
   }
   async function saveProfile(event){
@@ -100,17 +104,21 @@
     catch(error){notice(error.message,true);}
   }
   async function loadRequests(){
+    const accountId=user?.id;
+    if(!accountId)return;
     const out=$('social-request-list');
     try{
-      const {data,error}=await client.from('friend_requests').select('id,sender_id,receiver_id,status,created_at').eq('receiver_id',user.id).eq('status','pending').order('created_at',{ascending:false});
+      const {data,error}=await client.from('friend_requests').select('id,sender_id,receiver_id,status,created_at').eq('receiver_id',accountId).eq('status','pending').order('created_at',{ascending:false});
+      if(user?.id!==accountId)return;
       if(error)throw error;
       $('social-request-badge').textContent=(data||[]).length;
       if(!data?.length){out.innerHTML='<p class="social-empty">No pending requests. Jab koi request bhejega yahan nazar aayegi.</p>';return;}
       const ids=data.map(r=>r.sender_id);
       const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
+      if(user?.id!==accountId)return;
       if(profileError)throw profileError;
       out.innerHTML=data.map(r=>{const p=people.find(x=>x.user_id===r.sender_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-accept="'+safe(r.id)+'">Accept</button><button class="social-action danger" data-reject="'+safe(r.id)+'">Decline</button></article>';}).join('');
-    }catch(error){out.innerHTML='<p class="social-empty">Requests load nahi huin: '+safe(error.message)+'</p>';}
+    }catch(error){if(user?.id===accountId)out.innerHTML='<p class="social-empty">Requests load nahi huin: '+safe(error.message)+'</p>';}
   }
   async function loadFriends(){
     const out=$('social-friends-list');
