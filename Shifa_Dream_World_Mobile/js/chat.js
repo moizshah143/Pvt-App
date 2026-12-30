@@ -1865,7 +1865,10 @@
           notify('Account created successfully.');
         }else if(Array.isArray(data.user?.identities)&&data.user.identities.length===0){
           pendingConfirmationEmail='';
-          setAuthFeedback('If this email already has an account, choose Sign in. If it is a new account, check Inbox and Spam for the confirmation email.',false,false);
+          setAuthMode('signin');
+          const signInEmail=$('chat-signin-form')?.elements.email;
+          if(signInEmail)signInEmail.value=email;
+          setAuthFeedback('An account with this email already exists. Sign in with your password, or use “Forgot password?” if you need to reset it.',true,false);
         }else{
           pendingConfirmationEmail=email;
           setAuthFeedback('Account request received. Open the confirmation email, then return here and sign in. Check Spam/Junk too.',false,true);
