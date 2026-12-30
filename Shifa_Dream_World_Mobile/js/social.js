@@ -41,7 +41,7 @@
     const display_name=form.elements.display_name.value.trim();
     const username=form.elements.username.value.trim().toLowerCase();
     const bio=form.elements.bio.value.trim();
-    if(!/^[a-z0-9_]{3,24}$/.test(username)){notice('Username 3–24 characters ka ho: letters, numbers ya underscore.',true);return;}
+    if(!/^[a-z0-9_]{3,64}$/.test(username)){notice('Username 3–64 characters ka ho: letters, numbers ya underscore.',true);return;}
     if(!display_name){notice('Display name likho.',true);return;}
     const button=form.querySelector('button[type=submit]');button.disabled=true;
     try{
