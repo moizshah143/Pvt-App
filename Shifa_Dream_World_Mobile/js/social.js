@@ -219,6 +219,7 @@
     const modal=$('social-follow-list-modal'),out=$('social-follow-list'),heading=$('social-follow-list-title');
     if(!modal||!out)return;
     const following=type==='following';
+    modal.dataset.followListType=following?'following':'followers';
     heading.textContent=following?'Following':'Followers';
     out.innerHTML='<p class="pvt-feed-loading">Loading…</p>';
     modal.classList.remove('hidden');
@@ -239,7 +240,7 @@
       return;
     }
     await sendDMRequest(id);
-    await loadFollowList('following');
+    await loadFollowList($('social-follow-list-modal')?.dataset.followListType||'following');
   }
   async function followUser(id){try{const {error}=await client.from('social_follows').insert({follower_id:user.id,following_id:id});if(error)throw error;notice('Following!');await searchUsers();await loadProfile();}catch(error){notice(error.message||'Follow nahi ho saka.',true);}}
   async function unfollowUser(id){if(!confirm('Unfollow this account?'))return;try{const {error}=await client.from('social_follows').delete().eq('follower_id',user.id).eq('following_id',id);if(error)throw error;notice('Unfollowed.');await searchUsers();await loadProfile();}catch(error){notice(error.message||'Unfollow nahi ho saka.',true);}}
