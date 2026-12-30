@@ -8,9 +8,9 @@ Production Vercel deployment: not changed by this audit.
 
 ## Executive summary
 
-The live Supabase project is healthy, and the database contains 86 applied migrations. The reviewed repair branch contains 57 active migration files: 54 filename version prefixes match the live migration ledger exactly. The remaining three files have migration names that are already present in the live ledger under different version prefixes; read-only schema checks also confirm their resulting objects exist. They are therefore version-prefix mismatches, not unapplied schema changes. The branch is not a complete fresh-database bootstrap: 32 applied ledger versions do not have exact version-prefix matches in its active migration folder.
+The live Supabase project is healthy, and the database contains 86 applied migrations. The reviewed repair branch contains 57 active migration files, and all 57 filename version prefixes now match entries in the 86-entry live migration ledger exactly. The three previously mismatched filenames were aligned to their already-applied ledger versions without changing SQL contents or the production database. The branch is not a complete fresh-database bootstrap: 29 applied ledger versions do not have matching files in its active migration folder.
 
-The default `main` branch still contains a duplicate migration timestamp. The `fix/full-repo-audit` branch resolves that duplicate by moving superseded scripts to `supabase/legacy-migrations/` and aligning the active migration filenames. Do not replay or reset migration history. Before renaming any migration file, reconcile all active and legacy files against the complete live ledger and preserve a mapping of original filename, applied version, migration name, and file checksum.
+The default `main` branch still contains a duplicate migration timestamp. The `fix/full-repo-audit` branch resolves that duplicate by moving superseded scripts to `supabase/legacy-migrations/` and aligning the active migration filenames. Do not replay or reset migration history. The three version-prefix corrections on this branch were completed only after matching each migration name to the live ledger, verifying the resulting schema objects, and confirming the SQL contents were unchanged. The remaining 29 historical migration files still need a reproducible source/history recovery plan.
 
 ## Branch and release status
 
@@ -25,17 +25,17 @@ The default `main` branch still contains a duplicate migration timestamp. The `f
 Live Supabase migration ledger:
 - 86 applied versions.
 - 57 active SQL migration files on `fix/full-repo-audit`.
-- 54 active file version prefixes match applied ledger versions exactly.
-- Three remaining migration files have names already present in the live ledger, but their filename prefixes differ from the applied versions:
-  - `private_story_replies`: live ledger version `20261230105029`; branch filename prefix `20261230150000`.
-  - `allow_longer_usernames_up_to_64_chars`: live ledger version `20261230114839`; branch filename prefix `20261230170000`.
-  - `support_search_for_long_usernames`: live ledger version `20261230114909`; branch filename prefix `20261230170500`.
-- Read-only schema checks confirmed `public.social_story_replies`, `private.can_view_social_story(uuid)`, the 3–64 character username constraint, `public.get_social_profile_preview(text)`, and `public.search_social_profiles(text)` exist in production. Do not apply these three SQL files again.
-- 32 applied ledger versions do not have exact filename-prefix matches in the active migration folder. This count is a filename/version reconciliation result, not proof that 32 database features are missing.
+- All 57 active migration file version prefixes now match the live ledger exactly; no extra active migration versions remain.
+- Three previously mismatched filenames were corrected to the applied ledger versions, with SQL contents verified byte-for-byte unchanged:
+  - `20261230105029_private_story_replies.sql`
+  - `20261230114839_allow_longer_usernames_up_to_64_chars.sql`
+  - `20261230114909_support_search_for_long_usernames.sql`
+- Read-only schema checks confirmed `public.social_story_replies`, `private.can_view_social_story(uuid)`, the 3–64 character username constraint, `public.get_social_profile_preview(text)`, and `public.search_social_profiles(text)` exist in production.
+- 29 applied ledger versions still have no matching active migration file in this branch. These include the initial chat/social schema migrations and several foundational chat migrations. The missing-file count is a repository history/reproducibility gap, not evidence that those features are absent from production.
 
 The default `main` branch has two files with the same version prefix `20261229000200`. The repair branch fixes this collision and moves seven superseded scripts into `supabase/legacy-migrations/`. This improves ordering, but does not resolve the 32 missing historical migration files. The repository is therefore not a complete reproducible database bootstrap.
 
-**Do not run `supabase db reset` from this repository.** Do not replay the three version-mismatched migrations: their corresponding schema changes are already present in production. Reconcile their filenames to the recorded live versions only after checking the full migration map and preserving the original SQL.
+**Do not run `supabase db reset` from this repository.** The three version-mismatched migrations have been renamed to their already-applied live ledger versions without changing SQL; do not replay them. The remaining 29 missing historical migration files must be recovered or documented before this repository can be treated as a reproducible fresh-database bootstrap.
 
 ## Supabase security review
 
@@ -80,7 +80,7 @@ Do not describe the app as fully QA-approved based on static checks or this audi
 ## Recommended next sequence
 
 1. Keep production deployment unchanged.
-2. Reconcile all migration filenames against the 86-entry live ledger, including the three already-applied migrations whose branch filename prefixes differ.
+2. Recover or formally document the 29 missing historical migration files so a fresh database can be bootstrapped reproducibly.
 3. Remove the excluded feed/reels/posts scope from the repair branch before considering a merge.
 4. Review the 42 authenticated-callable `SECURITY DEFINER` RPC warnings individually; do not silence them blindly.
 5. Enable leaked-password protection in Supabase Auth settings.
