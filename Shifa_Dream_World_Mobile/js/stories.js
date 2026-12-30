@@ -71,7 +71,8 @@
     if(busy)return;
     const input=$('story-file-input'),file=input?.files?.[0];
     if(!file)return;
-    if(!user){status('Sign in before sharing a story.',true);input.value='';return;}
+    const accountId=user?.id;
+    if(!accountId){status('Sign in before sharing a story.',true);input.value='';return;}
     const imageTypes=['image/jpeg','image/png','image/webp','image/gif'];
     const videoTypes=['video/mp4','video/webm'];
     if(!imageTypes.includes(file.type)&&!videoTypes.includes(file.type)){status('Choose a JPG, PNG, WEBP, GIF, MP4 or WEBM file.',true);input.value='';return;}
@@ -80,16 +81,18 @@
     const button=$('story-add-button');if(button)button.disabled=true;
     status('Uploading your story…');
     const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm'})[file.type];
-    const path=user.id+'/'+crypto.randomUUID()+'.'+ext;
+    const path=accountId+'/'+crypto.randomUUID()+'.'+ext;
     let uploaded=false;
     try{
       const {error:uploadError}=await client.storage.from('social-media').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError)throw uploadError;
       uploaded=true;
+      if(user?.id!==accountId)throw new Error('Account changed during upload. Please try again.');
       const caption=$('story-caption-input')?.value.trim()||'';
       const audience=$('story-audience')?.value||'friends';
-      const {error}=await client.from('social_stories').insert({user_id:user.id,media_path:path,media_type:file.type.startsWith('video/')?'video':'image',caption,audience});
+      const {error}=await client.from('social_stories').insert({user_id:accountId,media_path:path,media_type:file.type.startsWith('video/')?'video':'image',caption,audience});
       if(error)throw error;
+      if(user?.id!==accountId)return;
       if($('story-caption-input'))$('story-caption-input').value='';
       status('Story shared. It will expire automatically after 24 hours.');
       await loadStories();
@@ -102,10 +105,12 @@
   }
   async function openStory(story) {
     if(!story||!user)return;
+    const accountId=user.id;
     activeStory=story;
     const viewer=$('story-viewer');
-    const owner=story.user_id===user.id;
+    const owner=story.user_id===accountId;
     const {data,error}=await client.storage.from('social-media').createSignedUrl(story.media_path,600);
+    if(user?.id!==accountId||activeStory?.id!==story.id)return;
     if(error){status('Story media could not be opened.',true);return;}
     $('story-owner').textContent=owner?'Your story':'Private story';
     $('story-caption').textContent=story.caption||'';
@@ -129,29 +134,37 @@
   }
   async function sendReply(event) {
     event.preventDefault();
-    if(!activeStory||!user||activeStory.user_id===user.id)return;
+    const accountId=user?.id;
+    if(!activeStory||!accountId||activeStory.user_id===accountId)return;
+    const storyId=activeStory.id;
     const input=$('story-reply-input'),body=input.value.trim();
     if(!body||body.length>500)return;
     const button=$('story-reply-send');button.disabled=true;
-    const {error}=await client.from('social_story_replies').insert({story_id:activeStory.id,sender_id:user.id,body});
+    const {error}=await client.from('social_story_replies').insert({story_id:storyId,sender_id:accountId,body});
+    if(user?.id!==accountId)return;
     if(error)status(error.message||'Reply could not be sent.',true);
     else{input.value='';status('Reply sent privately to the story owner.');}
     button.disabled=false;
   }
   async function reactToStory(reaction) {
-    if(!activeStory||!user)return;
-    const {error:removeError}=await client.from('social_story_reactions').delete().eq('story_id',activeStory.id).eq('user_id',user.id);
+    const accountId=user?.id,storyId=activeStory?.id;
+    if(!storyId||!accountId)return;
+    const {error:removeError}=await client.from('social_story_reactions').delete().eq('story_id',storyId).eq('user_id',accountId);
+    if(user?.id!==accountId||activeStory?.id!==storyId)return;
     if(removeError){status(removeError.message,true);return;}
-    const {error}=await client.from('social_story_reactions').insert({story_id:activeStory.id,user_id:user.id,reaction});
+    const {error}=await client.from('social_story_reactions').insert({story_id:storyId,user_id:accountId,reaction});
+    if(user?.id!==accountId||activeStory?.id!==storyId)return;
     if(error)status(error.message||'Reaction could not be sent.',true);
     else status('Reaction sent.');
   }
   async function deleteStory() {
-    if(!activeStory||activeStory.user_id!==user?.id)return;
+    const accountId=user?.id;
+    if(!activeStory||activeStory.user_id!==accountId)return;
     if(!window.confirm('Delete this story?'))return;
     const story=activeStory;
     const {error}=await client.from('social_stories').delete().eq('id',story.id).eq('user_id',user.id);
-    if(error){status(error.message||'Story could not be deleted.',true);return;}
+    if(error){if(user?.id===accountId)status(error.message||'Story could not be deleted.',true);return;}
+    if(user?.id!==accountId)return;
     await client.storage.from('social-media').remove([story.media_path]);
     closeViewer();status('Story deleted.');await loadStories();
   }
@@ -176,7 +189,9 @@
     });
     $('story-viewer')?.addEventListener('click',event=>{if(event.target.id==='story-viewer')closeViewer();});
     client.auth.onAuthStateChange((_event,session)=>{
-      user=session?.user||null;
+      const nextUser=session?.user||null;
+      if(user?.id!==nextUser?.id)closeViewer();
+      user=nextUser;
       window.setTimeout(loadStories,0);
     });
     client.auth.getSession().then(({data,error})=>{
