@@ -231,14 +231,25 @@
     }catch(error){out.innerHTML='<p class="social-empty">List load nahi ho saki: '+safe(error.message||'Please try again.')+'</p>';}
   }
   async function openFollowListMessage(id,name){
-    const {data:friendRows,error}=await client.from('friendships').select('user_low,user_high').or('user_low.eq.'+user.id+',user_high.eq.'+user.id);
-    if(error){notice(error.message||'Connection check nahi ho saka.',true);return;}
-    const isFriend=(friendRows||[]).some(row=>(row.user_low===user.id&&row.user_high===id)||(row.user_high===user.id&&row.user_low===id));
+    const low=user.id<id?user.id:id,high=user.id<id?id:user.id;
+    const [friendResult,roomResult,requestResult]=await Promise.all([
+      client.from('friendships').select('user_low,user_high').or('user_low.eq.'+user.id+',user_high.eq.'+user.id),
+      client.from('chat_rooms').select('id').eq('room_type','direct').eq('direct_user_low',low).eq('direct_user_high',high).maybeSingle(),
+      client.from('chat_message_requests').select('id').eq('sender_id',user.id).eq('recipient_id',id).eq('status','pending').maybeSingle()
+    ]);
+    if(friendResult.error||roomResult.error||requestResult.error){notice(friendResult.error?.message||roomResult.error?.message||requestResult.error?.message||'Connection check nahi ho saka.',true);return;}
+    const isFriend=(friendResult.data||[]).some(row=>(row.user_low===user.id&&row.user_high===id)||(row.user_high===user.id&&row.user_low===id));
+    if(roomResult.data?.id){
+      $('social-follow-list-modal')?.classList.add('hidden');
+      window.dispatchEvent(new CustomEvent('pvt:open-room',{detail:{roomId:roomResult.data.id}}));
+      return;
+    }
     if(isFriend){
       $('social-follow-list-modal')?.classList.add('hidden');
       window.dispatchEvent(new CustomEvent('pvt:open-friend-chat',{detail:{userId:id,name:name||'Friend'}}));
       return;
     }
+    if(requestResult.data){notice('Message request pehle se pending hai.');return;}
     await sendDMRequest(id);
     await loadFollowList($('social-follow-list-modal')?.dataset.followListType||'following');
   }
