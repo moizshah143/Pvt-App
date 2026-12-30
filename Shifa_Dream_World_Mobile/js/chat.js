@@ -26,6 +26,7 @@
   let roomBookmarks = [];
   let roomPins = [];
   let roomMessageViews = [];
+  let roomMessageReceipts = [];
   let messageExpiryTimer = null;
   let realtimeRefreshTimer = null;
   let viewOnceNextImage = false;
@@ -1108,7 +1109,8 @@
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
       const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body&&msg.encryption_version!==1?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
-      const receipt=mine&&activeRoom.roomType!=='group'&&privacySettings?.read_receipts_enabled!==false&&activeRoom.peerReadReceiptsAllowed!==false?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReceiptAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
+      const peerReceipt=mine&&activeRoom.roomType==='direct'&&activeRoom.peerId?roomMessageReceipts.find(item=>item.message_id===msg.id&&item.user_id===activeRoom.peerId):null;
+      const receipt=mine&&activeRoom.roomType==='direct'?'<span class="chat-receipt '+(peerReceipt?.read_at?'is-read':'')+'" title="'+(peerReceipt?.read_at?'Read':peerReceipt?.delivered_at?'Delivered':'Sent')+'">'+(peerReceipt?.read_at?'✓✓':peerReceipt?.delivered_at?'✓✓':'✓')+'</span>':mine&&activeRoom.roomType==='group'&&privacySettings?.read_receipts_enabled!==false&&activeRoom.peerReadReceiptsAllowed!==false?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReceiptAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.encryption_version!==1&&now-new Date(msg.created_at).getTime()<=15*60*1000?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message" title="Edit (15 min)"><i class="fa-solid fa-pen"></i></button>':'';
       const copyButton=!msg.deleted_at&&(msg.displayBody||msg.body)?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
       const undoButton=mine&&!msg.deleted_at&&now-new Date(msg.created_at).getTime()<=10*1000?'<button class="chat-unsend-message" data-unsend="'+safe(msg.id)+'" aria-label="Undo send" title="Undo send"><i class="fa-solid fa-rotate-left"></i></button>':'';
@@ -1159,6 +1161,8 @@
     if(pinError){console.warn('Room pins:',pinError.message);roomPins=[];}else roomPins=pins||[];
     const {data:viewRows,error:viewError}=await client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',activeRoom.id).eq('user_id',user.id);
     if(viewError){console.warn('View-once receipts:',viewError.message);roomMessageViews=[];}else roomMessageViews=viewRows||[];
+    const {data:receiptRows,error:receiptError}=await client.from('chat_message_receipts').select('message_id,user_id,delivered_at,read_at').eq('room_id',activeRoom.id);
+    if(receiptError){console.warn('Message delivery receipts:',receiptError.message);roomMessageReceipts=[];}else roomMessageReceipts=receiptRows||[];
     if(activeRoom.roomType==='group') await loadGroupBoard();
     senderProfiles=new Map();
     if(activeRoom.roomType==='group'){
@@ -1194,6 +1198,7 @@
         if(activeRoom?.roomType==='group')await loadGroupDetails();
         await loadRooms();
       })
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_receipts',filter:'room_id=eq.'+roomId},scheduleRealtimeMessageRefresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions',filter:'room_id=eq.'+roomId},scheduleRealtimeMessageRefresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_attachments',filter:'room_id=eq.'+roomId},scheduleRealtimeMessageRefresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_room_pins',filter:'room_id=eq.'+roomId},scheduleRealtimeMessageRefresh)
