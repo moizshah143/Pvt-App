@@ -325,6 +325,30 @@
         </section>
 
         <section id="social-workspace" class="hidden space-y-4">
+          <section class="story-panel" aria-labelledby="story-panel-title">
+            <div class="story-panel-head">
+              <div><p class="social-kicker">PRIVATE MOMENTS</p><h3 id="story-panel-title" class="social-section-title">Stories</h3><p class="social-muted text-xs">Photos and short videos disappear after 24 hours.</p></div>
+              <button id="story-add-button" type="button" class="story-add-button"><i class="fa-solid fa-plus"></i> Add story</button>
+            </div>
+            <div class="story-compose-row">
+              <input id="story-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" hidden>
+              <input id="story-caption-input" type="text" maxlength="300" placeholder="Add a caption (optional)" aria-label="Story caption">
+              <select id="story-audience" aria-label="Story audience"><option value="friends" selected>Friends</option><option value="close_friends">Close friends</option><option value="everyone">Everyone</option></select>
+            </div>
+            <div id="story-list" class="story-strip" aria-live="polite"><p class="story-empty">Sign in to see private stories.</p></div>
+            <p id="story-status" class="story-status" role="status" aria-live="polite"></p>
+            <div class="story-replies-panel"><div class="story-replies-heading"><strong>Replies to your stories</strong><span>Private</span></div><div id="story-replies-list" class="story-replies-list"><p class="story-empty">Your story replies will appear here.</p></div></div>
+          </section>
+          <div id="story-viewer" class="story-viewer hidden" role="dialog" aria-modal="true" aria-labelledby="story-owner">
+            <div class="story-viewer-card">
+              <header class="story-viewer-head"><strong id="story-owner">Private story</strong><button id="story-close" type="button" aria-label="Close story"><i class="fa-solid fa-xmark"></i></button></header>
+              <div class="story-media-stage"><img id="story-image" class="hidden" alt="Story image"><video id="story-video" class="hidden" playsinline controls></video></div>
+              <p id="story-caption" class="story-viewer-caption"></p>
+              <div id="story-reactions" class="story-reactions" aria-label="React to story"><button type="button" data-story-reaction="❤️">❤️</button><button type="button" data-story-reaction="😍">😍</button><button type="button" data-story-reaction="😂">😂</button><button type="button" data-story-reaction="😮">😮</button><button type="button" data-story-reaction="👏">👏</button><button type="button" data-story-reaction="🔥">🔥</button></div>
+              <form id="story-reply-form" class="story-reply-form"><input id="story-reply-input" type="text" maxlength="500" required placeholder="Reply privately…"><button id="story-reply-send" type="submit" aria-label="Send story reply"><i class="fa-solid fa-paper-plane"></i></button></form>
+              <button id="story-delete" type="button" class="story-delete hidden">Delete story</button>
+            </div>
+          </div>
 
 
           <div class="social-tabs" role="tablist" aria-label="Friends sections">
@@ -364,7 +388,7 @@
             </div>
             <form id="social-profile-form" class="space-y-3">
               <label class="social-label">Display name<input name="display_name" required maxlength="40" placeholder="Your name"></label>
-              <label class="social-label">Username <span class="social-muted">(3–24 letters, numbers or _)</span><input name="username" required minlength="3" maxlength="64" pattern="[A-Za-z0-9_]{3,64}" placeholder="your_username"></label>
+              <label class="social-label">Username <span class="social-muted">(3–64 letters, numbers or _)</span><input name="username" required minlength="3" maxlength="64" pattern="[A-Za-z0-9_]{3,64}" placeholder="your_username"></label>
               <label class="social-label">Bio <span class="social-muted">(up to 160 characters)</span><textarea name="bio" rows="2" maxlength="160" placeholder="A little about you…"></textarea></label>
               <label class="social-label">Profile photo<input id="social-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
               <label class="social-toggle"><input name="is_private" type="checkbox" checked><span><strong>Private profile</strong><small>Only approved friends can see your profile details.</small></span></label>
@@ -446,6 +470,7 @@
   <script src="js/chat.js" defer></script>
   <script src="js/call.js" defer></script>
   <script src="js/social.js" defer></script>
+  <script src="js/stories.js" defer></script>
   <script src="js/admin.js" defer></script>
 </body>
 </html>
