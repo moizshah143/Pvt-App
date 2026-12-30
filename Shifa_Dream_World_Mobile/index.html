@@ -433,7 +433,7 @@
               <div class="pvt-profile-editor-head"><strong>Edit profile</strong><button id="social-edit-profile-close" type="button" class="chat-clear-btn" aria-label="Close profile editor"><i class="fa-solid fa-xmark"></i></button></div>
             <form id="social-profile-form" class="space-y-3">
               <label class="social-label">Display name<input name="display_name" required maxlength="40" placeholder="Your name"></label>
-              <label class="social-label">Username <span class="social-muted">(3–24 letters, numbers or _)</span><input name="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" placeholder="your_username"></label>
+              <label class="social-label">Username <span class="social-muted">(3–64 letters, numbers or _)</span><input name="username" type="text" required minlength="3" maxlength="64" pattern="[A-Za-z0-9_]{3,64}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your_username"></label>
               <label class="social-label">Bio <span class="social-muted">(up to 160 characters)</span><textarea name="bio" rows="2" maxlength="160" placeholder="A little about you…"></textarea></label>
               <label class="social-label">Profile photo<input id="social-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
               <label class="social-toggle"><input name="is_private" type="checkbox" checked><span><strong>Private profile</strong><small>Only approved friends can see your profile details.</small></span></label>
