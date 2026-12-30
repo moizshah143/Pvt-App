@@ -2398,3 +2398,17 @@ body:has(#chat-auth:not(.hidden)) #main-app { padding-bottom:0!important; }
 @media(prefers-reduced-motion:reduce) {
   #chat-auth .chat-input,#chat-auth .chat-primary-btn { transition:none!important; }
 }
+
+
+/* WhatsApp-style inbox organization */
+.chat-room-filters{display:flex;gap:7px;overflow-x:auto;padding:2px 0 7px;scrollbar-width:none}
+.chat-room-filters::-webkit-scrollbar{display:none}
+.chat-room-filters button{flex:0 0 auto;border:1px solid rgba(196,165,255,.2);border-radius:999px;padding:7px 13px;background:rgba(255,255,255,.035);color:#AAA2BD;font:600 11px 'DM Sans',sans-serif}
+.chat-room-filters button.active{background:rgba(139,92,246,.2);border-color:rgba(196,165,255,.5);color:#F5F1FF}
+.chat-inbox-item{display:flex;align-items:center;gap:5px;border-bottom:1px solid rgba(64,52,81,.45)}
+.chat-inbox-item .chat-inbox-row{flex:1;min-width:0;border-bottom:0}
+.chat-room-actions{display:flex;align-items:center;gap:1px;padding-right:4px}
+.chat-room-actions button{width:29px;height:34px;border:0;border-radius:9px;background:transparent;color:#AAA2BD;font-size:11px}
+.chat-room-actions button:active,.chat-room-actions button:hover{background:rgba(139,92,246,.14);color:#C4A5FF}
+.chat-room-indicator{font-size:10px;color:#C4A5FF;margin-left:3px}
+@media(min-width:600px){.chat-room-actions button{width:32px}}
