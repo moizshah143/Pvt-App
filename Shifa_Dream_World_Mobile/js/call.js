@@ -5,7 +5,7 @@
   const $=id=>document.getElementById(id);
   const client=window.supabase?.createClient?(window.pvtSupabaseClient||(window.pvtSupabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY))):null;
   const overlay=$('pvt-call-overlay');
-  let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null,activeIceServers=null;
+  let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null,activeIceServers=null,roomSetupSequence=0;
   let pendingOffer=null,pendingCandidates=[],callState='idle',peerName='Private contact';
   let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
   let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true,groupScreenStream=null,groupScreenTrack=null,groupScreenSharing=false,qualityTimer=null,groupQualityTimer=null;
@@ -35,34 +35,53 @@
     }
   }
   async function send(event,payload={}){
-    if(!channel||!channelReady)throw new Error('Call connection ready nahi hai.');
-    const state=await channelReady;if(state!=='SUBSCRIBED')throw new Error('Call signalling connect nahi hui.');
-    const result=await channel.send({type:'broadcast',event,payload:{...payload,sender_id:user.id,room_id:room.roomId}});
+    const targetChannel=channel,targetReady=channelReady,targetRoom=room;
+    if(!targetChannel||!targetReady||!targetRoom?.roomId)throw new Error('Call connection ready nahi hai.');
+    const state=await targetReady;
+    if(channel!==targetChannel||room?.roomId!==targetRoom.roomId)throw new Error('Call room change ho gaya. Dobara try karo.');
+    if(state!=='SUBSCRIBED')throw new Error('Call signalling connect nahi hui.');
+    const result=await targetChannel.send({type:'broadcast',event,payload:{...payload,sender_id:user.id,room_id:targetRoom.roomId}});
     if(result!=='ok'&&result?.status!=='ok')throw new Error('Call signal send nahi hua.');
   }
   async function setupRoom(next){
+    const setupId=++roomSetupSequence;
     if(room?.roomId===next.roomId)return;
-    if(callState!=='idle')await finishCall(false);
-    if(groupCallActive||groupCallId)await finishGroupCall(true);
-    if(channel){await client.removeChannel(channel);channel=null;channelReady=null;}
-    room=next;
-    const isGroup=room?.roomType==='group';
-    const allowedDirect=!!room?.roomId&&room.memberCount===2&&!isGroup;
-    const allowedGroup=!!room?.roomId&&isGroup&&room.memberCount>=2;
-    $('chat-call-btn')?.classList.toggle('hidden',!allowedDirect);
-    $('chat-video-call-btn')?.classList.toggle('hidden',!allowedDirect);
-    $('chat-group-video-call-btn')?.classList.toggle('hidden',!allowedGroup);
-    if(!allowedDirect&&!allowedGroup)return;
     try{
+      if(callState!=='idle')await finishCall(false);
+      if(setupId!==roomSetupSequence)return;
+      if(groupCallActive||groupCallId)await finishGroupCall(true);
+      if(setupId!==roomSetupSequence)return;
+      const previousChannel=channel;
+      channel=null;channelReady=null;
+      if(previousChannel)await client.removeChannel(previousChannel);
+      if(setupId!==roomSetupSequence)return;
+      room=next;
+      const targetRoomId=next?.roomId;
+      const isGroup=next?.roomType==='group';
+      const allowedDirect=!!targetRoomId&&next.memberCount===2&&!isGroup;
+      const allowedGroup=!!targetRoomId&&isGroup&&next.memberCount>=2;
+      $('chat-call-btn')?.classList.toggle('hidden',!allowedDirect);
+      $('chat-video-call-btn')?.classList.toggle('hidden',!allowedDirect);
+      $('chat-group-video-call-btn')?.classList.toggle('hidden',!allowedGroup);
+      if(!allowedDirect&&!allowedGroup)return;
       await getUser();
-      channel=client.channel('pvt-call:'+room.roomId,{config:{private:true,broadcast:{ack:true}}});
-      if(allowedDirect)events.forEach(event=>channel.on('broadcast',{event},({payload})=>handleSignal(event,payload||{})));
-      if(allowedGroup)groupEvents.forEach(event=>channel.on('broadcast',{event},({payload})=>handleGroupSignal(event,payload||{})));
-      channelReady=new Promise(resolve=>channel.subscribe(state=>{
+      if(setupId!==roomSetupSequence||room?.roomId!==targetRoomId)return;
+      const nextChannel=client.channel('pvt-call:'+targetRoomId,{config:{private:true,broadcast:{ack:true}}});
+      if(allowedDirect)events.forEach(event=>nextChannel.on('broadcast',{event},({payload})=>handleSignal(event,payload||{})));
+      if(allowedGroup)groupEvents.forEach(event=>nextChannel.on('broadcast',{event},({payload})=>handleGroupSignal(event,payload||{})));
+      const nextReady=new Promise(resolve=>nextChannel.subscribe(state=>{
         if(['SUBSCRIBED','CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state))resolve(state);
       }));
-      const state=await channelReady;if(state!=='SUBSCRIBED')console.warn('Call channel:',state);
-    }catch(error){console.warn('Call channel:',error.message);}
+      channel=nextChannel;channelReady=nextReady;
+      const state=await nextReady;
+      if(setupId!==roomSetupSequence||channel!==nextChannel||room?.roomId!==targetRoomId){
+        if(channel===nextChannel){channel=null;channelReady=null;await client.removeChannel(nextChannel);}
+        return;
+      }
+      if(state!=='SUBSCRIBED')console.warn('Call channel:',state);
+    }catch(error){
+      if(setupId===roomSetupSequence)console.warn('Call channel:',error.message);
+    }
   }
   async function getPeer(){
     const {data,error}=await client.from('room_members').select('user_id').eq('room_id',room.roomId).neq('user_id',user.id).limit(1);
