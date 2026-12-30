@@ -113,7 +113,7 @@
     const display_name=form.elements.display_name.value.trim();
     const username=form.elements.username.value.trim().toLowerCase();
     const bio=form.elements.bio.value.trim();
-    if(!/^[a-z0-9_]{3,24}$/.test(username)){notice('Username 3–24 characters ka ho: letters, numbers ya underscore.',true);return;}
+    if(!/^[a-z0-9_]{3,64}$/.test(username)){notice('Username 3–64 characters ka ho: letters, numbers ya underscore.',true);return;}
     if(!display_name){notice('Display name likho.',true);return;}
     const button=form.querySelector('button[type=submit]');button.disabled=true;
     try{
@@ -130,7 +130,7 @@
       const {error}=await client.from('profiles').update({display_name,username,bio,avatar_url,is_private:form.elements.is_private.checked,updated_at:new Date().toISOString()}).eq('user_id',user.id);
       if(error) throw error;
       $('social-avatar-file').value=''; await loadProfile(); $('social-profile-editor')?.classList.add('hidden'); notice('Profile save ho gayi!');
-    }catch(error){notice(error.message||'Profile save nahi ho saki.',true);}
+    }catch(error){notice(error.code==='23505'?'Yeh username pehle se kisi aur ka hai. Koi doosra choose karo.':error.message||'Profile save nahi ho saki.',true);}
     finally{button.disabled=false;}
   }
   async function searchUsers(){
