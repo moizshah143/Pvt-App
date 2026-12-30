@@ -40,7 +40,7 @@
       button.setAttribute('aria-pressed', selected ? 'true' : 'false');
       button.style.setProperty('view-transition-name', selected ? 'pvt-active-nav' : 'none');
     });
-    const titles = {home:'Updates',social:'Discover',calls:'Calls',chat:'Chats',profile:'Profile'};
+    const titles = {home:'Updates',social:'Friends',calls:'Calls',chat:'Chats',profile:'Settings'};
     const title = $('header-title');
     if (title) title.textContent = titles[tab] || 'Pvt App';
     document.documentElement.dataset.activeTab = tab;
