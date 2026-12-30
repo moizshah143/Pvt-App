@@ -1098,46 +1098,67 @@
     if(nextExpiry)messageExpiryTimer=window.setTimeout(()=>{if(activeRoom)fetchMessages().catch(error=>console.warn('Expiry refresh:',error.message));},Math.max(1000,nextExpiry-Date.now()+150));
   }
   async function fetchMessages() {
-    if(!activeRoom) return;
-    let query=client.from('chat_messages').select('*').eq('room_id',activeRoom.id);
-    query=activeThreadId?query.eq('thread_id',activeThreadId):query.is('thread_id',null);
-    if(activeRoom.hiddenBefore) query=query.gt('created_at',activeRoom.hiddenBefore);
+    const room=activeRoom;
+    if(!room) return;
+    const roomId=room.id;
+    const threadId=activeThreadId;
+    const hiddenBefore=room.hiddenBefore;
+    const roomType=room.roomType;
+    let query=client.from('chat_messages').select('*').eq('room_id',roomId);
+    query=threadId?query.eq('thread_id',threadId):query.is('thread_id',null);
+    if(hiddenBefore) query=query.gt('created_at',hiddenBefore);
     query=query.or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
-    roomMessages=data||[];
-    const roomId=activeRoom.id;
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    const messages=data||[];
     const {data:receiptRows,error:receiptError}=await client.from('chat_message_receipts')
       .select('message_id,user_id,delivered_at,read_at').eq('room_id',roomId);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    roomMessages=messages;
     if(receiptError){console.warn('Message receipts:',receiptError.message);roomReceipts=[];}
     else roomReceipts=receiptRows||[];
-    if(activeRoom?.id!==roomId)return;
     const {data:reactions,error:reactionError}=await client.from('chat_message_reactions')
-      .select('id,message_id,user_id,emoji').eq('room_id',activeRoom.id);
+      .select('id,message_id,user_id,emoji').eq('room_id',roomId);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(reactionError){console.warn('Message reactions:',reactionError.message);roomReactions=[];}
     else roomReactions=reactions||[];
     const {data:attachments,error:attachmentError}=await client.from('chat_message_attachments')
-      .select('id,message_id,user_id,file_path,file_name,file_size,mime_type').eq('room_id',activeRoom.id);
+      .select('id,message_id,user_id,file_path,file_name,file_size,mime_type').eq('room_id',roomId);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(attachmentError){console.warn('Chat attachments:',attachmentError.message);roomAttachments=[];}
     else roomAttachments=attachments||[];
-    const {data:bookmarks,error:bookmarkError}=await client.from('chat_message_bookmarks').select('id,message_id,user_id').eq('room_id',activeRoom.id).eq('user_id',user.id);
+    const {data:bookmarks,error:bookmarkError}=await client.from('chat_message_bookmarks').select('id,message_id,user_id').eq('room_id',roomId).eq('user_id',user.id);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(bookmarkError){console.warn('Message bookmarks:',bookmarkError.message);roomBookmarks=[];}else roomBookmarks=bookmarks||[];
-    const {data:pins,error:pinError}=await client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',activeRoom.id).order('created_at',{ascending:false});
+    const {data:pins,error:pinError}=await client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',roomId).order('created_at',{ascending:false});
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(pinError){console.warn('Room pins:',pinError.message);roomPins=[];}else roomPins=pins||[];
-    const {data:viewRows,error:viewError}=await client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',activeRoom.id).eq('user_id',user.id);
+    const {data:viewRows,error:viewError}=await client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',roomId).eq('user_id',user.id);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(viewError){console.warn('View-once receipts:',viewError.message);roomMessageViews=[];}else roomMessageViews=viewRows||[];
-    if(activeRoom.roomType==='group') await loadGroupBoard();
+    if(roomType==='group') await loadGroupBoard();
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     senderProfiles=new Map();
-    if(activeRoom.roomType==='group'){
+    if(roomType==='group'){
       const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
       if(senderIds.length){
         const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username').in('user_id',senderIds);
+        if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
         if(profileError) console.warn('Group sender profiles:',profileError.message);
         senderProfiles=new Map((people||[]).map(person=>[person.user_id,person]));
       }
     }
     await renderMessages();
-    await markRead();
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    await client.rpc('mark_private_chat_read',{p_room_id:roomId}).then(({error:readError})=>{
+      if(readError)console.warn('Read receipt:',readError.message);
+      else {
+        const current=roomList.find(item=>item.id===roomId);
+        if(current)current.unreadCount=0;
+        if(activeRoom?.id===roomId)renderRooms();
+      }
+    });
   }
   function scheduleRealtimeMessageRefresh() {
     if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);
@@ -1213,6 +1234,7 @@
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
+    const roomId=activeRoom.id;
     const retentionSeconds=activeRoom.messageRetentionSeconds||0;
     const retentionLabel=retentionSeconds===60?'1 minute':retentionSeconds===3600?'1 hour':retentionSeconds===86400?'1 day':retentionSeconds===604800?'7 days':'Off';
     const retentionButton=$('chat-retention-btn');
@@ -1236,12 +1258,18 @@
     if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo" loading="lazy" decoding="async">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
     setStatus('Connecting…');
     try{
-      await loadDraft(activeRoom.id);
+      await loadDraft(roomId);
+      if(activeRoom?.id!==roomId)return;
       await refreshRoomEncryption();
+      if(activeRoom?.id!==roomId)return;
       await fetchMessages();
+      if(activeRoom?.id!==roomId)return;
       await renderScheduledMessages();
+      if(activeRoom?.id!==roomId)return;
       await loadRoomReadState();
+      if(activeRoom?.id!==roomId)return;
       if(activeRoom.roomType==='group') await loadGroupDetails();
+      if(activeRoom?.id!==roomId)return;
       subscribeRoom();
       setStatus(activeRoom.roomType==='group'?'Group messages are private to members':'Messages are private to this room');
     }catch(error){setStatus('Could not load messages');notify(error.message,true);}
