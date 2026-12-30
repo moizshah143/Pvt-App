@@ -1251,13 +1251,14 @@
     if(title) title.textContent=activeRoom.roomType==='group'?(activeRoom.groupName||'Group chat'):activeRoom.roomType==='direct'?'Friend chat':'Private conversation';
     updateConversationPresence();
     updateThreadBanner();
-    await syncRoomMuteButton();
-    $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
-    $('chat-group-info')?.classList.add('hidden');
-    const avatar=$('chat-conversation-avatar');
-    if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo" loading="lazy" decoding="async">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
     setStatus('Connecting…');
     try{
+      await syncRoomMuteButton();
+      if(activeRoom?.id!==roomId)return;
+      $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
+      $('chat-group-info')?.classList.add('hidden');
+      const avatar=$('chat-conversation-avatar');
+      if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo" loading="lazy" decoding="async">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
       await loadDraft(roomId);
       if(activeRoom?.id!==roomId)return;
       await refreshRoomEncryption();
@@ -1272,7 +1273,7 @@
       if(activeRoom?.id!==roomId)return;
       subscribeRoom();
       setStatus(activeRoom.roomType==='group'?'Group messages are private to members':'Messages are private to this room');
-    }catch(error){setStatus('Could not load messages');notify(error.message,true);}
+    }catch(error){if(activeRoom?.id!==roomId)return;setStatus('Could not load messages');notify(error.message,true);}
   }
   function clearPendingVoice() {
     if(pendingVoiceUrl) URL.revokeObjectURL(pendingVoiceUrl);
