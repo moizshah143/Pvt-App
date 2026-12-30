@@ -257,22 +257,29 @@
     $('chat-no-room')?.classList.toggle('hidden',roomList.length>0);
   }
   async function loadRooms() {
+    const accountId=user?.id;
+    if(!accountId)return;
+    const isCurrent=()=>user?.id===accountId;
     const {data, error} = await client.from('room_members')
       .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type, group_name, group_avatar_path, message_retention_seconds, slow_mode_seconds, require_approval, invite_ttl_hours)')
-      .eq('user_id', user.id).order('joined_at', {ascending:false});
+      .eq('user_id', accountId).order('joined_at', {ascending:false});
+    if(!isCurrent())return;
     if (error) throw error;
     const valid=(data||[]).filter(row=>row.chat_rooms);
     const ids=valid.map(row=>row.room_id);
     // Inbox sync means incoming messages have reached this signed-in device, without marking them read.
     await markRoomMessagesDelivered(ids);
-    const memberRows=ids.length?(await client.from('room_members').select('room_id,user_id').in('room_id',ids).neq('user_id',user.id)).data||[]:[];
+    if(!isCurrent())return;
+    const memberRows=ids.length?(await client.from('room_members').select('room_id,user_id').in('room_id',ids).neq('user_id',accountId)).data||[]:[];
+    if(!isCurrent())return;
     const friendIds=[...new Set(memberRows.map(m=>m.user_id))];
     const profiles=friendIds.length?(await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',friendIds)).data||[]:[];
+    if(!isCurrent())return;
     const profileMap=new Map(profiles.map(p=>[p.user_id,p]));
-    roomList=await Promise.all(valid.map(async row=>{
+    const nextRooms=await Promise.all(valid.map(async row=>{
       const isGroup=row.chat_rooms.room_type==='group';
       let unreadQuery=client.from('chat_messages').select('id',{count:'exact',head:true})
-        .eq('room_id',row.room_id).neq('sender_id',user.id).is('deleted_at',null)
+        .eq('room_id',row.room_id).neq('sender_id',accountId).is('deleted_at',null)
         .gt('created_at',row.last_read_at||row.chat_rooms.created_at)
         .or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
       if(row.hidden_before)unreadQuery=unreadQuery.gt('created_at',row.hidden_before);
@@ -285,8 +292,11 @@
       const last=messageResult.data;
       return {id:row.room_id,peerId:peer?.user_id||null,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:isGroup?(countResult.count||1):2,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.encryption_version===1?'🔒 Encrypted message':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
     }));
+    if(!isCurrent())return;
+    roomList=nextRooms;
     if(activeRoom&&!roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
     await refreshFriendPresence();
+    if(!isCurrent())return;
     renderRooms();
     if(!activeRoom){$('chat-inbox-panel')?.classList.remove('hidden');$('chat-conversation')?.classList.add('hidden');}
     if(!roomList.length){activeRoom=null;disconnectChannels();$('chat-conversation')?.classList.add('hidden');}
