@@ -1,117 +1,88 @@
-# Pvt App — Repository & Backend Audit
+# Pvt App — Repository & Live Backend Audit
 
 Audit date: 2026-12-30  
-Working branch: `fix/full-repo-audit`  
-Base branch: `feature/instagram-social-upgrade`  
-Production Supabase database: updated with the migrations listed below  
-Production Vercel deployment: unchanged
+Reviewed branch: `fix/full-repo-audit`  
+Default branch: `main`  
+Production Supabase project: `xarulqxfxyytusctiski` (`ACTIVE_HEALTHY`)  
+Production Vercel deployment: not changed by this audit.
 
-## Repository and branch status
+## Executive summary
 
-- The default branch is `main`; this repair branch contains the social-upgrade work plus the audit fixes.
-- The production frontend has not been merged to `main` or deployed to the Vercel production alias.
-- The repository contains the mobile PWA, chat, profile/social modules, feed/stories/reels module, push and TURN Edge Function sources, and database migrations.
-- The live database already had 62 migrations before this rollout. Nineteen new migrations have since been applied; the live ledger now contains 81 entries.
+The live Supabase project is healthy, and the database contains 86 applied migrations. The reviewed repair branch contains 57 active migration files: 54 versions match the live migration ledger, while three branch migrations are newer and are not yet applied. The branch is not a complete fresh-database bootstrap: 32 applied migration versions are not represented in its active migration folder.
 
-## Backend rollout completed
+The default `main` branch still contains a duplicate migration timestamp. The `fix/full-repo-audit` branch resolves that duplicate by moving superseded scripts to `supabase/legacy-migrations/` and aligning the active migration filenames. Do not rename, replay, reset, or delete migration history until the missing historical migrations have been reconciled against the database ledger.
 
-The following four migrations were successfully applied to the live Supabase project:
+## Branch and release status
 
-1. `social_feed_stories_reels`
-2. `private_room_owner_limit`
-3. `push_notification_idempotency`
-4. `social_foreign_key_indexes`
+- `main` remains the default branch.
+- `fix/full-repo-audit` is 203 commits ahead and 2 commits behind `main` at the time of review.
+- The repair branch contains a social feed/reels implementation (`js/feed.js` and `social_feed_stories_reels`). This conflicts with the current product scope, which excludes posts, reels, post likes/comments, and the feed.
+- Do not merge this branch into `main` or deploy it as-is. First remove or isolate the excluded feed functionality, then review the full diff and re-run QA.
+- No production deployment, production data deletion, or migration was performed during this audit.
 
-Verified after application:
+## Migration reconciliation
 
-- All 9 social tables exist.
-- 24 social-table RLS policies exist.
-- The `social-media` Storage bucket exists and is private.
-- Three Storage RLS policies protect owner uploads, permitted reads, and owner deletes.
-- Six public social foreign-key indexes and one private push-event index exist.
-- The private push-event RPC cannot be executed by `anon` or `authenticated`; it is executable by `service_role` only.
-- The private-room RPC checks authentication and serializes creation by locking the owner profile row before enforcing the two-room cap.
-- No user content or existing chat data was deleted by these migrations.
+Live Supabase migration ledger:
+- 86 applied versions.
+- 57 active SQL migration files on `fix/full-repo-audit`.
+- 54 active file version prefixes match applied ledger versions.
+- 3 branch migrations are not yet applied:
+  - `20261230150000_private_story_replies.sql`
+  - `20261230170000_allow_longer_usernames_up_to_64_chars.sql`
+  - `20261230170500_support_search_for_long_usernames.sql`
+- 32 applied migration versions have no corresponding active migration file in this repository branch.
 
-## Edge Functions
+The default `main` branch has two files with the same version prefix `20261229000200`. The repair branch fixes this collision and moves seven superseded scripts into `supabase/legacy-migrations/`. This improves ordering, but does not resolve the 32 missing historical migration files. The repository is therefore not a complete reproducible database bootstrap.
 
-- `push-notify` is deployed and ACTIVE at version 4 with JWT verification enabled. Version 4 includes the event replay guard and calls the service-role-only database RPC.
-- `turn-credentials` is already ACTIVE at version 1 with JWT verification enabled.
-- Provider secrets are not readable through the connected project tools and were not exposed or committed.
+**Do not run `supabase db reset` from this repository.** Do not replay the three unapplied migrations until each has been reviewed and tested against a development database and confirmed against the product scope.
 
-### Required provider configuration
+## Supabase security review
 
-Push notifications still need valid Supabase Edge Function secrets:
+A live Supabase issue scan returned no critical-severity findings in the reviewed checks. It did report:
 
-- `VAPID_PUBLIC_KEY`
-- `VAPID_PRIVATE_KEY`
-- `VAPID_SUBJECT`
+- Leaked password protection is disabled in Supabase Auth. Enable it in Auth password security settings after checking the project's current sign-in policy.
+- 42 warnings for public `SECURITY DEFINER` functions callable by authenticated users.
+- Three private internal tables have RLS enabled with no client policies; these are internal tables and should remain inaccessible to client roles.
+- One duplicate index.
+- Six unindexed foreign keys.
+- Multiple unused-index warnings. Do not drop indexes based only on the unused-index advisory; verify production query workload first.
 
-Previous production logs for push-notify version 3 showed a 503 response to the public-key request, and the function returns 503 when VAPID keys are absent. Version 4 is deployed, but a successful authenticated push test has not been run.
+Additional read-only database inspection:
+- Reviewed 52 public `SECURITY DEFINER` functions.
+- None were executable by `anon`.
+- All had an empty pinned `search_path`.
+- Every function executable by `authenticated` contained an authentication-claim check in its definition.
+- These checks reduce risk but do not replace a per-function authorization review. Verify each RPC's ownership, membership and role checks before release.
 
-Cloudflare TURN credentials must also be present as:
+The Auth leaked-password setting was not changed because the connected project tools do not expose that Auth setting.
 
-- `TURN_KEY_ID`
-- `TURN_KEY_API_TOKEN`
+## Edge Functions and provider configuration
 
-The TURN function is active, but its provider credentials could not be verified from the connected tools. Do not put these secrets in browser code or GitHub.
+- `push-notify` is ACTIVE at version 4 with JWT verification enabled.
+- `turn-credentials` is ACTIVE at version 1 with JWT verification enabled.
+- Provider secrets are not readable through the connected tools and were not exposed.
+- VAPID secrets and Cloudflare TURN credentials still require verification in the provider dashboard and authenticated end-to-end tests.
+- Never place service-role keys, TURN credentials, VAPID private keys, or other server secrets in browser code or GitHub.
 
-## Migration history reconciliation
+## QA limitations
 
-- 23 migration filenames were aligned to the applied database version IDs; 10 other tracked applied migrations already matched.
-- Seven superseded scripts were moved to `supabase/legacy-migrations/` to prevent accidental replay of old definitions.
-- The active migration folder now has 52 SQL files: 33 historical files, 4 social rollout migrations, and 15 additional social feature/security migrations. All 52 tracked versions match the live applied ledger.
-- The live ledger has 81 entries, so 29 historical migrations are not present in this repository. This repository alone is not a complete fresh-database bootstrap.
-- Do not run `db reset` or assume this folder alone can recreate production.
+This audit used repository inspection, Supabase migration-ledger reads, schema/RLS metadata, and read-only security checks. It did not perform:
+- Authenticated two-account messaging tests.
+- Real Android/iOS device tests.
+- Successful push-notification delivery tests.
+- TURN relay call tests across restrictive networks.
+- Full browser accessibility/performance testing.
+- Production load testing.
 
-## Static checks
+Do not describe the app as fully QA-approved based on static checks or this audit.
 
-The latest successful GitHub Actions audit checked:
+## Recommended next sequence
 
-- 9 JavaScript files with Node syntax validation.
-- 274 HTML IDs with no duplicates.
-- 14 local asset references.
-- CSS brace balance and manifest JSON.
-- 52 SQL migration files for duplicate version prefixes and unbalanced dollar quotes.
-- Browser-side source for common server-secret patterns.
-
-These are static checks. The latest run passed after the authentication UI, profile trigger, and call cleanup changes. They do not prove real-device behavior, account-to-account flows, or production load capacity.
-
-The chat/call backend was also checked: chat message, room and room-member RLS policies restrict reads and writes to authenticated room members; private Realtime broadcast policies restrict call/chat signalling to room members. Four chat-related tables are in the Realtime publication. The Supabase project is `ACTIVE_HEALTHY`.
-
-## Security review and remaining warnings
-
-- No critical issue was returned by the latest Supabase issue scan.
-- The 40 authenticated-callable SECURITY DEFINER warnings remain visible. The reviewed functions use a pinned empty search_path, require an authenticated user, and are not executable by `anon`. Admin RPCs additionally check membership in `private.app_admins`. These warnings were not blindly silenced because the app relies on authenticated RPC operations; each function still needs ongoing authorization review.
-- Private tables `private.app_admins`, `private.internal_rpc_rate_limits`, and `private.push_notification_events` have RLS enabled with no client policies. Client roles have no direct access; this is intentional for these internal tables.
-- Supabase Auth leaked-password protection remains disabled and must be enabled in the project Auth settings.
-- Auth logs show repeated signup attempts for an existing identity and successful password sign-in events; this points to using Sign in rather than repeatedly creating another account. The UI now handles Supabase's obfuscated repeat-signup response without falsely claiming an email was sent.
-- Authenticated end-to-end signup/login/reset/resend and two-account chat/call tests have not been run because no test inbox/account credentials were supplied. Do not treat static CI as a live auth test.
-- Performance advisor warnings for unused indexes are not grounds for deleting indexes without workload evidence.
-
-## Additional implementation completed on the repair branch
-
-- Dedicated private-profile follow requests with a separate inbox, accept/decline workflow, anti-spam rate limiting and block checks.
-- Privacy-aware public profile previews, shareable `?profile=username` deep links, and counters that respect profile privacy.
-- Nested post-comment replies with same-post foreign-key enforcement and an index.
-- Clickable hashtag filters and @mention profile navigation in captions.
-- In-app activity notifications for follows, follow requests, friend requests, DM requests, likes, comments/replies and story reactions.
-- Direct-message request inbox with rate-limited sending, accept/decline, secure direct-room creation and initial-message handling that avoids inserting plaintext into an E2EE-enabled room.
-- Simplified sign-in and account creation forms with name/email/password validation, password confirmation, clear auth feedback, email-confirmation resend, password recovery, and friendly credential errors.
-- Signup display names are now passed as Auth metadata and saved to the profile by the `auth.users` trigger.
-- Auth session initialization is idempotent; logout clears stale chat state and closes direct/group call media and signalling channels.
-- DM push notification support added to the repair-branch Edge Function source and push event idempotency schema. The live Edge Function remains version 4 until release-time deployment.
-
-## Features and QA still outstanding
-
-- Story highlights/archive and richer story navigation/viewer controls.
-- Post tagging and discovery ranking; comment moderation is not yet implemented.
-- The DM push Edge Function changes have not been deployed. VAPID secrets still need configuration and authenticated push delivery testing.
-- Authenticated two-account tests for feed, stories, reels, private follow requests, DM requests, comments/replies, likes, saves, private media, and private-room limits.
-- A successful Cloudflare TURN credential test.
-- iOS Safari, Android Chrome, offline/PWA, accessibility, and performance testing.
-- A real production load test. No 100/10,000-user capacity guarantee is made.
-
-## Release rule
-
-The database rollout is complete, but the frontend is not yet in the production Vercel deployment. Keep `main` and the production alias unchanged until the preview build and multi-account QA pass, and the user explicitly requests production deployment.
+1. Keep production deployment unchanged.
+2. Reconcile the 32 missing historical migrations and three unapplied branch migrations.
+3. Remove the excluded feed/reels/posts scope from the repair branch before considering a merge.
+4. Review the 42 authenticated-callable `SECURITY DEFINER` RPC warnings individually; do not silence them blindly.
+5. Enable leaked-password protection in Supabase Auth settings.
+6. Verify VAPID and TURN provider secrets without exposing them.
+7. Run two-account, real-device, push and call QA.
+8. Only merge and deploy after the user explicitly requests release.
