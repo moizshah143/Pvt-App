@@ -41,19 +41,20 @@
   }
   async function loadStories() {
     const revision=++loadRevision;
+    const accountId=user?.id;
     const out=$('story-list');
     const replies=$('story-replies-list');
     if(!out)return;
-    if(!user){out.innerHTML='<p class="story-empty">Sign in to see private stories.</p>';if(replies)replies.innerHTML='<p class="story-empty">Sign in to view replies.</p>';return;}
+    if(!accountId){out.innerHTML='<p class="story-empty">Sign in to see private stories.</p>';if(replies)replies.innerHTML='<p class="story-empty">Sign in to view replies.</p>';return;}
     out.innerHTML='<p class="story-empty">Loading stories…</p>';
     const {data,error}=await client.from('social_stories')
       .select('id,user_id,media_path,media_type,caption,audience,created_at,expires_at')
       .gt('expires_at',new Date().toISOString())
       .order('created_at',{ascending:false}).limit(60);
-    if(revision!==loadRevision||user?.id!==user.id)return;
+    if(revision!==loadRevision||user?.id!==accountId)return;
     if(error){out.innerHTML='<p class="story-empty">Stories could not be loaded. '+safe(error.message)+'</p>';return;}
     stories=data||[];
-    if(!stories.length){out.innerHTML='<p class="story-empty">No active stories yet. Share the first one.</p>';await loadReplies(user.id,revision);return;}
+    if(!stories.length){out.innerHTML='<p class="story-empty">No active stories yet. Share the first one.</p>';await loadReplies(accountId,revision);return;}
     const ids=[...new Set(stories.map(s=>s.user_id))];
     const {data:profiles}=await client.from('profiles').select('user_id,display_name,username').in('user_id',ids);
     if(revision!==loadRevision||!user)return;
@@ -64,7 +65,7 @@
       const initial=(p?.display_name||p?.username||'P').slice(0,1).toUpperCase();
       return '<button type="button" class="story-bubble '+(own?'is-own':'')+'" data-story-id="'+safe(story.id)+'"><span class="story-ring"><span>'+safe(initial)+'</span></span><small>'+safe(name)+'</small></button>';
     }).join('');
-    await loadReplies(user.id,revision);
+    await loadReplies(accountId,revision);
   }
   async function uploadStory() {
     if(busy)return;
