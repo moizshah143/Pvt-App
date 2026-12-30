@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const main = $('main-app');
-  const tabs = ['home','social','reels','chat','profile'];
+  const tabs = ['chat','home','social','calls','profile'];
   let activeTab = 'home';
   let transitionPending = false;
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +40,7 @@
       button.setAttribute('aria-pressed', selected ? 'true' : 'false');
       button.style.setProperty('view-transition-name', selected ? 'pvt-active-nav' : 'none');
     });
-    const titles = {home:'Pvt App',social:'Explore',reels:'Reels',chat:'Messages',profile:'Profile'};
+    const titles = {home:'Updates',social:'Discover',calls:'Calls',chat:'Chats',profile:'Profile'};
     const title = $('header-title');
     if (title) title.textContent = titles[tab] || 'Pvt App';
     document.documentElement.dataset.activeTab = tab;

@@ -63,10 +63,9 @@
       </header>
 
       <!-- TAB: HOME -->
-      <main id="tab-home" class="app-tab content-pad space-y-5 view-fade">
-        <section class="pvt-feed-toolbar"><div><p class="social-kicker">YOUR COMMUNITY</p><h2>For you</h2></div><button id="feed-create-post" type="button" class="pvt-feed-create" aria-label="Create post"><i class="fa-regular fa-square-plus"></i></button></section>
+      <main id="tab-home" class="app-tab content-pad space-y-5 view-fade" aria-label="Updates">
+        <section class="pvt-feed-toolbar"><div><p class="social-kicker">YOUR CIRCLE</p><h2>Updates</h2></div><button id="feed-add-story-shortcut" type="button" class="pvt-feed-create" aria-label="Add story"><i class="fa-solid fa-plus"></i></button></section>
         <section class="pvt-story-section"><div class="pvt-feed-section-head"><strong>Stories</strong><span>Disappears after 24 hours</span></div><div id="feed-story-rail" class="pvt-story-rail"><div class="pvt-story-loading">Loading stories…</div></div></section>
-        <section class="pvt-feed-section"><div class="pvt-feed-section-head"><strong>Latest posts</strong><span>From your community</span></div><div id="feed-post-list" class="pvt-feed-list"><div class="pvt-feed-loading">Your feed is getting ready…</div></div></section>
         <section class="pink-card hero-glow p-5 space-y-2">
           <p class="text-[11px] font-bold uppercase tracking-wider text-[#C4A5FF]">PRIVATE MESSAGING</p>
           <h2 class="font-serif-soft text-2xl font-bold text-[#F5F1FF]">Your people. Your conversations.</h2>
@@ -89,10 +88,6 @@
         </section>
       </main>
 
-      <main id="tab-reels" class="app-tab hidden content-pad space-y-4 view-fade" aria-label="Reels">
-        <div class="pvt-feed-toolbar"><div><p class="social-kicker">SHORT VIDEOS</p><h2>Reels</h2></div><span class="pvt-reels-mark"><i class="fa-solid fa-clapperboard"></i></span></div>
-        <div id="feed-reels-list" class="pvt-reels-list"><div class="pvt-feed-loading">Reels will appear here.</div></div>
-      </main>
       <!-- TAB: PRIVATE CHAT -->
       <main id="tab-chat" class="app-tab hidden content-pad space-y-4 view-fade">
         <div class="chat-heading">
@@ -392,7 +387,7 @@
           </section>
 
           <section id="social-view-activity" class="hidden social-panel space-y-3">
-            <div><h3 class="social-section-title">Activity</h3><p class="social-muted text-xs">Follows, follow requests, likes, comments, replies and story reactions.</p></div>
+            <div><h3 class="social-section-title">Activity</h3><p class="social-muted text-xs">Follows, friend requests, message requests and story reactions.</p></div>
             <div id="social-activity-list" class="social-list"><p class="social-empty">No activity yet.</p></div>
           </section>
 
@@ -404,17 +399,19 @@
         </section>
       </main>
 
+      <main id="tab-calls" class="app-tab hidden content-pad space-y-4 view-fade" aria-label="Calls"><section class="chat-glass-card p-5 space-y-3"><div class="chat-heading-icon"><i class="fa-solid fa-phone"></i></div><p class="chat-eyebrow">STAY CONNECTED</p><h2 class="text-2xl font-extrabold text-white">Calls</h2><p class="text-sm text-[#AAA2BD]">Start an audio or video call from any private conversation. Your call controls are available inside Chats.</p><button type="button" class="chat-primary-btn w-full" onclick="switchTab('chat')"><i class="fa-solid fa-message mr-2"></i>Open Chats</button></section></main>
+
       <!-- TAB: PROFILE -->
       <main id="tab-profile" class="app-tab hidden content-pad space-y-4 view-fade">
         <div class="section-heading"><p class="social-kicker">PROFILE</p><h2 class="text-2xl font-extrabold">My Profile</h2><p class="text-sm social-muted">Manage your identity and privacy.</p></div>
-        <section id="social-profile-auth" class="social-panel space-y-3"><div class="social-avatar-mark"><i class="fa-solid fa-user-lock"></i></div><h3 class="text-center font-bold">Sign in to manage your profile</h3><p class="text-center text-xs social-muted">Your profile, username and settings will appear here after login.</p><button type="button" class="social-primary" onclick="switchTab('social')">Go to Friends &amp; Sign in</button></section>
+        <section id="social-profile-auth" class="social-panel space-y-3"><div class="social-avatar-mark"><i class="fa-solid fa-user-lock"></i></div><h3 class="text-center font-bold">Sign in to manage your profile</h3><p class="text-center text-xs social-muted">Your profile, username and settings will appear here after login.</p><button type="button" class="social-primary" onclick="switchTab('social')">Go to Discover &amp; Sign in</button></section>
         <section id="social-profile-card" class="hidden">
           <div class="pvt-profile-shell">
             <div class="pvt-profile-topline"><strong id="social-profile-handle">@username</strong><span class="pvt-profile-private"><i class="fa-solid fa-lock"></i> Private</span></div>
             <div class="pvt-profile-identity">
               <img id="social-avatar-preview" class="social-avatar" src="" alt="Your profile picture" loading="lazy" decoding="async" fetchpriority="low">
               <div class="pvt-profile-stats">
-                <div><strong id="social-post-count">—</strong><span>Posts</span></div>
+                
                 <button type="button" data-profile-follow-list="followers"><strong id="social-followers-count">—</strong><span>Followers</span></button>
                 <button type="button" data-profile-follow-list="following"><strong id="social-following-count">—</strong><span>Following</span></button>
               </div>
@@ -430,12 +427,6 @@
               <button id="social-manage-close-friends" type="button" class="social-action secondary"><i class="fa-solid fa-star"></i> Close Friends</button>
             </div>
             <div class="pvt-profile-highlights" id="social-profile-highlights"><button type="button" class="pvt-highlight-empty" id="social-profile-add-story"><span>＋</span><small>New story</small></button></div>
-            <div class="pvt-profile-content-tabs" role="tablist" aria-label="Profile content">
-              <button type="button" class="active" data-profile-grid="posts" aria-selected="true"><i class="fa-solid fa-grid-2"></i><span>Posts</span></button>
-              <button type="button" data-profile-grid="reels" aria-selected="false"><i class="fa-solid fa-clapperboard"></i><span>Reels</span></button>
-              <button type="button" data-profile-grid="tagged" aria-selected="false"><i class="fa-solid fa-user-tag"></i><span>Tagged</span></button>
-            </div>
-            <div id="social-profile-grid" class="pvt-profile-grid"><div class="pvt-profile-empty"><i class="fa-regular fa-images"></i><strong>Your posts will appear here</strong><span>Share a photo or video to start your profile grid.</span></div></div>
             <div id="social-profile-editor" class="hidden pvt-profile-editor">
               <div class="pvt-profile-editor-head"><strong>Edit profile</strong><button id="social-edit-profile-close" type="button" class="chat-clear-btn" aria-label="Close profile editor"><i class="fa-solid fa-xmark"></i></button></div>
             <form id="social-profile-form" class="space-y-3">
@@ -452,22 +443,9 @@
       </main>
 
       <!-- Fixed Bottom Navigation Bar -->
-      <nav id="bottom-nav" aria-label="Main navigation"><button class="bnav-btn active" data-tab="home"><i class="fa-solid fa-house"></i><span>Home</span></button><button class="bnav-btn" data-tab="social"><i class="fa-solid fa-compass"></i><span>Explore</span></button><button class="bnav-btn" data-tab="reels"><i class="fa-solid fa-clapperboard"></i><span>Reels</span></button><button class="bnav-btn" data-tab="chat"><i class="fa-regular fa-paper-plane"></i><span>Chats</span></button><button class="bnav-btn" data-tab="profile"><i class="fa-regular fa-user"></i><span>Profile</span></button></nav>
+      <nav id="bottom-nav" aria-label="Main navigation"><button class="bnav-btn" data-tab="chat"><i class="fa-regular fa-paper-plane"></i><span>Chats</span></button><button class="bnav-btn active" data-tab="home"><i class="fa-regular fa-circle-dot"></i><span>Updates</span></button><button class="bnav-btn" data-tab="social"><i class="fa-solid fa-compass"></i><span>Discover</span></button><button class="bnav-btn" data-tab="calls"><i class="fa-solid fa-phone"></i><span>Calls</span></button><button class="bnav-btn" data-tab="profile"><i class="fa-regular fa-user"></i><span>Profile</span></button></nav>
     </div>
 
-    <section id="feed-create-modal" class="pvt-feed-modal hidden" role="dialog" aria-modal="true" aria-labelledby="feed-create-title">
-      <div class="pvt-feed-modal-card">
-        <header><div><p class="social-kicker">SHARE A MOMENT</p><h2 id="feed-create-title">Create post</h2></div><button id="feed-create-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></header>
-        <form id="feed-create-form" class="space-y-3">
-          <label class="social-label">Photo or video<input id="feed-media-file" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" required></label>
-          <label class="social-label">Caption<textarea name="caption" maxlength="2200" rows="3" placeholder="Write a caption…"></textarea></label>
-          <label class="social-label">Audience<select name="visibility"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select></label>
-          <label class="social-toggle"><input name="is_reel" type="checkbox"><span><strong>Share as a Reel</strong><small>Vertical short video</small></span></label>
-          <button type="submit" class="social-primary">Share post</button>
-        </form>
-        <p id="feed-create-status" class="social-muted" role="status"></p>
-      </div>
-    </section>
     <section id="feed-story-modal" class="pvt-feed-modal hidden" role="dialog" aria-modal="true" aria-labelledby="feed-story-title">
       <div class="pvt-feed-modal-card"><header><div><p class="social-kicker">24-HOUR STORY</p><h2 id="feed-story-title">Add a story</h2></div><button id="feed-story-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></header>
         <form id="feed-story-form" class="space-y-3"><label class="social-label">Photo or video<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required></label><label class="social-label">Caption<input name="caption" maxlength="300" placeholder="Add a caption…"></label><label class="social-label">Audience<select name="audience"><option value="everyone">Everyone allowed by profile privacy</option><option value="friends">Friends only</option><option value="close_friends">Close Friends</option></select></label><button type="submit" class="social-primary">Share story</button></form><p id="feed-story-status" class="social-muted" role="status"></p>

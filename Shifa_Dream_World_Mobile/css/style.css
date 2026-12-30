@@ -1974,3 +1974,14 @@ button:not(:disabled){touch-action:manipulation}
 #chat-auth button:focus-visible{outline:3px solid rgba(196,165,255,.65);outline-offset:3px}
 #chat-auth .chat-footnote{color:#A9A1BB;font-size:10px}
 @media(max-width:360px){#chat-auth{padding:17px!important;border-radius:20px}#chat-auth .chat-input{min-height:46px}}
+
+
+/* Pvt App navigation refresh: five clear destinations, mobile-safe glass bar. */
+#bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));width:min(calc(100% - 22px),458px);}
+#bottom-nav .bnav-btn{min-width:0;gap:5px;padding:7px 2px;font-size:9px;}
+#bottom-nav .bnav-btn span{white-space:nowrap;}
+#tab-home .pvt-story-section{margin-top:6px;}
+#tab-home .pvt-feed-toolbar h2{font-size:clamp(25px,6vw,32px);}
+#tab-calls .chat-glass-card{max-width:560px;margin:12px auto;}
+@media(max-width:360px){#bottom-nav .bnav-btn{font-size:8px}#bottom-nav .bnav-btn i{font-size:16px}}
+@media(prefers-reduced-motion:reduce){#bottom-nav .bnav-btn,#tab-calls *{transition:none!important;animation:none!important}}
