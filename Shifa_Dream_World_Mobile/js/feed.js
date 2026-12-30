@@ -161,8 +161,7 @@
     finally{button.disabled=false;}
   }
   function bind(){
-    document.querySelectorAll('[data-profile-follow-list]').forEach(button=>button.addEventListener('click',()=>{showModal('social-follow-list-modal');loadFollowList(button.dataset.profileFollowList);}));
-    $('social-follow-list-close')?.addEventListener('click',()=>hideModal('social-follow-list-modal'));
+    // Follow-list modal is wired by social.js to keep Message and Unfollow actions available.
     $('social-manage-close-friends')?.addEventListener('click',()=>{if(!user){notice('Pehle sign in karo.');return;}showModal('social-close-friends-modal');loadCloseFriends();});
     $('social-close-friends-close')?.addEventListener('click',()=>hideModal('social-close-friends-modal'));
     $('social-close-friends-save')?.addEventListener('click',saveCloseFriends);
