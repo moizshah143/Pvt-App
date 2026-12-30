@@ -1148,8 +1148,11 @@
         if(payload.eventType==='INSERT' && payload.new.sender_id!==user.id) await markRead();
         scheduleRealtimeMessageRefresh();
       })
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_receipts',filter:'room_id=eq.'+roomId},()=>{
-        if(activeRoom?.id===roomId)scheduleRealtimeMessageRefresh();
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_receipts',filter:'room_id=eq.'+roomId},payload=>{
+        if(activeRoom?.id!==roomId)return;
+        // Ignore this device's own receipt writes from markRead(); only peer receipts affect our sent-message status.
+        if(payload.new?.user_id===user.id)return;
+        scheduleRealtimeMessageRefresh();
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'room_members',filter:'room_id=eq.'+roomId},async()=>{
         if(activeRoom?.id!==roomId)return;
