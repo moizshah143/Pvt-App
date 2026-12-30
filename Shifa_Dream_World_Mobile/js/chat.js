@@ -151,21 +151,24 @@
     for(const channel of friendPrivacyPresenceChannels.values())client.removeChannel(channel);
     friendPrivacyPresenceChannels.clear();
     if(!peerIds.length){return;}
-    const [settingsResult,lastSeenResult]=await Promise.all([
+    const [settingsResult,lastSeenResult,friendResult]=await Promise.all([
       client.from('user_privacy_settings').select('user_id,online_status_visibility,last_seen_visibility').in('user_id',peerIds),
-      client.from('user_last_seen').select('user_id,last_seen_at').in('user_id',peerIds)
+      client.from('user_last_seen').select('user_id,last_seen_at').in('user_id',peerIds),
+      client.from('friendships').select('user_low,user_high').or('user_low.eq.'+user.id+',user_high.eq.'+user.id)
     ]);
     if(settingsResult.error)console.warn('Friend privacy settings:',settingsResult.error.message);
     if(lastSeenResult.error)console.warn('Friend last seen:',lastSeenResult.error.message);
+    if(friendResult.error)console.warn('Friend presence access check:',friendResult.error.message);
     const settingsMap=new Map((settingsResult.data||[]).map(row=>[row.user_id,row]));
     const lastSeenMap=new Map((lastSeenResult.data||[]).map(row=>[row.user_id,row.last_seen_at]));
+    const acceptedFriendIds=new Set((friendResult.data||[]).map(row=>row.user_low===user.id?row.user_high:row.user_low));
     const presencePriority=[...new Set(roomList.filter(r=>r.roomType==='direct'&&r.peerId).map(r=>r.peerId))];
     const prioritizedPeers=new Set(presencePriority.slice(0,MAX_FRIEND_PRESENCE_CHANNELS));
     if(activeRoom?.peerId)prioritizedPeers.add(activeRoom.peerId);
     for(const room of roomList){
       if(room.roomType!=='direct'||!room.peerId)continue;
       const settings=settingsMap.get(room.peerId);
-      room.presenceAllowed=!!settings&&settings.online_status_visibility!=='nobody';
+      room.presenceAllowed=!!settings&&(settings.online_status_visibility==='everyone'||(settings.online_status_visibility==='friends'&&acceptedFriendIds.has(room.peerId)));
       room.presenceOnline=false;
       room.lastSeenAllowed=!!settings&&settings.last_seen_visibility!=='nobody';
       room.lastSeenAt=room.lastSeenAllowed?lastSeenMap.get(room.peerId)||null:null;
