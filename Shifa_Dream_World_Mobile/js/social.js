@@ -5,6 +5,7 @@
   const $ = id => document.getElementById(id);
   const client = window.supabase?.createClient ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(URL, KEY))) : null;
   let user = null;
+  let sessionRevision = 0;
   let profile = null;
   let searchTimer = null;
   const fallbackAvatar = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><linearGradient id="g"><stop stop-color="#f4a5c3"/><stop offset="1" stop-color="#b49be8"/></linearGradient></defs><rect width="80" height="80" rx="24" fill="url(#g)"/><circle cx="40" cy="30" r="13" fill="#fff" opacity=".9"/><path d="M15 75c2-17 12-25 25-25s23 8 25 25" fill="#fff" opacity=".9"/></svg>');
@@ -23,7 +24,10 @@
     if(name==='friends') loadFriends();
   }
   async function loadProfile(){
-    const {data,error}=await client.from('profiles').select('user_id,display_name,username,bio,avatar_url,is_private').eq('user_id',user.id).single();
+    const accountId=user?.id;
+    if(!accountId)return;
+    const {data,error}=await client.from('profiles').select('user_id,display_name,username,bio,avatar_url,is_private').eq('user_id',accountId).single();
+    if(user?.id!==accountId)return;
     if(error) throw error; profile=data;
     const form=$('social-profile-form');
     form.elements.display_name.value=profile.display_name||'';
@@ -33,7 +37,8 @@
     $('social-avatar-preview').src=profile.avatar_url||fallbackAvatar;
     $('social-display-name').textContent=profile.display_name||'Your profile';
     $('social-username-label').textContent='@'+(profile.username||'username');
-    const {count}=await client.from('friendships').select('*',{count:'exact',head:true}).or('user_low.eq.'+user.id+',user_high.eq.'+user.id);
+    const {count}=await client.from('friendships').select('*',{count:'exact',head:true}).or('user_low.eq.'+accountId+',user_high.eq.'+accountId);
+    if(user?.id!==accountId)return;
     $('social-friends-count').textContent=(count||0)+' friends';
   }
   async function saveProfile(event){
@@ -41,7 +46,7 @@
     const display_name=form.elements.display_name.value.trim();
     const username=form.elements.username.value.trim().toLowerCase();
     const bio=form.elements.bio.value.trim();
-    if(!/^[a-z0-9_]{3,24}$/.test(username)){notice('Username 3–24 characters ka ho: letters, numbers ya underscore.',true);return;}
+    if(!/^[a-z0-9_]{3,64}$/.test(username)){notice('Username 3–64 characters ka ho: letters, numbers ya underscore.',true);return;}
     if(!display_name){notice('Display name likho.',true);return;}
     const button=form.querySelector('button[type=submit]');button.disabled=true;
     try{
@@ -99,17 +104,21 @@
     catch(error){notice(error.message,true);}
   }
   async function loadRequests(){
+    const accountId=user?.id;
+    if(!accountId)return;
     const out=$('social-request-list');
     try{
-      const {data,error}=await client.from('friend_requests').select('id,sender_id,receiver_id,status,created_at').eq('receiver_id',user.id).eq('status','pending').order('created_at',{ascending:false});
+      const {data,error}=await client.from('friend_requests').select('id,sender_id,receiver_id,status,created_at').eq('receiver_id',accountId).eq('status','pending').order('created_at',{ascending:false});
+      if(user?.id!==accountId)return;
       if(error)throw error;
       $('social-request-badge').textContent=(data||[]).length;
       if(!data?.length){out.innerHTML='<p class="social-empty">No pending requests. Jab koi request bhejega yahan nazar aayegi.</p>';return;}
       const ids=data.map(r=>r.sender_id);
       const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
+      if(user?.id!==accountId)return;
       if(profileError)throw profileError;
       out.innerHTML=data.map(r=>{const p=people.find(x=>x.user_id===r.sender_id)||{};return '<article class="social-user-row"><img src="'+safe(p.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async" fetchpriority="low"><div class="social-user-meta"><strong>'+safe(p.display_name||'Pvt App member')+'</strong><span>@'+safe(p.username||'unknown')+'</span></div><button class="social-action" data-accept="'+safe(r.id)+'">Accept</button><button class="social-action danger" data-reject="'+safe(r.id)+'">Decline</button></article>';}).join('');
-    }catch(error){out.innerHTML='<p class="social-empty">Requests load nahi huin: '+safe(error.message)+'</p>';}
+    }catch(error){if(user?.id===accountId)out.innerHTML='<p class="social-empty">Requests load nahi huin: '+safe(error.message)+'</p>';}
   }
   async function loadFriends(){
     const out=$('social-friends-list');
@@ -172,13 +181,19 @@
     finally{button.disabled=false;}
   }
   async function onSession(session){
-    user=session?.user||null;
-    if(!user){profile=null;showAuth();return;}
+    const revision=++sessionRevision;
+    const nextUser=session?.user||null;
+    const nextUserId=nextUser?.id||null;
+    user=nextUser;
+    profile=null;
+    const isCurrent=()=>revision===sessionRevision&&((user?.id||null)===nextUserId);
+    if(!nextUser){showAuth();return;}
+    showAuth();
     try{
       const {data:aal,error:aalError}=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if(!isCurrent())return;
       if(aalError) throw aalError;
       if(aal?.nextLevel==='aal2'&&aal?.currentLevel!=='aal2'){
-        profile=null;showAuth();
         const gate=$('social-notice');
         if(gate){
           gate.textContent='Two-factor verification required. Open the Chats tab and complete the 6-digit verification code to continue.';
@@ -188,11 +203,15 @@
         return;
       }
       showWorkspace();
-      await loadProfile();await loadRequests();
+      await loadProfile();
+      if(!isCurrent())return;
+      await loadRequests();
+      if(!isCurrent())return;
       const params=new URLSearchParams(location.search);
       if(params.get('view')==='requests') showView('requests');
     }
     catch(error){
+      if(!isCurrent())return;
       profile=null;showAuth();
       notice(error.message+' — agar naya account hai to email confirmation ke baad dobara sign in karo.',true);
     }
@@ -220,8 +239,17 @@
       const block=e.target.closest('[data-block-user]');if(block)blockUser(block.dataset.blockUser);
       const unblock=e.target.closest('[data-unblock-user]');if(unblock)unblockUser(unblock.dataset.unblockUser);
     });
-    client.auth.getSession().then(({data})=>onSession(data.session));
-    client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>onSession(session),0);});
+    let authEventReceived=false;
+    client.auth.onAuthStateChange((event,session)=>{
+      authEventReceived=true;
+      // Token rotation does not change identity; avoid reloading profile and requests.
+      if(event==='TOKEN_REFRESHED'&&(session?.user?.id||null)===(user?.id||null))return;
+      setTimeout(()=>onSession(session),0);
+    });
+    client.auth.getSession().then(({data,error})=>{
+      if(error){notice(error.message||'Session load nahi ho saka.',true);return;}
+      if(!authEventReceived)onSession(data.session);
+    });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

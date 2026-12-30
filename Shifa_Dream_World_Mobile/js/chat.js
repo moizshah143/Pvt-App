@@ -10,6 +10,7 @@
     : null;
 
   let user = null;
+  let sessionRevision = 0;
   let activeRoom = null;
   let roomList = [];
   let messageChannel = null;
@@ -24,6 +25,7 @@
   let roomBookmarks = [];
   let roomPins = [];
   let roomMessageViews = [];
+  let roomReceipts = [];
   let messageExpiryTimer = null;
   let realtimeRefreshTimer = null;
   let viewOnceNextImage = false;
@@ -150,21 +152,24 @@
     for(const channel of friendPrivacyPresenceChannels.values())client.removeChannel(channel);
     friendPrivacyPresenceChannels.clear();
     if(!peerIds.length){return;}
-    const [settingsResult,lastSeenResult]=await Promise.all([
+    const [settingsResult,lastSeenResult,friendResult]=await Promise.all([
       client.from('user_privacy_settings').select('user_id,online_status_visibility,last_seen_visibility').in('user_id',peerIds),
-      client.from('user_last_seen').select('user_id,last_seen_at').in('user_id',peerIds)
+      client.from('user_last_seen').select('user_id,last_seen_at').in('user_id',peerIds),
+      client.from('friendships').select('user_low,user_high').or('user_low.eq.'+user.id+',user_high.eq.'+user.id)
     ]);
     if(settingsResult.error)console.warn('Friend privacy settings:',settingsResult.error.message);
     if(lastSeenResult.error)console.warn('Friend last seen:',lastSeenResult.error.message);
+    if(friendResult.error)console.warn('Friend presence access check:',friendResult.error.message);
     const settingsMap=new Map((settingsResult.data||[]).map(row=>[row.user_id,row]));
     const lastSeenMap=new Map((lastSeenResult.data||[]).map(row=>[row.user_id,row.last_seen_at]));
+    const acceptedFriendIds=new Set((friendResult.data||[]).map(row=>row.user_low===user.id?row.user_high:row.user_low));
     const presencePriority=[...new Set(roomList.filter(r=>r.roomType==='direct'&&r.peerId).map(r=>r.peerId))];
     const prioritizedPeers=new Set(presencePriority.slice(0,MAX_FRIEND_PRESENCE_CHANNELS));
     if(activeRoom?.peerId)prioritizedPeers.add(activeRoom.peerId);
     for(const room of roomList){
       if(room.roomType!=='direct'||!room.peerId)continue;
       const settings=settingsMap.get(room.peerId);
-      room.presenceAllowed=!!settings&&settings.online_status_visibility!=='nobody';
+      room.presenceAllowed=!!settings&&(settings.online_status_visibility==='everyone'||(settings.online_status_visibility==='friends'&&acceptedFriendIds.has(room.peerId)));
       room.presenceOnline=false;
       room.lastSeenAllowed=!!settings&&settings.last_seen_visibility!=='nobody';
       room.lastSeenAt=room.lastSeenAllowed?lastSeenMap.get(room.peerId)||null:null;
@@ -252,29 +257,46 @@
     $('chat-no-room')?.classList.toggle('hidden',roomList.length>0);
   }
   async function loadRooms() {
+    const accountId=user?.id;
+    if(!accountId)return;
+    const isCurrent=()=>user?.id===accountId;
     const {data, error} = await client.from('room_members')
       .select('room_id, role, last_read_at, hidden_before, chat_rooms(id, created_at, invite_code, room_type, group_name, group_avatar_path, message_retention_seconds, slow_mode_seconds, require_approval, invite_ttl_hours)')
-      .eq('user_id', user.id).order('joined_at', {ascending:false});
+      .eq('user_id', accountId).order('joined_at', {ascending:false});
+    if(!isCurrent())return;
     if (error) throw error;
     const valid=(data||[]).filter(row=>row.chat_rooms);
     const ids=valid.map(row=>row.room_id);
-    const memberRows=ids.length?(await client.from('room_members').select('room_id,user_id').in('room_id',ids).neq('user_id',user.id)).data||[]:[];
+    // Inbox sync means incoming messages have reached this signed-in device, without marking them read.
+    await markRoomMessagesDelivered(ids);
+    if(!isCurrent())return;
+    const memberRows=ids.length?(await client.from('room_members').select('room_id,user_id').in('room_id',ids).neq('user_id',accountId)).data||[]:[];
+    if(!isCurrent())return;
     const friendIds=[...new Set(memberRows.map(m=>m.user_id))];
     const profiles=friendIds.length?(await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',friendIds)).data||[]:[];
+    if(!isCurrent())return;
     const profileMap=new Map(profiles.map(p=>[p.user_id,p]));
-    roomList=await Promise.all(valid.map(async row=>{
+    const nextRooms=await Promise.all(valid.map(async row=>{
       const isGroup=row.chat_rooms.room_type==='group';
+      let unreadQuery=client.from('chat_messages').select('id',{count:'exact',head:true})
+        .eq('room_id',row.room_id).neq('sender_id',accountId).is('deleted_at',null)
+        .gt('created_at',row.last_read_at||row.chat_rooms.created_at)
+        .or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
+      if(row.hidden_before)unreadQuery=unreadQuery.gt('created_at',row.hidden_before);
       const [countResult,messageResult,unreadResult]=await Promise.all([
         isGroup?client.from('room_members').select('*',{count:'exact',head:true}).eq('room_id',row.room_id):Promise.resolve({count:2}),
         client.from('chat_messages').select('body,caption,created_at,deleted_at,expires_at,encryption_version').eq('room_id',row.room_id).is('thread_id',null).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).order('created_at',{ascending:false}).limit(1).maybeSingle(),
-        client.from('chat_messages').select('id',{count:'exact',head:true}).eq('room_id',row.room_id).neq('sender_id',user.id).is('deleted_at',null).gte('created_at',row.last_read_at||row.chat_rooms.created_at)
+        unreadQuery
       ]);
       const peer=profileMap.get(memberRows.find(m=>m.room_id===row.room_id)?.user_id);
       const last=messageResult.data;
       return {id:row.room_id,peerId:peer?.user_id||null,role:row.role,lastReadAt:row.last_read_at,createdAt:row.chat_rooms.created_at,inviteCode:row.chat_rooms.invite_code,roomType:row.chat_rooms.room_type||'invite',groupName:row.chat_rooms.group_name||'',groupAvatarPath:row.chat_rooms.group_avatar_path||null,messageRetentionSeconds:row.chat_rooms.message_retention_seconds||0,slowModeSeconds:row.chat_rooms.slow_mode_seconds||0,requireApproval:!!row.chat_rooms.require_approval,inviteTtlHours:row.chat_rooms.invite_ttl_hours||168,memberCount:isGroup?(countResult.count||1):2,displayName:peer?.display_name||peer?.username||'',username:peer?.username||'',avatarUrl:peer?.avatar_url||'',lastMessage:last?(last.deleted_at?'Message deleted':last.encryption_version===1?'🔒 Encrypted message':last.caption||last.body||'Sent an attachment'):'',lastMessageAt:last?.created_at||null,unreadCount:unreadResult.count||0};
     }));
+    if(!isCurrent())return;
+    roomList=nextRooms;
     if(activeRoom&&!roomList.some(r=>r.id===activeRoom.id)){activeRoom=null;disconnectChannels();}
     await refreshFriendPresence();
+    if(!isCurrent())return;
     renderRooms();
     if(!activeRoom){$('chat-inbox-panel')?.classList.remove('hidden');$('chat-conversation')?.classList.add('hidden');}
     if(!roomList.length){activeRoom=null;disconnectChannels();$('chat-conversation')?.classList.add('hidden');}
@@ -676,6 +698,11 @@
       renderRooms();
     }
   }
+  async function markRoomMessagesDelivered(roomIds) {
+    const ids=[...new Set((roomIds||[]).filter(Boolean))];
+    const results=await Promise.all(ids.map(roomId=>client.rpc('mark_private_chat_delivered',{p_room_id:roomId})));
+    results.forEach((result,index)=>{if(result.error)console.warn('Delivery receipt for room '+ids[index]+':',result.error.message);});
+  }
   async function loadDraft(roomId) {
     const input=$('chat-message-input');
     if(!input||!user||!roomId) return;
@@ -1060,7 +1087,8 @@
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
       const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body&&msg.encryption_version!==1?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
-      const receipt=mine&&activeRoom.roomType!=='group'&&privacySettings?.read_receipts_enabled!==false&&activeRoom.peerReadReceiptsAllowed!==false?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReceiptAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
+      const messageReceipt=mine&&activeRoom.roomType!=='group'?roomReceipts.find(item=>item.message_id===msg.id&&item.user_id===activeRoom.peerId):null;
+      const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt" aria-label="'+(messageReceipt?.read_at&&activeRoom.peerReadReceiptsAllowed!==false?'Seen':messageReceipt?.delivered_at?'Delivered':'Sent')+'">'+(messageReceipt?.read_at&&activeRoom.peerReadReceiptsAllowed!==false?'Seen ✓✓':messageReceipt?.delivered_at?'Delivered ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.encryption_version!==1&&now-new Date(msg.created_at).getTime()<=15*60*1000?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message" title="Edit (15 min)"><i class="fa-solid fa-pen"></i></button>':'';
       const copyButton=!msg.deleted_at&&(msg.displayBody||msg.body)?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
       const undoButton=mine&&!msg.deleted_at&&now-new Date(msg.created_at).getTime()<=10*1000?'<button class="chat-unsend-message" data-unsend="'+safe(msg.id)+'" aria-label="Undo send" title="Undo send"><i class="fa-solid fa-rotate-left"></i></button>':'';
@@ -1089,40 +1117,67 @@
     if(nextExpiry)messageExpiryTimer=window.setTimeout(()=>{if(activeRoom)fetchMessages().catch(error=>console.warn('Expiry refresh:',error.message));},Math.max(1000,nextExpiry-Date.now()+150));
   }
   async function fetchMessages() {
-    if(!activeRoom) return;
-    let query=client.from('chat_messages').select('*').eq('room_id',activeRoom.id);
-    query=activeThreadId?query.eq('thread_id',activeThreadId):query.is('thread_id',null);
-    if(activeRoom.hiddenBefore) query=query.gt('created_at',activeRoom.hiddenBefore);
+    const room=activeRoom;
+    if(!room) return;
+    const roomId=room.id;
+    const threadId=activeThreadId;
+    const hiddenBefore=room.hiddenBefore;
+    const roomType=room.roomType;
+    let query=client.from('chat_messages').select('*').eq('room_id',roomId);
+    query=threadId?query.eq('thread_id',threadId):query.is('thread_id',null);
+    if(hiddenBefore) query=query.gt('created_at',hiddenBefore);
     query=query.or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
-    roomMessages=data||[];
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    const messages=data||[];
+    const {data:receiptRows,error:receiptError}=await client.from('chat_message_receipts')
+      .select('message_id,user_id,delivered_at,read_at').eq('room_id',roomId);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    roomMessages=messages;
+    if(receiptError){console.warn('Message receipts:',receiptError.message);roomReceipts=[];}
+    else roomReceipts=receiptRows||[];
     const {data:reactions,error:reactionError}=await client.from('chat_message_reactions')
-      .select('id,message_id,user_id,emoji').eq('room_id',activeRoom.id);
+      .select('id,message_id,user_id,emoji').eq('room_id',roomId);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(reactionError){console.warn('Message reactions:',reactionError.message);roomReactions=[];}
     else roomReactions=reactions||[];
     const {data:attachments,error:attachmentError}=await client.from('chat_message_attachments')
-      .select('id,message_id,user_id,file_path,file_name,file_size,mime_type').eq('room_id',activeRoom.id);
+      .select('id,message_id,user_id,file_path,file_name,file_size,mime_type').eq('room_id',roomId);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(attachmentError){console.warn('Chat attachments:',attachmentError.message);roomAttachments=[];}
     else roomAttachments=attachments||[];
-    const {data:bookmarks,error:bookmarkError}=await client.from('chat_message_bookmarks').select('id,message_id,user_id').eq('room_id',activeRoom.id).eq('user_id',user.id);
+    const {data:bookmarks,error:bookmarkError}=await client.from('chat_message_bookmarks').select('id,message_id,user_id').eq('room_id',roomId).eq('user_id',user.id);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(bookmarkError){console.warn('Message bookmarks:',bookmarkError.message);roomBookmarks=[];}else roomBookmarks=bookmarks||[];
-    const {data:pins,error:pinError}=await client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',activeRoom.id).order('created_at',{ascending:false});
+    const {data:pins,error:pinError}=await client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',roomId).order('created_at',{ascending:false});
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(pinError){console.warn('Room pins:',pinError.message);roomPins=[];}else roomPins=pins||[];
-    const {data:viewRows,error:viewError}=await client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',activeRoom.id).eq('user_id',user.id);
+    const {data:viewRows,error:viewError}=await client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',roomId).eq('user_id',user.id);
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(viewError){console.warn('View-once receipts:',viewError.message);roomMessageViews=[];}else roomMessageViews=viewRows||[];
-    if(activeRoom.roomType==='group') await loadGroupBoard();
+    if(roomType==='group') await loadGroupBoard();
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     senderProfiles=new Map();
-    if(activeRoom.roomType==='group'){
+    if(roomType==='group'){
       const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
       if(senderIds.length){
         const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username').in('user_id',senderIds);
+        if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
         if(profileError) console.warn('Group sender profiles:',profileError.message);
         senderProfiles=new Map((people||[]).map(person=>[person.user_id,person]));
       }
     }
     await renderMessages();
-    await markRead();
+    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    await client.rpc('mark_private_chat_read',{p_room_id:roomId}).then(({error:readError})=>{
+      if(readError)console.warn('Read receipt:',readError.message);
+      else {
+        const current=roomList.find(item=>item.id===roomId);
+        if(current)current.unreadCount=0;
+        if(activeRoom?.id===roomId)renderRooms();
+      }
+    });
   }
   function scheduleRealtimeMessageRefresh() {
     if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);
@@ -1138,6 +1193,12 @@
     let channel=client.channel('room-chat:'+roomId,{config:{private:true}})
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_messages',filter:'room_id=eq.'+roomId},async payload=>{
         if(payload.eventType==='INSERT' && payload.new.sender_id!==user.id) await markRead();
+        scheduleRealtimeMessageRefresh();
+      })
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_receipts',filter:'room_id=eq.'+roomId},payload=>{
+        if(activeRoom?.id!==roomId)return;
+        // Ignore this device's own receipt writes from markRead(); only peer receipts affect our sent-message status.
+        if(payload.new?.user_id===user.id)return;
         scheduleRealtimeMessageRefresh();
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'room_members',filter:'room_id=eq.'+roomId},async()=>{
@@ -1192,6 +1253,7 @@
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
+    const roomId=activeRoom.id;
     const retentionSeconds=activeRoom.messageRetentionSeconds||0;
     const retentionLabel=retentionSeconds===60?'1 minute':retentionSeconds===3600?'1 hour':retentionSeconds===86400?'1 day':retentionSeconds===604800?'7 days':'Off';
     const retentionButton=$('chat-retention-btn');
@@ -1208,22 +1270,29 @@
     if(title) title.textContent=activeRoom.roomType==='group'?(activeRoom.groupName||'Group chat'):activeRoom.roomType==='direct'?'Friend chat':'Private conversation';
     updateConversationPresence();
     updateThreadBanner();
-    await syncRoomMuteButton();
-    $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
-    $('chat-group-info')?.classList.add('hidden');
-    const avatar=$('chat-conversation-avatar');
-    if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo" loading="lazy" decoding="async">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
     setStatus('Connecting…');
     try{
-      await loadDraft(activeRoom.id);
+      await syncRoomMuteButton();
+      if(activeRoom?.id!==roomId)return;
+      $('chat-group-manage')?.classList.toggle('hidden',activeRoom.roomType!=='group');
+      $('chat-group-info')?.classList.add('hidden');
+      const avatar=$('chat-conversation-avatar');
+      if(avatar){avatar.innerHTML=activeRoom.roomType==='group'&&activeRoom.groupAvatarPath?'<img src="'+safe(SUPABASE_URL+'/storage/v1/object/public/social-avatars/'+activeRoom.groupAvatarPath)+'" alt="Group photo" loading="lazy" decoding="async">':activeRoom.roomType==='group'?'<i class="fa-solid fa-people-group"></i>':'✿';}
+      await loadDraft(roomId);
+      if(activeRoom?.id!==roomId)return;
       await refreshRoomEncryption();
+      if(activeRoom?.id!==roomId)return;
       await fetchMessages();
+      if(activeRoom?.id!==roomId)return;
       await renderScheduledMessages();
+      if(activeRoom?.id!==roomId)return;
       await loadRoomReadState();
+      if(activeRoom?.id!==roomId)return;
       if(activeRoom.roomType==='group') await loadGroupDetails();
+      if(activeRoom?.id!==roomId)return;
       subscribeRoom();
       setStatus(activeRoom.roomType==='group'?'Group messages are private to members':'Messages are private to this room');
-    }catch(error){setStatus('Could not load messages');notify(error.message,true);}
+    }catch(error){if(activeRoom?.id!==roomId)return;setStatus('Could not load messages');notify(error.message,true);}
   }
   function clearPendingVoice() {
     if(pendingVoiceUrl) URL.revokeObjectURL(pendingVoiceUrl);
@@ -1382,29 +1451,35 @@
     const input=$('chat-message-input');
     const body=input.value.trim();
     if(!body||!activeRoom||sending) return;
+    const roomId=activeRoom.id;
+    const room=activeRoom;
+    const threadId=activeThreadId;
+    const replyToId=replyingTo?.id||null;
     sending=true;
     $('chat-send-btn').disabled=true;
     try{
-      if(activeRoom.e2eeEnabled&&!navigator.onLine)throw new Error('Encrypted messages ko abhi online send karna zaroori hai.');
+      if(room.e2eeEnabled&&!navigator.onLine)throw new Error('Encrypted messages ko abhi online send karna zaroori hai.');
       if(!navigator.onLine){
-        await queueOfflineText(activeRoom.id,body,replyingTo?.id||null,activeThreadId);
+        await queueOfflineText(roomId,body,replyToId,threadId);
         input.value='';input.style.height='auto';replyingTo=null;renderReplyComposer();
         notify('Message is device par securely save ho gaya. Internet aate hi send hoga.');
         setStatus('Offline · message queued securely on this device');
         return;
       }
       const clientMessageId=crypto.randomUUID();
-      const encrypted=activeRoom.e2eeEnabled?await encryptRoomMessage(activeRoom.id,activeRoom.peerId,body):{};
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:activeRoom.e2eeEnabled?'':body,...encrypted,reply_to:replyingTo?.id||null,thread_id:activeThreadId,client_message_id:clientMessageId}).select('id').single();
+      const encrypted=room.e2eeEnabled?await encryptRoomMessage(roomId,room.peerId,body):{};
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:room.e2eeEnabled?'':body,...encrypted,reply_to:replyToId,thread_id:threadId,client_message_id:clientMessageId}).select('id').single();
       if(error) throw error;
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
-      input.value='';
-      input.style.height='auto';
-      await clearDraft(activeRoom.id);
-      replyingTo=null; renderReplyComposer();
-      await fetchMessages();
+      if(activeRoom?.id===roomId){
+        input.value='';
+        input.style.height='auto';
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        await clearDraft(roomId);
+        await fetchMessages();
+      }
     }catch(error){notify(error.message,true);}
-    finally{sending=false;$('chat-send-btn').disabled=false;input.focus();}
+    finally{sending=false;$('chat-send-btn').disabled=false;if(activeRoom?.id===roomId)input.focus();}
   }
   async function setMessageRetention(){
     if(!activeRoom)return;
@@ -1446,21 +1521,26 @@
       notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
     }
     if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);return;}
+    const roomId=activeRoom.id;
+    const threadId=activeThreadId;
+    const replyToId=replyingTo?.id||null;
     const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
-    const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     setStatus('Image uploading…');
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,view_once:!!viewOnce,reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:'',caption:caption||null,image_path:path,view_once:!!viewOnce,reply_to:replyToId,thread_id:threadId}).select('id').single();
       if(error){await client.storage.from('chat-images').remove([path]);throw error;}
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
-      replyingTo=null; renderReplyComposer();
-      $('chat-image-caption').value='';
-      $('chat-image-view-once').checked=false;viewOnceNextImage=false;
-      $('chat-image-preview-wrap').classList.add('hidden');
-      $('chat-image-input').value='';
-      await fetchMessages();
+      if(activeRoom?.id===roomId){
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        $('chat-image-caption').value='';
+        $('chat-image-view-once').checked=false;viewOnceNextImage=false;
+        $('chat-image-preview-wrap').classList.add('hidden');
+        $('chat-image-input').value='';
+        await fetchMessages();
+      }
       notify('Image send ho gayi.');
     }catch(error){notify(error.message,true);}
     finally{setStatus('Messages are private to this room');}
@@ -2185,27 +2265,50 @@
   async function verifyMfaEnrollment(){const code=$('chat-mfa-enroll-code').value.trim();if(!/^[0-9]{6}$/.test(code))throw new Error('Enter a valid 6-digit code.');const ch=await client.auth.mfa.challenge({factorId:pendingEnrollFactorId});if(ch.error)throw ch.error;const v=await client.auth.mfa.verify({factorId:pendingEnrollFactorId,challengeId:ch.data.id,code});if(v.error)throw v.error;pendingEnrollFactorId=null;await client.auth.refreshSession();await loadAccountSecurity();notify('Two-step verification enabled.');}
   async function removeMfaFactor(){const f=await client.auth.mfa.listFactors();if(f.error)throw f.error;const factor=[...(f.data?.totp||[])].find(x=>x.status==='verified');if(!factor)throw new Error('No verified authenticator found.');if(!confirm('Turn off two-step verification for this account?'))return;const r=await client.auth.mfa.unenroll({factorId:factor.id});if(r.error)throw r.error;await client.auth.refreshSession();await loadAccountSecurity();notify('Authenticator removed.');}
   async function signOutOtherDevices(){if(!confirm('Sign out all other devices and browsers? This device will stay signed in.'))return;const {error}=await client.auth.signOut({scope:'others'});if(error)throw error;notify('Other sessions have been signed out.');}
-  async function beginMfaGate(){const f=await client.auth.mfa.listFactors();if(f.error)throw f.error;const factor=[...(f.data?.totp||[])].find(x=>x.status==='verified');if(!factor)return false;const aal=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(aal.error)throw aal.error;if(aal.data?.currentLevel==='aal2')return false;const ch=await client.auth.mfa.challenge({factorId:factor.id});if(ch.error)throw ch.error;pendingMfaFactorId=factor.id;pendingMfaChallengeId=ch.data.id;$('chat-inbox-panel')?.classList.add('hidden');$('chat-notification-settings')?.classList.add('hidden');$('chat-mfa-gate')?.classList.remove('hidden');$('chat-mfa-login-code').value='';$('chat-mfa-gate-status').textContent='';return true;}
+  async function beginMfaGate(isCurrent=()=>true){const f=await client.auth.mfa.listFactors();if(!isCurrent())return false;if(f.error)throw f.error;const factor=[...(f.data?.totp||[])].find(x=>x.status==='verified');if(!factor)return false;const aal=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(!isCurrent())return false;if(aal.error)throw aal.error;if(aal.data?.currentLevel==='aal2')return false;const ch=await client.auth.mfa.challenge({factorId:factor.id});if(!isCurrent())return false;if(ch.error)throw ch.error;pendingMfaFactorId=factor.id;pendingMfaChallengeId=ch.data.id;$('chat-inbox-panel')?.classList.add('hidden');$('chat-notification-settings')?.classList.add('hidden');$('chat-mfa-gate')?.classList.remove('hidden');$('chat-mfa-login-code').value='';$('chat-mfa-gate-status').textContent='';return true;}
   async function verifyMfaLogin(event){event.preventDefault();const code=$('chat-mfa-login-code').value.trim();if(!/^[0-9]{6}$/.test(code)){notify('Enter a valid 6-digit code.',true);return;}const {error}=await client.auth.mfa.verify({factorId:pendingMfaFactorId,challengeId:pendingMfaChallengeId,code});if(error){$('chat-mfa-gate-status').textContent=error.message;return;}await client.auth.refreshSession();pendingMfaFactorId=null;pendingMfaChallengeId=null;$('chat-mfa-gate').classList.add('hidden');await onSession((await client.auth.getSession()).data.session);}
   async function onSession(session) {
-    user=session?.user||null;
+    const revision=++sessionRevision;
+    const nextUser=session?.user||null;
+    const nextUserId=nextUser?.id||null;
+    if(user?.id&&user.id!==nextUserId){
+      stopPrivacyPresence();disconnectChannels();
+      activeRoom=null;roomList=[];roomMessages=[];roomReactions=[];roomAttachments=[];
+      roomBookmarks=[];roomPins=[];roomMessageViews=[];roomReceipts=[];
+      groupItems=[];groupVotes=[];activeThreadId=null;selectedMessageIds.clear();
+      senderProfiles.clear();groupMemberRoles.clear();signedMediaUrlCache.clear();
+      privacySettings=null;notificationSettings=null;vipContacts=[];vipProfiles=[];
+      if(messagesEl)messagesEl.innerHTML='';
+    }
+    user=nextUser;
+    const isCurrent=()=>revision===sessionRevision&&((user?.id||null)===nextUserId);
     if(passwordRecovery){
       authPanel?.classList.remove('hidden'); roomPanel?.classList.add('hidden');
       $('chat-signin-form')?.classList.add('hidden'); $('chat-signup-form')?.classList.add('hidden');
       $('chat-recovery-form')?.classList.remove('hidden'); return;
     }
-    if(!user){stopPrivacyPresence();showAuth();setStatus('Sign in to open your private chat');return;}
+    if(!nextUser){
+      stopPrivacyPresence();showAuth();activeRoom=null;roomList=[];roomMessages=[];
+      if(messagesEl)messagesEl.innerHTML='';
+      setStatus('Sign in to open your private chat');return;
+    }
     showApp();
     try{
-      if(await beginMfaGate())return;
+      if(await beginMfaGate(isCurrent))return;
+      if(!isCurrent())return;
+      if(!isCurrent())return;
       $('chat-mfa-gate')?.classList.add('hidden');
       await loadNotificationSettings();
+      if(!isCurrent())return;
       await loadPrivacySettings();
+      if(!isCurrent())return;
       await loadAccountSecurity();
+      if(!isCurrent())return;
       await loadRooms();
+      if(!isCurrent())return;
       const requestedRoom=new URLSearchParams(location.search).get('room');
       if(requestedRoom && roomList.some(room=>room.id===requestedRoom)) await openRoom(requestedRoom);
-    }catch(error){notify(error.message,true);}
+    }catch(error){if(isCurrent())notify(error.message,true);}
   }
   function init() {
     window.addEventListener('online',()=>{setStatus('Back online · syncing queued messages…');flushOfflineTextQueue();});
@@ -2401,11 +2504,18 @@
     });
     $('chat-image-viewer-close')?.addEventListener('click',()=>{const viewer=$('chat-image-viewer');viewer.classList.add('hidden');viewer.classList.remove('is-view-once');$('chat-image-viewer-img').removeAttribute('src');if(viewOnceCloseTimer)window.clearTimeout(viewOnceCloseTimer);});
     window.addEventListener('beforeunload',()=>{stopVoiceTracks();if(pendingVoiceUrl)URL.revokeObjectURL(pendingVoiceUrl);});
+    let authEventReceived=false;
     client.auth.onAuthStateChange((event,session)=>{
-      if(event==='PASSWORD_RECOVERY'){passwordRecovery=true;window.setTimeout(()=>onSession(session),0);return;}
+      authEventReceived=true;
+      if(event==='PASSWORD_RECOVERY')passwordRecovery=true;
+      // Token rotation does not change identity; avoid restarting inbox loads/channels.
+      if(event==='TOKEN_REFRESHED'&&(session?.user?.id||null)===(user?.id||null))return;
       window.setTimeout(()=>onSession(session),0);
     });
-    client.auth.getSession().then(({data})=>onSession(data.session));
+    client.auth.getSession().then(({data,error})=>{
+      if(error){notify(error.message||'Session load nahi ho saka.',true);return;}
+      if(!authEventReceived)onSession(data.session);
+    });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
