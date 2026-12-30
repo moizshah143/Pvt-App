@@ -57,6 +57,7 @@
   const launchParams = new URLSearchParams(location.search);
   const launchTab = launchParams.get('tab');
   if (allowedLaunchTab(launchTab)) {
+    $('entry-screen')?.classList.add('hidden');
     main?.classList.remove('hidden');
     switchTab(launchTab);
   }
