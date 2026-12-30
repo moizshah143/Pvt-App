@@ -2593,3 +2593,6 @@ html,body{background:#10101C!important;color:#F5F1FF!important;font-family:'DM S
 @media(prefers-reduced-motion:reduce){
  #main-app *,#bottom-nav *{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+/* Per-message receipt states: keep the Midnight Aurora palette. */
+#tab-chat .chat-receipt.is-read{color:#6EDBC2!important}
