@@ -2412,3 +2412,5 @@ body:has(#chat-auth:not(.hidden)) #main-app { padding-bottom:0!important; }
 .chat-room-actions button:active,.chat-room-actions button:hover{background:rgba(139,92,246,.14);color:#C4A5FF}
 .chat-room-indicator{font-size:10px;color:#C4A5FF;margin-left:3px}
 @media(min-width:600px){.chat-room-actions button{width:32px}}
+
+.chat-folder-filter{display:flex;align-items:center;gap:8px;padding:8px 11px;margin:0 0 7px;border:1px solid rgba(196,165,255,.16);border-radius:12px;background:rgba(255,255,255,.025);color:#AAA2BD}.chat-folder-filter select{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F5F1FF;font:600 12px 'DM Sans',sans-serif}.chat-folder-filter option{background:#211C35;color:#F5F1FF}
