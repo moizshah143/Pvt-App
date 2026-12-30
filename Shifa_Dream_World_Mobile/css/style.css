@@ -2045,3 +2045,130 @@ body{min-width:320px;overflow-x:clip}
   .chat-private-room-join-row>*{flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){.pvt-story-reply,.pvt-story-reply-form{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Instagram-inspired auth refresh — keep Pvt App's Midnight Aurora identity. */
+#chat-auth{
+  position:relative;
+  display:grid;
+  gap:18px;
+  max-width:410px;
+  margin:clamp(12px,4vh,34px) auto 24px;
+  padding:clamp(22px,5vw,30px)!important;
+  border:1px solid rgba(196,165,255,.14);
+  border-radius:28px;
+  background:linear-gradient(155deg,rgba(31,27,48,.98),rgba(17,17,29,.99) 68%);
+  box-shadow:0 26px 70px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.055);
+  overflow:hidden;
+}
+#chat-auth:before{
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:2px;
+  background:linear-gradient(90deg,transparent,#8B5CF6 28%,#F0A5D5 72%,transparent);
+  opacity:.9;
+}
+#chat-auth>.chat-auth-mark{
+  display:grid;
+  place-items:center;
+  width:58px;
+  height:58px;
+  margin:0 auto 2px;
+  border-radius:20px;
+  border:1px solid rgba(196,165,255,.22);
+  background:linear-gradient(145deg,rgba(139,92,246,.2),rgba(240,165,213,.12));
+  color:#D8C7FF;
+  font-size:21px;
+  box-shadow:0 10px 30px rgba(139,92,246,.12);
+}
+#chat-auth>.text-center{display:grid;gap:7px}
+#chat-auth>.text-center h3{
+  margin:0;
+  color:#fff;
+  font-family:'DM Sans',sans-serif;
+  font-size:clamp(25px,6vw,29px);
+  font-weight:800;
+  letter-spacing:-.045em;
+  line-height:1.15;
+}
+#chat-auth>.text-center p{margin:0;color:#AAA2BD;font-size:12px;line-height:1.55}
+#chat-auth .chat-auth-form{display:grid;gap:14px}
+#chat-auth .chat-label{
+  display:grid;
+  gap:7px;
+  color:#D8D0E6;
+  font-size:11px;
+  font-weight:750;
+  letter-spacing:.015em;
+}
+#chat-auth .chat-input{
+  width:100%;
+  min-height:51px;
+  padding:0 15px;
+  border:1px solid rgba(196,165,255,.15)!important;
+  border-radius:14px!important;
+  outline:none;
+  background:rgba(10,10,19,.72)!important;
+  color:#F8F5FF!important;
+  font-family:'DM Sans',sans-serif;
+  font-size:14px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.12);
+  transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+#chat-auth .chat-input:hover{border-color:rgba(196,165,255,.28)!important}
+#chat-auth .chat-input:focus{
+  border-color:#9B7AF4!important;
+  background:rgba(13,11,24,.96)!important;
+  box-shadow:0 0 0 3px rgba(139,92,246,.15),0 8px 24px rgba(0,0,0,.12)!important;
+}
+#chat-auth .chat-input::placeholder{color:#766D88}
+#chat-auth .chat-primary-btn{
+  min-height:51px;
+  margin-top:3px;
+  border:0!important;
+  border-radius:15px!important;
+  background:linear-gradient(105deg,#7650DF 0%,#9A61E8 52%,#C76FB8 100%)!important;
+  color:#fff!important;
+  font-size:13px;
+  font-weight:850;
+  letter-spacing:.01em;
+  box-shadow:0 10px 24px rgba(139,92,246,.22),inset 0 1px rgba(255,255,255,.24);
+  transition:transform .18s ease,filter .18s ease,box-shadow .18s ease;
+}
+#chat-auth .chat-primary-btn:hover{filter:brightness(1.07);box-shadow:0 13px 28px rgba(139,92,246,.28),inset 0 1px rgba(255,255,255,.24)}
+#chat-auth .chat-primary-btn:active{transform:scale(.985)}
+#chat-auth .chat-primary-btn:disabled{opacity:.62;filter:saturate(.7)}
+#chat-auth .chat-forgot-btn{justify-self:center;margin-top:-3px;color:#C9B4FF;font-size:11px;font-weight:750}
+#chat-auth .chat-auth-form>p{
+  margin:2px 0 0;
+  padding-top:15px;
+  border-top:1px solid rgba(196,165,255,.1);
+  color:#A9A1BB;
+  font-size:11px;
+}
+#chat-auth .chat-auth-form>p button{color:#E0CFFF;font-weight:850;text-decoration:none}
+#chat-auth .chat-auth-form>p button:hover{color:#F0A5D5}
+#chat-auth .chat-footnote{
+  margin:0;
+  padding-top:13px;
+  border-top:1px solid rgba(196,165,255,.09);
+  color:#8F87A2;
+  font-size:10px;
+  line-height:1.5;
+  text-align:center;
+}
+#chat-auth-feedback{
+  border-radius:13px;
+  font-size:11px;
+  line-height:1.55;
+}
+#chat-auth-feedback.is-error{border-color:rgba(240,165,213,.3);background:rgba(240,165,213,.085);color:#FFD8EC}
+#chat-resend-confirmation{min-height:44px;border-radius:13px}
+@media(max-width:390px){
+  #chat-auth{margin:8px auto 18px;padding:20px!important;border-radius:23px}
+  #chat-auth .chat-input{min-height:49px;font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  #chat-auth .chat-input,#chat-auth .chat-primary-btn{transition:none!important}
+}
