@@ -210,7 +210,6 @@
     $('feed-muted-stories-list')?.addEventListener('click',event=>{const button=event.target.closest('[data-story-unmute]');if(!button)return;const ids=mutedStoryIds();ids.delete(button.dataset.storyUnmute);saveMutedStoryIds(ids);openMutedStories();loadStories();notice('Stories unmuted.');});
     $('feed-story-reply-form')?.addEventListener('submit',sendStoryReply);
     $('feed-story-viewer')?.addEventListener('click',e=>{const button=e.target.closest('[data-story-reaction]');if(button)reactToStory(button.dataset.storyReaction);});
-    $('feed-story-viewer')?.addEventListener('click',e=>{const button=e.target.closest('[data-story-reaction]');if(button)reactToStory(button.dataset.storyReaction);});
     document.addEventListener('click',e=>{
       const story=e.target.closest('[data-open-story]');if(story)openStory(story.dataset.openStory);
     });
