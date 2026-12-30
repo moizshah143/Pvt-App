@@ -3,7 +3,7 @@
   const URL = 'https://xarulqxfxyytusctiski.supabase.co';
   const KEY = 'sb_publishable_d0SKkgcfmo6ER7rutfa90Q_DEB5QNBS';
   const $ = id => document.getElementById(id);
-  const client = window.supabase?.createClient ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(URL, KEY))) : null;
+  const client = window.supabase?.createClient ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(URL, KEY, { auth: { storage: window.localStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }))) : null;
   let user = null;
   let profile = null;
   let searchTimer = null;
@@ -214,6 +214,28 @@
     }catch(error){modal.innerHTML='<div class="flex justify-between"><strong>Profile</strong><button id="social-public-profile-close" class="social-action secondary">Close</button></div><p class="social-empty">'+safe(error.message||'Profile load nahi ho saka.')+'</p>';$('social-public-profile-close')?.addEventListener('click',closePublicProfile,{once:true});}
   }
   function closePublicProfile(){const modal=$('social-public-profile-modal');modal?.classList.add('hidden');const url=new URL(location.href);url.searchParams.delete('profile');history.replaceState({},'',url);}
+  async function loadFollowList(type){
+    if(!user)return;
+    const modal=$('social-follow-list-modal'),out=$('social-follow-list'),heading=$('social-follow-list-title');
+    if(!modal||!out)return;
+    const following=type==='following';
+    heading.textContent=following?'Following':'Followers';
+    out.innerHTML='<p class="pvt-feed-loading">Loading…</p>';
+    modal.classList.remove('hidden');
+    try{
+      const column=following?'follower_id':'following_id';
+      const target=following?'following_id':'follower_id';
+      const {data:links,error}=await client.from('social_follows').select('follower_id,following_id').eq(column,user.id).order('created_at',{ascending:false});
+      if(error)throw error;
+      const ids=(links||[]).map(row=>row[target]).filter(Boolean);
+      if(!ids.length){out.innerHTML='<p class="social-empty">No '+(following?'following':'followers')+' yet.</p>';return;}
+      const {data:people,error:peopleError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
+      if(peopleError)throw peopleError;
+      const byId=new Map((people||[]).map(person=>[person.user_id,person]));
+      const rows=ids.map(id=>byId.get(id)).filter(Boolean);
+      out.innerHTML=rows.length?rows.map(person=>'<article class="social-user-row"><img src="'+safe(person.avatar_url||fallbackAvatar)+'" alt="" loading="lazy" decoding="async"><div class="social-user-meta"><strong>'+safe(person.display_name||'Pvt App member')+'</strong><span>@'+safe(person.username||'member')+'</span></div><button type="button" class="social-action" data-follow-list-message="'+safe(person.user_id)+'" data-follow-list-name="'+safe(person.display_name||person.username||'Friend')+'">Message</button>'+(following?'<button type="button" class="social-action secondary" data-follow-list-unfollow="'+safe(person.user_id)+'">Unfollow</button>':'')+'</article>').join(''):'<p class="social-empty">No profiles available.</p>';
+    }catch(error){out.innerHTML='<p class="social-empty">List load nahi ho saki: '+safe(error.message||'Please try again.')+'</p>';}
+  }
   async function followUser(id){try{const {error}=await client.from('social_follows').insert({follower_id:user.id,following_id:id});if(error)throw error;notice('Following!');await searchUsers();await loadProfile();}catch(error){notice(error.message||'Follow nahi ho saka.',true);}}
   async function unfollowUser(id){if(!confirm('Unfollow this account?'))return;try{const {error}=await client.from('social_follows').delete().eq('follower_id',user.id).eq('following_id',id);if(error)throw error;notice('Unfollowed.');await searchUsers();await loadProfile();}catch(error){notice(error.message||'Unfollow nahi ho saka.',true);}}
   async function sendRequest(username){
@@ -360,12 +382,16 @@
     $('social-search-input').addEventListener('input',()=>{clearTimeout(searchTimer);if($('social-search-input').value.trim().length>=3)searchTimer=setTimeout(searchUsers,450);});
     document.querySelectorAll('[data-social-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.socialView)));
     $('social-signout').addEventListener('click',async()=>{await client.auth.signOut();notice('Sign out ho gaye.');});
+    document.querySelectorAll('[data-profile-follow-list]').forEach(button=>button.addEventListener('click',()=>loadFollowList(button.dataset.profileFollowList)));
+    $('social-follow-list-close')?.addEventListener('click',()=>$('social-follow-list-modal')?.classList.add('hidden'));
     document.addEventListener('click',e=>{
       const add=e.target.closest('[data-add]');if(add)sendRequest(add.dataset.add);
       const profileLink=e.target.closest('[data-open-profile]');if(profileLink)openPublicProfile(profileLink.dataset.openProfile);
       const followRequest=e.target.closest('[data-follow-request]');if(followRequest)requestFollow(followRequest.dataset.followRequest);
       const reviewFollow=e.target.closest('[data-review-follow-request]');if(reviewFollow)reviewFollowRequest(reviewFollow.dataset.reviewFollowRequest,reviewFollow.dataset.acceptFollow==='true');
       const reviewDM=e.target.closest('[data-review-dm-request]');if(reviewDM)reviewDMRequest(reviewDM.dataset.reviewDmRequest,reviewDM.dataset.acceptDm==='true');
+      const followListMessage=e.target.closest('[data-follow-list-message]');if(followListMessage){$('social-follow-list-modal')?.classList.add('hidden');window.dispatchEvent(new CustomEvent('pvt:open-friend-chat',{detail:{userId:followListMessage.dataset.followListMessage,name:followListMessage.dataset.followListName||'Friend'}}));return;}
+      const followListUnfollow=e.target.closest('[data-follow-list-unfollow]');if(followListUnfollow){await unfollowUser(followListUnfollow.dataset.followListUnfollow);await loadFollowList('following');return;}
       const follow=e.target.closest('[data-follow]');if(follow)followUser(follow.dataset.follow);
       const unfollow=e.target.closest('[data-unfollow]');if(unfollow)unfollowUser(unfollow.dataset.unfollow);
       const accept=e.target.closest('[data-accept]');if(accept)acceptRequest(accept.dataset.accept);
