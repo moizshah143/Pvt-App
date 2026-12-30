@@ -72,10 +72,12 @@
       const media=await signedUrl(story.media_path);
       content.innerHTML=story.media_type==='video'?'<video src="'+safe(media)+'" autoplay controls playsinline></video>':'<img src="'+safe(media)+'" alt="Story">';
       view.classList.remove('hidden');
+      const replyForm=$('feed-story-reply-form');
+      if(replyForm)replyForm.classList.toggle('hidden',story.user_id===user.id);
       statusMessage('feed-story-reply-status','');
       await loadStoryReplies();
-      const {error:viewError}=await client.from('social_story_views').upsert({story_id:id,viewer_id:user.id},{onConflict:'story_id,viewer_id'});
-      if(viewError)console.warn('Story view could not be saved:',viewError.message);
+      const {error:viewError}=await client.from('social_story_views').insert({story_id:id,viewer_id:user.id});
+      if(viewError&&viewError.code!=='23505')console.warn('Story view could not be saved:',viewError.message);
     }catch(error){notice(error.message||'Story open nahi ho saki.');}
   }
 
