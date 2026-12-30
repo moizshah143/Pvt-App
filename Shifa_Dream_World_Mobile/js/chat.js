@@ -13,6 +13,7 @@
   let activeRoom = null;
   let roomList = [];
   let roomViewFilter = 'all';
+  let roomFolderFilter = '';
   let messageChannel = null;
   let presenceChannel = null;
   let typingTimer = null;
@@ -272,7 +273,8 @@
       const pref=roomPreference(room.id);
       const matchesTerm=[room.displayName,room.username,room.groupName,room.lastMessage].join(' ').toLowerCase().includes(term);
       const matchesFilter=roomViewFilter==='archived'?!!pref.archived:roomViewFilter==='favorites'?!!pref.favorite:roomViewFilter==='unread'?room.unreadCount>0:!pref.archived;
-      return matchesTerm&&matchesFilter;
+      const matchesFolder=!roomFolderFilter||String(pref.folder||'')===roomFolderFilter;
+      return matchesTerm&&matchesFilter&&matchesFolder;
     }).sort((a,b)=>{
       const pa=roomPreference(a.id),pb=roomPreference(b.id);
       return Number(!!pb.pinned)-Number(!!pa.pinned)||Number(!!pb.favorite)-Number(!!pa.favorite);
@@ -283,10 +285,12 @@
       const preview=room.lastMessage||'Send a message';
       const avatar=room.avatarUrl&&/^https:\/\//i.test(room.avatarUrl)?'<img src="'+safe(room.avatarUrl)+'" alt="" loading="lazy" decoding="async" fetchpriority="low">':room.roomType==='group'?'<i class="fa-solid fa-user-group"></i>':room.roomType==='invite'?'<i class="fa-solid fa-lock"></i>':safe((label.trim()[0]||'F').toUpperCase());
       const presenceText=room.roomType==='direct'?(room.presenceAllowed&&room.presenceOnline?'Active now':formatLastSeen(room.lastSeenAt)):'';
-      return '<article class="chat-inbox-item"><button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+(pref.pinned?' <i class="fa-solid fa-thumbtack chat-room-indicator" aria-label="Pinned"></i>':'')+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<i class="fa-solid fa-chevron-right"></i></span></button><div class="chat-room-actions"><button type="button" data-room-favorite="'+safe(room.id)+'" aria-label="'+(pref.favorite?'Remove favorite':'Add favorite')+'" title="'+(pref.favorite?'Remove favorite':'Add favorite')+'"><i class="fa-'+(pref.favorite?'solid':'regular')+' fa-star"></i></button><button type="button" data-room-pin="'+safe(room.id)+'" aria-label="'+(pref.pinned?'Unpin chat':'Pin chat')+'" title="'+(pref.pinned?'Unpin chat':'Pin chat')+'"><i class="fa-solid fa-thumbtack"></i></button><button type="button" data-room-archive="'+safe(room.id)+'" aria-label="'+(pref.archived?'Unarchive chat':'Archive chat')+'" title="'+(pref.archived?'Unarchive chat':'Archive chat')+'"><i class="fa-solid fa-box-archive"></i></button></div></article>';
+      return '<article class="chat-inbox-item"><button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+(pref.pinned?' <i class="fa-solid fa-thumbtack chat-room-indicator" aria-label="Pinned"></i>':'')+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<i class="fa-solid fa-chevron-right"></i></span></button><div class="chat-room-actions"><button type="button" data-room-favorite="'+safe(room.id)+'" aria-label="'+(pref.favorite?'Remove favorite':'Add favorite')+'" title="'+(pref.favorite?'Remove favorite':'Add favorite')+'"><i class="fa-'+(pref.favorite?'solid':'regular')+' fa-star"></i></button><button type="button" data-room-pin="'+safe(room.id)+'" aria-label="'+(pref.pinned?'Unpin chat':'Pin chat')+'" title="'+(pref.pinned?'Unpin chat':'Pin chat')+'"><i class="fa-solid fa-thumbtack"></i></button><button type="button" data-room-folder="'+safe(room.id)+'" aria-label="Choose folder" title="'+(pref.folder?'Folder: '+safe(pref.folder):'Add to folder')+'"><i class="fa-solid fa-folder"></i></button><button type="button" data-room-archive="'+safe(room.id)+'" aria-label="'+(pref.archived?'Unarchive chat':'Archive chat')+'" title="'+(pref.archived?'Unarchive chat':'Archive chat')+'"><i class="fa-solid fa-box-archive"></i></button></div></article>';
     }).join(''):'<p class="chat-inbox-no-results">'+(roomViewFilter==='archived'?'No archived chats.':roomViewFilter==='favorites'?'No favorite chats yet.':roomViewFilter==='unread'?'No unread chats.':roomList.length?'No conversations found.':'No conversations yet.')+'</p>';
     $('chat-no-room')?.classList.toggle('hidden',roomList.length>0);
     document.querySelectorAll('[data-room-filter]').forEach(button=>button.classList.toggle('active',button.dataset.roomFilter===roomViewFilter));
+    const folderSelect=$('chat-folder-filter');
+    if(folderSelect){const folders=[...new Set(roomList.map(room=>roomPreference(room.id).folder).filter(Boolean))].sort();folderSelect.innerHTML='<option value="">All folders</option>'+folders.map(folder=>'<option value="'+safe(folder)+'">'+safe(folder)+'</option>').join('');folderSelect.value=folders.includes(roomFolderFilter)?roomFolderFilter:'';if(roomFolderFilter&&!folders.includes(roomFolderFilter))roomFolderFilter='';}
   }
   async function loadRooms() {
     const {data, error} = await client.from('room_members')
@@ -2466,9 +2470,11 @@
       const favorite=e.target.closest('[data-room-favorite]');if(favorite){const id=favorite.dataset.roomFavorite,p=roomPreference(id);updateRoomPreference(id,{favorite:!p.favorite});return;}
       const pin=e.target.closest('[data-room-pin]');if(pin){const id=pin.dataset.roomPin,p=roomPreference(id);updateRoomPreference(id,{pinned:!p.pinned});return;}
       const archive=e.target.closest('[data-room-archive]');if(archive){const id=archive.dataset.roomArchive,p=roomPreference(id);updateRoomPreference(id,{archived:!p.archived});notify(p.archived?'Chat unarchived.':'Chat archived.');return;}
+      const folder=e.target.closest('[data-room-folder]');if(folder){const id=folder.dataset.roomFolder,p=roomPreference(id);const next=window.prompt('Folder name (for example: Friends, Family, Work). Leave blank to remove folder.',p.folder||'');if(next===null)return;updateRoomPreference(id,{folder:next.trim().slice(0,24)});notify(next.trim()?'Chat folder updated.':'Chat removed from folder.');return;}
       const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room);
     });
     document.querySelectorAll('[data-room-filter]').forEach(button=>button.addEventListener('click',()=>{roomViewFilter=button.dataset.roomFilter;renderRooms();}));
+    $('chat-folder-filter')?.addEventListener('change',event=>{roomFolderFilter=event.target.value;renderRooms();});
     $('chat-inbox-search')?.addEventListener('input',renderRooms);
     $('chat-inbox-back')?.addEventListener('click',()=>{activeThreadId=null;$('chat-conversation')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');disconnectChannels();renderRooms();});
     $('chat-find-friends')?.addEventListener('click',()=>{if(typeof window.switchTab==='function')window.switchTab('social');});
