@@ -1209,6 +1209,7 @@
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
+    applyChatWallpaper();
     const retentionSeconds=activeRoom.messageRetentionSeconds||0;
     const retentionLabel=retentionSeconds===60?'1 minute':retentionSeconds===3600?'1 hour':retentionSeconds===86400?'1 day':retentionSeconds===604800?'7 days':'Off';
     const retentionButton=$('chat-retention-btn');
@@ -1422,6 +1423,33 @@
       await fetchMessages();
     }catch(error){notify(error.message,true);}
     finally{sending=false;$('chat-send-btn').disabled=false;input.focus();}
+  }
+  const CHAT_WALLPAPER_KEY='pvt-chat-wallpapers-v1';
+  const CHAT_WALLPAPERS={
+    default:'',
+    aurora:'radial-gradient(ellipse at 15% 18%,rgba(139,92,246,.2),transparent 55%),linear-gradient(145deg,#171426,#10101c)',
+    rose:'radial-gradient(ellipse at 85% 15%,rgba(240,165,213,.18),transparent 52%),linear-gradient(145deg,#29182f,#171426)',
+    ocean:'radial-gradient(ellipse at 15% 80%,rgba(80,180,210,.16),transparent 55%),linear-gradient(145deg,#10232e,#15172b)',
+    midnight:'linear-gradient(145deg,#11101c,#211c35)'
+  };
+  function readChatWallpapers(){try{return JSON.parse(localStorage.getItem(CHAT_WALLPAPER_KEY)||'{}');}catch{return {};}}
+  function applyChatWallpaper(){
+    if(!messagesEl||!activeRoom)return;
+    const choice=readChatWallpapers()[activeRoom.id]||'default';
+    messagesEl.style.backgroundImage=CHAT_WALLPAPERS[choice]||'';
+    messagesEl.style.backgroundSize='cover';
+    messagesEl.style.backgroundAttachment='local';
+    const button=$('chat-wallpaper-btn');
+    if(button){button.title='Chat wallpaper: '+choice;button.classList.toggle('is-active',choice!=='default');}
+  }
+  function setChatWallpaper(){
+    if(!activeRoom)return;
+    const current=readChatWallpapers()[activeRoom.id]||'default';
+    const choice=(prompt('Choose chat wallpaper: default, aurora, rose, ocean, midnight',current)||'').trim().toLowerCase();
+    if(!choice)return;
+    if(!Object.prototype.hasOwnProperty.call(CHAT_WALLPAPERS,choice)){notify('Choose default, aurora, rose, ocean or midnight.',true);return;}
+    try{const saved=readChatWallpapers();saved[activeRoom.id]=choice;localStorage.setItem(CHAT_WALLPAPER_KEY,JSON.stringify(saved));applyChatWallpaper();notify('Chat wallpaper updated on this device.');}
+    catch(error){notify('Wallpaper could not be saved on this device.',true);}
   }
   async function setMessageRetention(){
     if(!activeRoom)return;
@@ -2452,6 +2480,7 @@
       if(file) sendDocument(file);
     });
     $('chat-retention-btn')?.addEventListener('click',setMessageRetention);
+    $('chat-wallpaper-btn')?.addEventListener('click',setChatWallpaper);
     $('chat-image-view-once')?.addEventListener('change',e=>{viewOnceNextImage=!!e.target.checked;});
     $('chat-image-input')?.addEventListener('change',e=>{
       const file=e.target.files?.[0];if(!file)return;
