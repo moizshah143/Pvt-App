@@ -24,6 +24,7 @@
   let roomBookmarks = [];
   let roomPins = [];
   let roomMessageViews = [];
+  let roomReceipts = [];
   let messageExpiryTimer = null;
   let realtimeRefreshTimer = null;
   let viewOnceNextImage = false;
@@ -1060,7 +1061,8 @@
       const edited=msg.edited_at?'<span class="chat-edited">edited</span>':'';
       const replyButton=!msg.deleted_at?'<button class="chat-reply-message" data-reply="'+safe(msg.id)+'" aria-label="Reply to message"><i class="fa-solid fa-reply"></i></button>':'';
       const forwardButton=!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.body&&msg.encryption_version!==1?'<button type="button" class="chat-forward-message" data-forward="'+safe(msg.id)+'" aria-label="Forward message" title="Forward"><i class="fa-solid fa-share"></i></button>':'';
-      const receipt=mine&&activeRoom.roomType!=='group'&&privacySettings?.read_receipts_enabled!==false&&activeRoom.peerReadReceiptsAllowed!==false?'<span class="chat-receipt">'+(activeRoom.lastReadAt&&new Date(activeRoom.lastReceiptAt)>=new Date(msg.created_at)?'Seen ✓✓':'Sent ✓')+'</span>':'';
+      const messageReceipt=mine&&activeRoom.roomType!=='group'?roomReceipts.find(item=>item.message_id===msg.id&&item.user_id===activeRoom.peerId):null;
+      const receipt=mine&&activeRoom.roomType!=='group'?'<span class="chat-receipt" aria-label="'+(messageReceipt?.read_at&&activeRoom.peerReadReceiptsAllowed!==false?'Seen':messageReceipt?.delivered_at?'Delivered':'Sent')+'">'+(messageReceipt?.read_at&&activeRoom.peerReadReceiptsAllowed!==false?'Seen ✓✓':messageReceipt?.delivered_at?'Delivered ✓✓':'Sent ✓')+'</span>':'';
       const editButton=mine&&!msg.deleted_at&&!msg.image_path&&!msg.audio_path&&!mediaItem.attachment&&msg.encryption_version!==1&&now-new Date(msg.created_at).getTime()<=15*60*1000?'<button class="chat-edit-message" data-edit="'+safe(msg.id)+'" aria-label="Edit message" title="Edit (15 min)"><i class="fa-solid fa-pen"></i></button>':'';
       const copyButton=!msg.deleted_at&&(msg.displayBody||msg.body)?'<button class="chat-copy-message" data-copy="'+safe(msg.id)+'" aria-label="Copy message" title="Copy"><i class="fa-regular fa-copy"></i></button>':'';
       const undoButton=mine&&!msg.deleted_at&&now-new Date(msg.created_at).getTime()<=10*1000?'<button class="chat-unsend-message" data-unsend="'+safe(msg.id)+'" aria-label="Undo send" title="Undo send"><i class="fa-solid fa-rotate-left"></i></button>':'';
@@ -1097,6 +1099,12 @@
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
     roomMessages=data||[];
+    const roomId=activeRoom.id;
+    const {data:receiptRows,error:receiptError}=await client.from('chat_message_receipts')
+      .select('message_id,user_id,delivered_at,read_at').eq('room_id',roomId);
+    if(receiptError){console.warn('Message receipts:',receiptError.message);roomReceipts=[];}
+    else roomReceipts=receiptRows||[];
+    if(activeRoom?.id!==roomId)return;
     const {data:reactions,error:reactionError}=await client.from('chat_message_reactions')
       .select('id,message_id,user_id,emoji').eq('room_id',activeRoom.id);
     if(reactionError){console.warn('Message reactions:',reactionError.message);roomReactions=[];}
@@ -1139,6 +1147,9 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_messages',filter:'room_id=eq.'+roomId},async payload=>{
         if(payload.eventType==='INSERT' && payload.new.sender_id!==user.id) await markRead();
         scheduleRealtimeMessageRefresh();
+      })
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_receipts',filter:'room_id=eq.'+roomId},()=>{
+        if(activeRoom?.id===roomId)scheduleRealtimeMessageRefresh();
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'room_members',filter:'room_id=eq.'+roomId},async()=>{
         if(activeRoom?.id!==roomId)return;
