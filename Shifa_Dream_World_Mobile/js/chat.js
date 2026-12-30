@@ -259,6 +259,8 @@
     if (error) throw error;
     const valid=(data||[]).filter(row=>row.chat_rooms);
     const ids=valid.map(row=>row.room_id);
+    // Inbox sync means incoming messages have reached this signed-in device, without marking them read.
+    await markRoomMessagesDelivered(ids);
     const memberRows=ids.length?(await client.from('room_members').select('room_id,user_id').in('room_id',ids).neq('user_id',user.id)).data||[]:[];
     const friendIds=[...new Set(memberRows.map(m=>m.user_id))];
     const profiles=friendIds.length?(await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',friendIds)).data||[]:[];
@@ -676,6 +678,11 @@
       if(room)room.unreadCount=0;
       renderRooms();
     }
+  }
+  async function markRoomMessagesDelivered(roomIds) {
+    const ids=[...new Set((roomIds||[]).filter(Boolean))];
+    const results=await Promise.all(ids.map(roomId=>client.rpc('mark_private_chat_delivered',{p_room_id:roomId})));
+    results.forEach((result,index)=>{if(result.error)console.warn('Delivery receipt for room '+ids[index]+':',result.error.message);});
   }
   async function loadDraft(roomId) {
     const input=$('chat-message-input');
