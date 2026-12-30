@@ -2508,6 +2508,8 @@
     client.auth.onAuthStateChange((event,session)=>{
       authEventReceived=true;
       if(event==='PASSWORD_RECOVERY')passwordRecovery=true;
+      // Token rotation does not change identity; avoid restarting inbox loads/channels.
+      if(event==='TOKEN_REFRESHED'&&(session?.user?.id||null)===(user?.id||null))return;
       window.setTimeout(()=>onSession(session),0);
     });
     client.auth.getSession().then(({data,error})=>{
