@@ -1161,6 +1161,8 @@
     if(pinError){console.warn('Room pins:',pinError.message);roomPins=[];}else roomPins=pins||[];
     const {data:viewRows,error:viewError}=await client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',activeRoom.id).eq('user_id',user.id);
     if(viewError){console.warn('View-once receipts:',viewError.message);roomMessageViews=[];}else roomMessageViews=viewRows||[];
+    const {error:deliveryError}=await client.rpc('mark_private_chat_delivered',{p_room_id:activeRoom.id});
+    if(deliveryError)console.warn('Delivery receipt:',deliveryError.message);
     const {data:receiptRows,error:receiptError}=await client.from('chat_message_receipts').select('message_id,user_id,delivered_at,read_at').eq('room_id',activeRoom.id);
     if(receiptError){console.warn('Message delivery receipts:',receiptError.message);roomMessageReceipts=[];}else roomMessageReceipts=receiptRows||[];
     if(activeRoom.roomType==='group') await loadGroupBoard();
