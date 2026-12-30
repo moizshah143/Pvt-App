@@ -1382,29 +1382,35 @@
     const input=$('chat-message-input');
     const body=input.value.trim();
     if(!body||!activeRoom||sending) return;
+    const roomId=activeRoom.id;
+    const room=activeRoom;
+    const threadId=activeThreadId;
+    const replyToId=replyingTo?.id||null;
     sending=true;
     $('chat-send-btn').disabled=true;
     try{
-      if(activeRoom.e2eeEnabled&&!navigator.onLine)throw new Error('Encrypted messages ko abhi online send karna zaroori hai.');
+      if(room.e2eeEnabled&&!navigator.onLine)throw new Error('Encrypted messages ko abhi online send karna zaroori hai.');
       if(!navigator.onLine){
-        await queueOfflineText(activeRoom.id,body,replyingTo?.id||null,activeThreadId);
+        await queueOfflineText(roomId,body,replyToId,threadId);
         input.value='';input.style.height='auto';replyingTo=null;renderReplyComposer();
         notify('Message is device par securely save ho gaya. Internet aate hi send hoga.');
         setStatus('Offline · message queued securely on this device');
         return;
       }
       const clientMessageId=crypto.randomUUID();
-      const encrypted=activeRoom.e2eeEnabled?await encryptRoomMessage(activeRoom.id,activeRoom.peerId,body):{};
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:activeRoom.e2eeEnabled?'':body,...encrypted,reply_to:replyingTo?.id||null,thread_id:activeThreadId,client_message_id:clientMessageId}).select('id').single();
+      const encrypted=room.e2eeEnabled?await encryptRoomMessage(roomId,room.peerId,body):{};
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:room.e2eeEnabled?'':body,...encrypted,reply_to:replyToId,thread_id:threadId,client_message_id:clientMessageId}).select('id').single();
       if(error) throw error;
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
-      input.value='';
-      input.style.height='auto';
-      await clearDraft(activeRoom.id);
-      replyingTo=null; renderReplyComposer();
-      await fetchMessages();
+      if(activeRoom?.id===roomId){
+        input.value='';
+        input.style.height='auto';
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        await clearDraft(roomId);
+        await fetchMessages();
+      }
     }catch(error){notify(error.message,true);}
-    finally{sending=false;$('chat-send-btn').disabled=false;input.focus();}
+    finally{sending=false;$('chat-send-btn').disabled=false;if(activeRoom?.id===roomId)input.focus();}
   }
   async function setMessageRetention(){
     if(!activeRoom)return;
@@ -1446,21 +1452,26 @@
       notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
     }
     if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);return;}
+    const roomId=activeRoom.id;
+    const threadId=activeThreadId;
+    const replyToId=replyingTo?.id||null;
     const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
-    const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     setStatus('Image uploading…');
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',caption:caption||null,image_path:path,view_once:!!viewOnce,reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:'',caption:caption||null,image_path:path,view_once:!!viewOnce,reply_to:replyToId,thread_id:threadId}).select('id').single();
       if(error){await client.storage.from('chat-images').remove([path]);throw error;}
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
-      replyingTo=null; renderReplyComposer();
-      $('chat-image-caption').value='';
-      $('chat-image-view-once').checked=false;viewOnceNextImage=false;
-      $('chat-image-preview-wrap').classList.add('hidden');
-      $('chat-image-input').value='';
-      await fetchMessages();
+      if(activeRoom?.id===roomId){
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        $('chat-image-caption').value='';
+        $('chat-image-view-once').checked=false;viewOnceNextImage=false;
+        $('chat-image-preview-wrap').classList.add('hidden');
+        $('chat-image-input').value='';
+        await fetchMessages();
+      }
       notify('Image send ho gayi.');
     }catch(error){notify(error.message,true);}
     finally{setStatus('Messages are private to this room');}
