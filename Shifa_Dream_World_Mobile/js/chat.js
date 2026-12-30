@@ -10,6 +10,7 @@
     : null;
 
   let user = null;
+  let sessionRevision = 0;
   let activeRoom = null;
   let roomList = [];
   let messageChannel = null;
@@ -2257,24 +2258,46 @@
   async function beginMfaGate(){const f=await client.auth.mfa.listFactors();if(f.error)throw f.error;const factor=[...(f.data?.totp||[])].find(x=>x.status==='verified');if(!factor)return false;const aal=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(aal.error)throw aal.error;if(aal.data?.currentLevel==='aal2')return false;const ch=await client.auth.mfa.challenge({factorId:factor.id});if(ch.error)throw ch.error;pendingMfaFactorId=factor.id;pendingMfaChallengeId=ch.data.id;$('chat-inbox-panel')?.classList.add('hidden');$('chat-notification-settings')?.classList.add('hidden');$('chat-mfa-gate')?.classList.remove('hidden');$('chat-mfa-login-code').value='';$('chat-mfa-gate-status').textContent='';return true;}
   async function verifyMfaLogin(event){event.preventDefault();const code=$('chat-mfa-login-code').value.trim();if(!/^[0-9]{6}$/.test(code)){notify('Enter a valid 6-digit code.',true);return;}const {error}=await client.auth.mfa.verify({factorId:pendingMfaFactorId,challengeId:pendingMfaChallengeId,code});if(error){$('chat-mfa-gate-status').textContent=error.message;return;}await client.auth.refreshSession();pendingMfaFactorId=null;pendingMfaChallengeId=null;$('chat-mfa-gate').classList.add('hidden');await onSession((await client.auth.getSession()).data.session);}
   async function onSession(session) {
-    user=session?.user||null;
+    const revision=++sessionRevision;
+    const nextUser=session?.user||null;
+    const nextUserId=nextUser?.id||null;
+    if(user?.id&&user.id!==nextUserId){
+      stopPrivacyPresence();disconnectChannels();
+      activeRoom=null;roomList=[];roomMessages=[];roomReactions=[];roomAttachments=[];
+      roomBookmarks=[];roomPins=[];roomMessageViews=[];roomReceipts=[];
+      groupItems=[];groupVotes=[];activeThreadId=null;selectedMessageIds.clear();
+      senderProfiles.clear();groupMemberRoles.clear();signedMediaUrlCache.clear();
+      privacySettings=null;notificationSettings=null;vipContacts=[];vipProfiles=[];
+      if(messagesEl)messagesEl.innerHTML='';
+    }
+    user=nextUser;
+    const isCurrent=()=>revision===sessionRevision&&((user?.id||null)===nextUserId);
     if(passwordRecovery){
       authPanel?.classList.remove('hidden'); roomPanel?.classList.add('hidden');
       $('chat-signin-form')?.classList.add('hidden'); $('chat-signup-form')?.classList.add('hidden');
       $('chat-recovery-form')?.classList.remove('hidden'); return;
     }
-    if(!user){stopPrivacyPresence();showAuth();setStatus('Sign in to open your private chat');return;}
+    if(!nextUser){
+      stopPrivacyPresence();showAuth();activeRoom=null;roomList=[];roomMessages=[];
+      if(messagesEl)messagesEl.innerHTML='';
+      setStatus('Sign in to open your private chat');return;
+    }
     showApp();
     try{
       if(await beginMfaGate())return;
+      if(!isCurrent())return;
       $('chat-mfa-gate')?.classList.add('hidden');
       await loadNotificationSettings();
+      if(!isCurrent())return;
       await loadPrivacySettings();
+      if(!isCurrent())return;
       await loadAccountSecurity();
+      if(!isCurrent())return;
       await loadRooms();
+      if(!isCurrent())return;
       const requestedRoom=new URLSearchParams(location.search).get('room');
       if(requestedRoom && roomList.some(room=>room.id===requestedRoom)) await openRoom(requestedRoom);
-    }catch(error){notify(error.message,true);}
+    }catch(error){if(isCurrent())notify(error.message,true);}
   }
   function init() {
     window.addEventListener('online',()=>{setStatus('Back online · syncing queued messages…');flushOfflineTextQueue();});
@@ -2470,11 +2493,16 @@
     });
     $('chat-image-viewer-close')?.addEventListener('click',()=>{const viewer=$('chat-image-viewer');viewer.classList.add('hidden');viewer.classList.remove('is-view-once');$('chat-image-viewer-img').removeAttribute('src');if(viewOnceCloseTimer)window.clearTimeout(viewOnceCloseTimer);});
     window.addEventListener('beforeunload',()=>{stopVoiceTracks();if(pendingVoiceUrl)URL.revokeObjectURL(pendingVoiceUrl);});
+    let authEventReceived=false;
     client.auth.onAuthStateChange((event,session)=>{
-      if(event==='PASSWORD_RECOVERY'){passwordRecovery=true;window.setTimeout(()=>onSession(session),0);return;}
+      authEventReceived=true;
+      if(event==='PASSWORD_RECOVERY')passwordRecovery=true;
       window.setTimeout(()=>onSession(session),0);
     });
-    client.auth.getSession().then(({data})=>onSession(data.session));
+    client.auth.getSession().then(({data,error})=>{
+      if(error){notify(error.message||'Session load nahi ho saka.',true);return;}
+      if(!authEventReceived)onSession(data.session);
+    });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
