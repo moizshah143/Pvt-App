@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const main = $('main-app');
   const tabs = ['chat','home','social','calls','profile'];
-  let activeTab = 'home';
+  let activeTab = 'chat';
   let transitionPending = false;
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const prepareImage = image => {
@@ -93,12 +93,12 @@
     button.addEventListener('click',()=>switchTab(button.dataset.tab));
   });
   window.addEventListener('popstate',event=>{
-    const tab=event.state?.pvtTab||new URLSearchParams(location.search).get('tab')||'home';
+    const tab=event.state?.pvtTab||new URLSearchParams(location.search).get('tab')||'chat';
     switchTab(tab,{fromHistory:true,history:false});
   });
   const launchTab = new URLSearchParams(location.search).get('tab');
-  renderTab(tabs.includes(launchTab)?launchTab:'home');
-  history.replaceState({pvtTab:tabs.includes(launchTab)?launchTab:'home'},'',location.href);
+  renderTab(tabs.includes(launchTab)?launchTab:'chat');
+  history.replaceState({pvtTab:tabs.includes(launchTab)?launchTab:'chat'},'',location.href);
 
   // Small liquid ripple feedback, disabled for reduced-motion users.
   document.addEventListener('pointerdown',event=>{
