@@ -384,7 +384,7 @@
     $('social-signout').addEventListener('click',async()=>{await client.auth.signOut();notice('Sign out ho gaye.');});
     document.querySelectorAll('[data-profile-follow-list]').forEach(button=>button.addEventListener('click',()=>loadFollowList(button.dataset.profileFollowList)));
     $('social-follow-list-close')?.addEventListener('click',()=>$('social-follow-list-modal')?.classList.add('hidden'));
-    document.addEventListener('click',e=>{
+    document.addEventListener('click',async e=>{
       const add=e.target.closest('[data-add]');if(add)sendRequest(add.dataset.add);
       const profileLink=e.target.closest('[data-open-profile]');if(profileLink)openPublicProfile(profileLink.dataset.openProfile);
       const followRequest=e.target.closest('[data-follow-request]');if(followRequest)requestFollow(followRequest.dataset.followRequest);
