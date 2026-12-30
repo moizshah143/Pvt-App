@@ -184,6 +184,8 @@
       user=data.session?.user||null;loadStories();
     });
     window.addEventListener('pvt:friend-removed',loadStories);
+    window.addEventListener('focus',loadStories);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadStories();});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
