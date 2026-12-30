@@ -6,7 +6,7 @@
   const MAX_FRIEND_PRESENCE_CHANNELS = 20;
   const $ = (id) => document.getElementById(id);
   const client = window.supabase?.createClient
-    ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)))
+    ? (window.pvtSupabaseClient || (window.pvtSupabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: window.localStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })))
     : null;
 
   let user = null;
