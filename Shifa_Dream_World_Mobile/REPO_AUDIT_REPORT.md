@@ -31,7 +31,7 @@ Live Supabase migration ledger:
   - `20261230114839_allow_longer_usernames_up_to_64_chars.sql`
   - `20261230114909_support_search_for_long_usernames.sql`
 - Read-only schema checks confirmed `public.social_story_replies`, `private.can_view_social_story(uuid)`, the 3–64 character username constraint, `public.get_social_profile_preview(text)`, and `public.search_social_profiles(text)` exist in production.
-- 29 applied ledger versions still have no matching active migration file in this branch. These include the initial chat/social schema migrations and several foundational chat migrations. The missing-file count is a repository history/reproducibility gap, not evidence that those features are absent from production.
+- 29 applied ledger versions still have no matching active migration file in this branch. These include the initial chat/social schema migrations and several foundational chat migrations. The missing-file count is a repository history/reproducibility gap, not evidence that those features are absent from production. A detailed 86-entry ledger-to-file matrix is recorded in `MIGRATION_RECONCILIATION.md`. GitHub commit-history and code-search checks did not find recoverable copies of the 29 missing SQL files in the repository's available branches.
 
 The default `main` branch has two files with the same version prefix `20261229000200`. The repair branch fixes this collision and moves seven superseded scripts into `supabase/legacy-migrations/`. This improves ordering, but does not resolve the 32 missing historical migration files. The repository is therefore not a complete reproducible database bootstrap.
 
@@ -80,7 +80,7 @@ Do not describe the app as fully QA-approved based on static checks or this audi
 ## Recommended next sequence
 
 1. Keep production deployment unchanged.
-2. Recover or formally document the 29 missing historical migration files so a fresh database can be bootstrapped reproducibly.
+2. Recover the 29 missing historical migration files from a trusted original backup/archive; if unavailable, reconstruct only after a complete production schema/RPC/policy/storage comparison and disposable development-database validation. The exact per-version status is in `MIGRATION_RECONCILIATION.md`.
 3. Remove the excluded feed/reels/posts scope from the repair branch before considering a merge.
 4. Review the 42 authenticated-callable `SECURITY DEFINER` RPC warnings individually; do not silence them blindly.
 5. Enable leaked-password protection in Supabase Auth settings.
