@@ -50,6 +50,7 @@
   }
   window.switchTab = switchTab;
   $('btn-enter')?.addEventListener('click', () => {
+    $('entry-screen')?.classList.add('hidden');
     main?.classList.remove('hidden');
     switchTab('home');
   });
