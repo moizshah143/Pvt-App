@@ -72,9 +72,39 @@
       const media=await signedUrl(story.media_path);
       content.innerHTML=story.media_type==='video'?'<video src="'+safe(media)+'" autoplay controls playsinline></video>':'<img src="'+safe(media)+'" alt="Story">';
       view.classList.remove('hidden');
-      await client.from('social_story_views').insert({story_id:id,viewer_id:user.id});
+      statusMessage('feed-story-reply-status','');
+      await loadStoryReplies();
+      const {error:viewError}=await client.from('social_story_views').upsert({story_id:id,viewer_id:user.id},{onConflict:'story_id,viewer_id'});
+      if(viewError)console.warn('Story view could not be saved:',viewError.message);
     }catch(error){notice(error.message||'Story open nahi ho saki.');}
   }
+
+  async function loadStoryReplies(){
+    const list=$('feed-story-replies');if(!list||!activeStory||!user)return;
+    list.innerHTML='<p class="pvt-feed-loading">Loading replies…</p>';
+    const {data,error}=await client.from('social_story_replies').select('id,sender_id,body,created_at').eq('story_id',activeStory.id).order('created_at',{ascending:true}).limit(50);
+    if(error){list.innerHTML='<p class="pvt-feed-loading">Replies are unavailable right now.</p>';statusMessage('feed-story-reply-status',error.message);return;}
+    const rows=data||[];$('feed-story-reply-count').textContent=rows.length+' replies';
+    if(!rows.length){list.innerHTML='<p class="pvt-feed-loading">No replies yet. Send a private reply.</p>';return;}
+    const ids=[...new Set(rows.map(row=>row.sender_id))];
+    const {data:profiles}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
+    const map=new Map((profiles||[]).map(profile=>[profile.user_id,profile]));
+    list.innerHTML=rows.map(row=>{const profile=map.get(row.sender_id)||{};const own=row.sender_id===user.id;return '<article class="pvt-story-reply '+(own?'is-mine':'')+'"><strong>'+safe(own?'You':profile.display_name||profile.username||'Pvt App member')+'</strong><p>'+safe(row.body)+'</p><time>'+safe(relativeTime(row.created_at))+'</time></article>';}).join('');
+    list.scrollTop=list.scrollHeight;
+  }
+  async function sendStoryReply(event){
+    event.preventDefault();if(!activeStory||!user)return;
+    const form=event.currentTarget,button=form.querySelector('button[type=submit]'),input=form.elements.reply,body=input.value.trim();
+    if(!body)return;
+    button.disabled=true;statusMessage('feed-story-reply-status','Sending…');
+    try{
+      const {error}=await client.from('social_story_replies').insert({story_id:activeStory.id,sender_id:user.id,body});
+      if(error)throw error;
+      form.reset();statusMessage('feed-story-reply-status','Reply sent.');await loadStoryReplies();
+    }catch(error){statusMessage('feed-story-reply-status',error.message||'Reply could not be sent.');}
+    finally{button.disabled=false;}
+  }
+
   async function reactToStory(reaction){
     if(!activeStory||!user)return;
     const removed=await client.from('social_story_reactions').delete().eq('story_id',activeStory.id).eq('user_id',user.id);
@@ -139,12 +169,10 @@
     $('feed-story-close')?.addEventListener('click',()=>hideModal('feed-story-modal'));
     $('feed-story-viewer-close')?.addEventListener('click',()=>{$('feed-story-viewer')?.classList.add('hidden');$('feed-story-viewer-content').innerHTML='';activeStory=null;});
     $('feed-story-form')?.addEventListener('submit',createStory);
+    $('feed-story-reply-form')?.addEventListener('submit',sendStoryReply);
     $('feed-story-viewer')?.addEventListener('click',e=>{const button=e.target.closest('[data-story-reaction]');if(button)reactToStory(button.dataset.storyReaction);});
     document.addEventListener('click',e=>{
       const story=e.target.closest('[data-open-story]');if(story)openStory(story.dataset.openStory);
-      const comment=e.target.closest('[data-post-comment]');if(comment)addComment(comment.dataset.postComment);
-      const share=e.target.closest('[data-post-share]');if(share)sharePost(share.dataset.postShare);
-      const save=e.target.closest('[data-post-save]');if(save)toggleSave(save.dataset.postSave);
     });
     document.addEventListener('pvt:tab-changed',e=>{if(e.detail.tab==='home')loadFeed();});
   }
