@@ -1842,7 +1842,7 @@
     const password=String(form.elements.password?.value||'');
     const displayName=String(form.elements.displayName?.value||'').trim();
     const confirmPassword=String(form.elements.confirmPassword?.value||'');
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)){setAuthFeedback('Please enter a valid email address.',true);return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){setAuthFeedback('Please enter a valid email address.',true);return;}
     if(password.length<8||password.length>72){setAuthFeedback('Password must be between 8 and 72 characters.',true);return;}
     if(mode==='signup'){
       if(displayName.length<2||displayName.length>40){setAuthFeedback('Name must be 2–40 characters.',true);return;}
