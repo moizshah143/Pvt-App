@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+const token = extractBearerToken(req.headers.get('Authorization'));
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || (() => {
@@ -30,7 +31,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return reply({ error: 'Method not allowed.' }, 405);
   if (!admin || !serviceKey) return reply({ error: 'Cleanup worker is not configured.' }, 503);
 
-  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\\s+/i, '');
+  import { extractBearerToken } from './auth.ts';
   if (!token || !constantTimeEqual(token, serviceKey)) {
     return reply({ error: 'Service authentication required.' }, 401);
   }
