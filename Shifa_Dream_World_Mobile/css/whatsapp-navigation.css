@@ -48,7 +48,7 @@ body.pvt-chat-open #tab-chat>#chat-saved-panel{display:none!important}
 #tab-chat .chat-header-more>summary{width:38px;height:38px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#d7e6e2;list-style:none}
 #tab-chat .chat-header-more>summary::-webkit-details-marker{display:none}
 #tab-chat .chat-header-more-menu{position:absolute;top:44px;right:0;z-index:20;width:218px;display:grid;gap:2px;padding:7px;border:1px solid rgba(220,235,230,.14);border-radius:14px;background:#203039;box-shadow:0 12px 35px rgba(0,0,0,.35)}
-#tab-chat .chat-header-more-menu .chat-clear-btn{width:100%!important;min-width:0!important;height:42px!important;display:flex!important;justify-content:flex-start;gap:10px;padding:0 10px;border-radius:9px!important;font-size:12px!important;text-align:left}
+#tab-chat .chat-header-more-menu .chat-menu-action{width:100%!important;min-width:0!important;height:42px!important;display:flex!important;justify-content:flex-start;gap:10px;padding:0 10px;border-radius:9px!important;font-size:12px!important;text-align:left}
 #tab-chat .chat-messages{min-height:0!important;max-height:none!important;flex:1 1 auto;overflow-y:auto;padding:16px 12px 20px!important;background-color:#0b171c;background-image:radial-gradient(rgba(188,214,205,.045) .7px,transparent .7px)!important;background-size:18px 18px;overscroll-behavior:contain}
 #tab-chat .chat-message{max-width:min(84%,520px);margin:2px 0}
 #tab-chat .chat-message.mine .chat-bubble{background:#075e54!important;border:0!important;border-radius:17px 17px 4px 17px!important;box-shadow:none!important}
