@@ -1302,28 +1302,42 @@
   async function startVoiceRecording() {
     if(!user||!activeRoom||mediaRecorder?.state==='recording') return;
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){notify('Is browser mein secure microphone recording available nahi hai.',true);return;}
+    const roomAtStart=activeRoom.id;
     try{
-      audioStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-      const candidates=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+      audioStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+      if(!activeRoom||activeRoom.id!==roomAtStart){stopVoiceTracks();return;}
+      const candidates=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/ogg'];
       const mimeType=candidates.find(type=>MediaRecorder.isTypeSupported?.(type))||'';
-      mediaRecorder=new MediaRecorder(audioStream,mimeType?{mimeType}:undefined);
+      const recorder=new MediaRecorder(audioStream,mimeType?{mimeType}:undefined);
+      mediaRecorder=recorder;
       voiceChunks=[];discardCurrentRecording=false;voiceStartedAt=Date.now();
       $('chat-voice-recording')?.classList.remove('hidden');
       $('chat-voice-record-status').textContent='Recording 0:00 / 2:00';
       $('chat-voice-record')?.classList.add('is-recording');
       $('chat-voice-record')?.setAttribute('aria-label','Stop voice recording');
-      mediaRecorder.addEventListener('dataavailable',event=>{if(event.data?.size)voiceChunks.push(event.data);});
-      mediaRecorder.addEventListener('stop',()=>{
+      recorder.addEventListener('dataavailable',event=>{if(event.data?.size)voiceChunks.push(event.data);});
+      recorder.addEventListener('error',event=>{
+        discardCurrentRecording=true;
+        stopVoiceTracks();
+        $('chat-voice-recording')?.classList.add('hidden');
+        $('chat-voice-record')?.classList.remove('is-recording');
+        $('chat-voice-record')?.setAttribute('aria-label','Record voice message');
+        voiceChunks=[];
+        if(mediaRecorder===recorder)mediaRecorder=null;
+        notify(event.error?.message||'Voice recording mein problem aa gayi. Dobara try karo.',true);
+      },{once:true});
+      recorder.addEventListener('stop',()=>{
         const duration=Math.min(120000,Date.now()-voiceStartedAt);
-        const type=mediaRecorder?.mimeType||mimeType||'audio/webm';
+        const type=recorder.mimeType||mimeType||'audio/webm';
         const blob=new Blob(voiceChunks,{type});
         stopVoiceTracks();
         $('chat-voice-recording')?.classList.add('hidden');
         $('chat-voice-record')?.classList.remove('is-recording');
         $('chat-voice-record')?.setAttribute('aria-label','Record voice message');
-        if(discardCurrentRecording){voiceChunks=[];return;}
-        if(duration<1000||!blob.size){notify('Voice message kam az kam 1 second ki honi chahiye.',true);return;}
-        if(blob.size>8*1024*1024){notify('Recording 8 MB se chhoti honi chahiye.',true);return;}
+        if(mediaRecorder===recorder)mediaRecorder=null;
+        if(discardCurrentRecording||activeRoom?.id!==roomAtStart){voiceChunks=[];if(activeRoom?.id!==roomAtStart)notify('Chat change ho gayi, recording discard kar di.');return;}
+        if(duration<1000||!blob.size){notify('Voice message kam az kam 1 second ki honi chahiye.',true);voiceChunks=[];return;}
+        if(blob.size>8*1024*1024){notify('Recording 8 MB se chhoti honi chahiye.',true);voiceChunks=[];return;}
         clearPendingVoice();
         pendingVoiceBlob=blob;pendingVoiceDuration=duration;pendingVoiceMime=type;
         pendingVoiceUrl=URL.createObjectURL(blob);
@@ -1333,14 +1347,18 @@
         $('chat-voice-send')?.removeAttribute('disabled');
         voiceChunks=[];
       });
-      mediaRecorder.start(250);
+      recorder.start(1000);
       voiceTimer=setInterval(()=>{
         const elapsed=Date.now()-voiceStartedAt;
-        $('chat-voice-record-status').textContent='Recording '+audioDurationLabel(elapsed)+' / 2:00';
+        const status=$('chat-voice-record-status');
+        if(status)status.textContent='Recording '+audioDurationLabel(elapsed)+' / 2:00';
         if(elapsed>=120000)stopVoiceRecording();
-      },250);
+      },500);
     }catch(error){
       stopVoiceTracks();
+      $('chat-voice-recording')?.classList.add('hidden');
+      $('chat-voice-record')?.classList.remove('is-recording');
+      $('chat-voice-record')?.setAttribute('aria-label','Record voice message');
       notify(error.name==='NotAllowedError'?'Microphone permission allow karo, phir dobara try karo.':(error.message||'Microphone start nahi hua.'),true);
     }
   }
