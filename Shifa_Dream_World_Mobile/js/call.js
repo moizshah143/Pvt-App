@@ -102,6 +102,8 @@
     $('pvt-call-screen-share')?.classList.toggle('hidden',state!=='active'||mediaType!=='video');
     $('pvt-call-screen-share')?.setAttribute('aria-pressed',String(screenSharing));
     $('pvt-call-close').classList.toggle('hidden',!['ended','rejected','failed'].includes(state));
+    $('pvt-call-cancel')?.classList.toggle('hidden',state!=='outgoing');
+    overlay?.setAttribute('aria-busy',String(state==='outgoing'||state==='incoming'));
   }
   async function acquireMedia(){
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Calls ke liye HTTPS aur device permissions zaroori hain.');
@@ -250,8 +252,12 @@
     catch(error){console.warn('Call history update:',error.message);}
   }
   async function startOutgoing(type='audio'){
-    if(callState!=='idle'||!room||room.memberCount!==2)return;
-    mediaType=type;facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];callStartedAt=0;directCallConnected=false;
+    if(callState!=='idle'){notify('Pehle current call end karo.');return;}
+    if(!room||room.memberCount!==2){notify('Call ke liye direct one-to-one chat open karo.');return;}
+    mediaType=type==='video'?'video':'audio';facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];callStartedAt=0;directCallConnected=false;
+    const trigger=$('chat-'+(mediaType==='video'?'video-call':'call')+'-btn');
+    if(trigger){trigger.disabled=true;trigger.setAttribute('aria-busy','true');}
+    const restoreTrigger=()=>{if(trigger){trigger.disabled=false;trigger.removeAttribute('aria-busy');}};
     try{
       await getUser();await getPeer();await createCallLog(type);await loadIceServers();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
       setCallUI('outgoing','Requesting '+(type==='video'?'camera and microphone':'microphone')+' permission…');
@@ -261,6 +267,7 @@
       status('Ringing…');
       timeoutTimer=setTimeout(()=>{if(callState==='outgoing'){send('call-end',{reason:'timeout'}).catch(()=>{});finishCall(true,'No answer');}},35000);
     }catch(error){await finishCall(true,'Call could not start');notify(error.message||'Call start nahi hui.');}
+    finally{restoreTrigger();}
   }
   async function acceptIncoming(){
     if(callState!=='incoming'||!pendingOffer)return;
@@ -321,6 +328,11 @@
   $('pvt-call-reject')?.addEventListener('click',async()=>{try{await send('call-reject');}catch{}await finishCall(true,'Call declined');});
   $('pvt-call-end')?.addEventListener('click',async()=>{try{await send('call-end');}catch{}await finishCall(true,'Call ended');});
   $('pvt-call-close')?.addEventListener('click',hide);
+  $('pvt-call-cancel')?.addEventListener('click',async()=>{
+    if(callState!=='outgoing')return;
+    try{await send('call-end',{reason:'cancelled'});}catch(error){console.warn('Cancel call signal:',error.message);}
+    await finishCall(true,'Call cancelled');
+  });
   $('pvt-call-mute')?.addEventListener('click',()=>{
     if(!localStream)return;muted=!muted;localStream.getAudioTracks().forEach(track=>track.enabled=!muted);
     $('pvt-call-mute').innerHTML=muted?'<i class="fa-solid fa-microphone-slash"></i><span>Unmute</span>':'<i class="fa-solid fa-microphone"></i><span>Mute</span>';
