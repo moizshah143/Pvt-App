@@ -1,36 +1,59 @@
 # Pvt App
 
-A mobile-first private messaging web app project. The application source lives in [`Shifa_Dream_World_Mobile/`](./Shifa_Dream_World_Mobile/).
+Pvt App is a mobile-first private messaging web application. Its source code is in [`Shifa_Dream_World_Mobile/`](./Shifa_Dream_World_Mobile/).
 
-## Project structure
+## Project layout
 
-- `index.html` — app entry point
-- `css/` — app styles
-- `js/app.js` — core app logic
-- `js/chat.js` — chat module
-- `js/call.js` — calling module
-- `js/push.js` — push-notification module
-- `js/social.js` — social/story-related module
-- `js/admin.js` — admin-related module
-- `supabase/migrations/` — database migrations
-- `supabase/functions/` — server-side Edge Functions
-- `manifest.webmanifest` and `service-worker.js` — installable PWA support
+- `Shifa_Dream_World_Mobile/index.html` — application entry point
+- `Shifa_Dream_World_Mobile/css/` — application styles
+- `Shifa_Dream_World_Mobile/js/` — client-side application modules
+- `Shifa_Dream_World_Mobile/manifest.webmanifest` — PWA metadata and install icons
+- `Shifa_Dream_World_Mobile/service-worker.js` — app-shell caching and notification handling
+- `Shifa_Dream_World_Mobile/supabase/migrations/` — database migrations
+- `Shifa_Dream_World_Mobile/supabase/functions/` — Supabase Edge Functions
 
-## Service setup
+## Run locally
 
-See [FINAL-SERVICE-SETUP.md](./Shifa_Dream_World_Mobile/FINAL-SERVICE-SETUP.md) for provider-side configuration notes. Review the migrations and Supabase policies before enabling production features.
+1. Clone or download this repository.
+2. Open `Shifa_Dream_World_Mobile/` in a code editor.
+3. Serve that folder using a local development server, such as VS Code Live Server.
+4. Configure the required Supabase project settings and Edge Function secrets using the setup notes in [FINAL-SERVICE-SETUP.md](./Shifa_Dream_World_Mobile/FINAL-SERVICE-SETUP.md).
 
-## Security
+Do not open the app with `file://` when testing PWA features. Service workers require HTTPS or localhost.
 
-- Keep service-role keys, TURN credentials, VAPID private keys and other secrets in provider-managed secret storage only.
-- Never commit private credentials or paste them into chat.
-- Confirm authentication, authorization and row-level security policies before production use.
-- Test chat, calls and push notifications with separate test accounts and real mobile devices before release.
+## Install as a PWA
 
-## Development notes
+The project includes a web app manifest, PNG app icons, Apple touch icon metadata, and a service worker.
 
-The legacy [README.txt](./Shifa_Dream_World_Mobile/README.txt) describes an earlier local-only build and should not be treated as the current feature checklist.
+### Android
 
----
+1. Open the deployed HTTPS app in Chrome.
+2. Use Chrome's **Install app** or **Add to Home screen** option when it is offered.
+3. Follow the browser's confirmation steps.
 
-Developed by Muhammad Moiz.
+### iPhone and iPad
+
+1. Open the deployed HTTPS app in Safari.
+2. Tap **Share**.
+3. Choose **Add to Home Screen**, then confirm.
+
+PWA installation adds a home-screen web app; it is not the same as an Android APK or a native App Store release.
+
+## Important release status
+
+- Android APK / Play Store package: not yet built or released.
+- Native iOS App Store package: not built or released.
+- PWA installation depends on browser and device support.
+- Real-device QA is still required for messaging, media, calls, notifications, offline behavior and installation.
+
+## Security and privacy
+
+- Never commit Supabase service-role keys, TURN credentials, VAPID private keys, signing keys or other secrets.
+- Store provider credentials in the relevant provider's secure secret manager. Never paste secrets into chat or public issues.
+- Review authentication, authorization and Row Level Security policies before production use.
+- Test with separate accounts and devices before inviting other users.
+- Do not assume that PWA caching makes private messages or user data available offline or encrypted.
+
+## Contributing
+
+Review the existing code and service setup before changing database policies, authentication, or calling infrastructure. Keep credentials and user data out of commits and test changes before release.

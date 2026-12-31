@@ -1,40 +1,22 @@
-SHIFA DREAM WORLD — PREMIUM MOBILE BUILD
+# Pvt App — Mobile Messaging Build
 
-PROJECT FILES
-- index.html: App structure
-- css/style.css: Responsive styling and theme palettes
-- js/app.js: App features and local storage logic
-- manifest.webmanifest + icon.svg: Installable app metadata
-- service-worker.js: Local app-shell caching for supported browsers
+This folder contains the current Pvt App web application. The older “Shifa Dream World” local diary documentation has been retired because it does not describe the current application.
 
-RUN
-1. Extract the ZIP.
-2. Open the folder in VS Code.
-3. Run index.html using a local development server (for example, VS Code Live Server).
-4. For PWA install/offline caching, deploy on HTTPS or localhost. Opening index.html directly with file:// will not enable service workers.
+For the current project overview, setup steps, PWA installation instructions and release status, read the repository's [root README](../README.md).
 
-NEW IN THIS BUILD
-- Full Liquid Glass visual system: translucent cards, glass header/navigation, frosted sheets, reflective controls and soft ambient gradients
-- Lavender, Midnight and Peach theme options
-- Daily Mood Garden with recent mood history
-- Backup export and restore for app data
-- Ambient sound volume control
-- PWA manifest, SVG + 192/512 PNG icons, Apple touch icon and versioned service worker
-- Install prompt where the browser supports it
+## Source files
 
-IMPORTANT
-- Diary and other app data remain in browser local storage and are NOT encrypted.
-- The passcode is only a casual screen lock, not real authentication.
-- Backup JSON may contain private diary entries and uploaded photos. Store it securely.
-- This build passed JavaScript syntax checking, HTML parsing and ZIP integrity checking. It has not yet been tested on a physical phone or across all browsers.
+- `index.html` — application entry point
+- `css/` — styles and responsive layouts
+- `js/` — application, chat, calling, social and notification modules
+- `manifest.webmanifest` — installable PWA metadata
+- `service-worker.js` — app-shell cache and notification event handling
+- `supabase/` — database migrations and Edge Functions
 
+## Development
 
-KNOWN LIMITATIONS / NEXT IMPROVEMENTS
-- Data is stored only in this browser/device; there is no cloud sync or multi-device account.
-- Diary, photos and backup JSON are not encrypted. Do not store highly sensitive information.
-- The passcode is a casual screen lock, not secure authentication.
-- Tailwind, Google Fonts and Font Awesome load from CDNs; first-time styling/icons may be limited offline.
-- Background ambience is synthesized by Web Audio, not a full music library/player.
-- Install prompts vary by browser; iOS may require Share > Add to Home Screen.
-- Test on real Android/iOS devices for safe-area, touch, performance and PWA behavior before public release.
-- A modular JavaScript refactor, stronger backup validation, cloud sync and automated accessibility tests would be good next steps.
+Serve this folder through HTTPS or localhost when testing service-worker and PWA functionality. Configure Supabase and provider secrets using the setup documentation. Do not commit private keys or credentials.
+
+## Testing status
+
+Static source checks are not a substitute for real-device testing. Verify sign-in, messaging, media uploads, voice notes, calls, notifications, installation and offline behavior on supported Android and iOS devices before a public release.
