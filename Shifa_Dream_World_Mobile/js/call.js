@@ -227,11 +227,33 @@
     if(button){button.innerHTML='<i class="fa-solid fa-display"></i><span>Share screen</span>';button.setAttribute('aria-label','Share screen');button.setAttribute('aria-pressed','false');}
     if(callState==='active')setCallUI('active','Connected');
   }
+  let activeCallLogId=null,directCallConnected=false;
+  async function createCallLog(type){
+    if(!client||!user||!room?.roomId||!peerId)return;
+    try{
+      const {data,error}=await client.from('chat_call_logs').insert({
+        room_id:room.roomId,caller_id:user.id,callee_id:peerId,
+        call_type:type==='video'?'video':'audio',status:'ringing'
+      }).select('id').single();
+      if(error)throw error;
+      activeCallLogId=data?.id||null;
+    }catch(error){console.warn('Call history unavailable:',error.message);}
+  }
+  async function finishCallLog(message){
+    if(!activeCallLogId||!client)return;
+    const duration=Math.max(0,Math.floor((Date.now()-(callStartedAt||Date.now()))/1000));
+    const lower=String(message||'').toLowerCase();
+    const status=directCallConnected?'completed':lower.includes('declined')?'declined':lower.includes('no answer')||lower.includes('busy')?'missed':lower.includes('failed')||lower.includes('could not')?'failed':'cancelled';
+    directCallConnected=false;
+    const id=activeCallLogId;activeCallLogId=null;
+    try{const {error}=await client.from('chat_call_logs').update({status,ended_at:new Date().toISOString(),duration_seconds:duration}).eq('id',id);if(error)throw error;}
+    catch(error){console.warn('Call history update:',error.message);}
+  }
   async function startOutgoing(type='audio'){
     if(callState!=='idle'||!room||room.memberCount!==2)return;
-    mediaType=type;facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];
+    mediaType=type;facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];callStartedAt=0;directCallConnected=false;
     try{
-      await getUser();await getPeer();await loadIceServers();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
+      await getUser();await getPeer();await createCallLog(type);await loadIceServers();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
       setCallUI('outgoing','Requesting '+(type==='video'?'camera and microphone':'microphone')+' permission…');
       pc=makePeer();await addLocalTracks();
       const offer=await pc.createOffer();await pc.setLocalDescription(offer);await waitForIceGathering();
@@ -248,7 +270,7 @@
       const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitForIceGathering();
       await send('call-answer',{sdp:pc.localDescription});
       setCallUI('outgoing','Connecting…');
-    }catch(error){await finishCall(true,'Call failed');notify(error.message||'Call accept nahi hui.');}
+    }catch(error){try{await send('call-end',{reason:'failed'});}catch{}await finishCall(true,'Call failed');notify(error.message||'Call accept nahi hui.');}
   }
   async function handleSignal(event,payload){
     if(!user||payload.sender_id===user.id||payload.room_id!==room?.roomId)return;
@@ -265,7 +287,8 @@
       }else if(event==='call-answer'&&callState==='outgoing'&&pc){
         clearTimeout(timeoutTimer);await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));await flushCandidates();
       }else if(event==='call-end'||event==='call-reject'){
-        await finishCall(true,event==='call-reject'?'Call declined':'Call ended');
+        const endMessage=event==='call-reject'?'Call declined':payload.reason==='failed'?'Call failed':payload.reason==='timeout'?'No answer':'Call ended';
+        await finishCall(true,endMessage);
       }else if(event==='call-busy'&&callState==='outgoing')await finishCall(true,'Line is busy');
       else if(event==='call-ice-restart'&&pc&&callState!=='idle'){
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
@@ -277,10 +300,11 @@
     }catch(error){console.warn('Call signal:',error.message);}
   }
   function startDuration(){
-    if(durationTimer)return;callStartedAt=Date.now();
+    if(durationTimer)return;callStartedAt=Date.now();directCallConnected=true;
     durationTimer=setInterval(()=>{const seconds=Math.floor((Date.now()-callStartedAt)/1000);status(Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));},1000);
   }
   async function finishCall(closePanel=false,message='Call ended'){
+    await finishCallLog(message);
     clearTimeout(timeoutTimer);clearTimeout(recoveryTimer);clearInterval(qualityTimer);timeoutTimer=null;recoveryTimer=null;qualityTimer=null;if(durationTimer)clearInterval(durationTimer);durationTimer=null;
     await stopScreenShare();
     if(localStream){localStream.getTracks().forEach(track=>track.stop());localStream=null;}

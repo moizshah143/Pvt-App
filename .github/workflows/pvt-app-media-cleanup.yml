@@ -1,0 +1,52 @@
+name: Pvt App media cleanup
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      batch_limit:
+        description: "Maximum cleanup jobs to process (1-100)"
+        required: false
+        default: "25"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvt-app-media-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate required secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" || { echo "::error::Add SUPABASE_URL to repository Actions secrets."; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Add SUPABASE_SERVICE_ROLE_KEY to repository Actions secrets."; exit 1; }
+
+      - name: Process queued chat media cleanup
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BATCH_LIMIT: ${{ inputs.batch_limit || '25' }}
+        shell: bash
+        run: |
+          if ! [[ "$BATCH_LIMIT" =~ ^[0-9]+$ ]] || (( BATCH_LIMIT < 1 || BATCH_LIMIT > 100 )); then
+            echo "::error::Batch limit must be an integer from 1 to 100."
+            exit 1
+          fi
+          curl --silent --show-error --fail-with-body \
+            --retry 2 --retry-delay 3 --max-time 90 \
+            --request POST \
+            --url "${SUPABASE_URL%/}/functions/v1/chat-media-cleanup" \
+            --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            --header "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            --header "Content-Type: application/json" \
+            --data "{\"limit\":$BATCH_LIMIT}"

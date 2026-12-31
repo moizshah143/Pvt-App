@@ -68,6 +68,17 @@
     }
   }
 
+  // Foreground push events are forwarded by the service worker so they are not silently dropped.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', event => {
+      const data = event.data;
+      if (data?.type !== 'pvt-push-message') return;
+      const body = String(data.payload?.body || 'You have a new update.').slice(0, 180);
+      if (typeof window.toast === 'function') window.toast(body);
+      else window.dispatchEvent(new CustomEvent('pvt:push-message', { detail: { title: String(data.payload?.title || 'Pvt App').slice(0, 80), body } }));
+    });
+  }
+
   function init() {
     button()?.addEventListener('click', async () => {
       const target = button();

@@ -1,0 +1,90 @@
+-- Phase 5.45: retain references to media removed by group moderation.
+-- Storage objects are owner-delete-only for authenticated clients. A moderator
+-- cannot safely delete another member's objects from the browser, so queue the
+-- exact private object references for a trusted service-role cleanup worker.
+
+create table if not exists public.chat_media_cleanup_queue (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text not null check (bucket_id in ('chat-images','chat-audio','chat-files')),
+  object_path text not null,
+  room_id uuid not null,
+  message_id uuid not null,
+  queued_by uuid not null,
+  queued_at timestamptz not null default now(),
+  attempts integer not null default 0 check (attempts >= 0),
+  last_error text,
+  processed_at timestamptz,
+  unique(bucket_id,object_path)
+);
+
+create index if not exists chat_media_cleanup_queue_pending_idx
+  on public.chat_media_cleanup_queue(queued_at)
+  where processed_at is null;
+
+alter table public.chat_media_cleanup_queue enable row level security;
+revoke all on public.chat_media_cleanup_queue from public, anon, authenticated;
+
+create or replace function public.moderate_group_message(p_message_id uuid,p_reason text)
+returns void language plpgsql security definer set search_path=''
+as $$
+declare
+  v_msg public.chat_messages%rowtype;
+  v_actor uuid:=auth.uid();
+  v_target_role text;
+  v_reason text;
+begin
+  if v_actor is null then raise exception 'Authentication required'; end if;
+  v_reason:=left(trim(coalesce(p_reason,'')),300);
+  if length(v_reason)<3 then raise exception 'Please provide a short moderation reason'; end if;
+
+  select * into v_msg from public.chat_messages where id=p_message_id for update;
+  if not found then raise exception 'Message not found'; end if;
+  if not exists(select 1 from public.chat_rooms where id=v_msg.room_id and room_type='group') then
+    raise exception 'This action is only for group messages';
+  end if;
+  if not public.group_admin_permission(v_msg.room_id,'moderate_messages') then
+    raise exception 'You do not have permission to moderate messages';
+  end if;
+
+  select role into v_target_role from public.room_members
+  where room_id=v_msg.room_id and user_id=v_msg.sender_id;
+  if v_target_role is null then raise exception 'Message sender is no longer a group member'; end if;
+  if v_msg.sender_id=v_actor then raise exception 'Use your own message delete control'; end if;
+  if v_target_role='owner' or (v_target_role='admin' and not exists(
+    select 1 from public.room_members where room_id=v_msg.room_id and user_id=v_actor and role='owner'
+  )) then
+    raise exception 'You cannot moderate this member role';
+  end if;
+  if v_msg.deleted_at is not null then raise exception 'Message already removed'; end if;
+
+  -- Queue only paths already attached to this exact message and room.
+  if v_msg.image_path is not null then
+    insert into public.chat_media_cleanup_queue(bucket_id,object_path,room_id,message_id,queued_by)
+    values('chat-images',v_msg.image_path,v_msg.room_id,v_msg.id,v_actor)
+    on conflict(bucket_id,object_path) do nothing;
+  end if;
+  if v_msg.audio_path is not null then
+    insert into public.chat_media_cleanup_queue(bucket_id,object_path,room_id,message_id,queued_by)
+    values('chat-audio',v_msg.audio_path,v_msg.room_id,v_msg.id,v_actor)
+    on conflict(bucket_id,object_path) do nothing;
+  end if;
+  insert into public.chat_media_cleanup_queue(bucket_id,object_path,room_id,message_id,queued_by)
+  select 'chat-files',a.file_path,v_msg.room_id,v_msg.id,v_actor
+  from public.chat_message_attachments a
+  where a.message_id=v_msg.id and a.room_id=v_msg.room_id
+  on conflict(bucket_id,object_path) do nothing;
+
+  perform set_config('pvt.group_moderation_rpc','on',true);
+  update public.chat_messages
+  set deleted_at=now(),body='Message removed by group moderator',caption=null,
+      image_path=null,audio_path=null,audio_duration_ms=null,encrypted_payload=null,
+      encryption_version=0,encryption_sender_key_id=null,encryption_recipient_key_id=null
+  where id=p_message_id;
+
+  insert into public.chat_group_moderation_logs(room_id,message_id,message_sender_id,moderator_id,reason)
+  values(v_msg.room_id,v_msg.id,v_msg.sender_id,v_actor,v_reason);
+end;
+$$;
+
+revoke all on function public.moderate_group_message(uuid,text) from public,anon;
+grant execute on function public.moderate_group_message(uuid,text) to authenticated;

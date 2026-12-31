@@ -39,6 +39,7 @@
   let senderProfiles = new Map();
   let groupMemberRoles = new Map();
   let sending = false;
+  let imageSending = false;
   let searchTerm = '';
   let searchFilter = 'all';
   let searchDateFilter = 'any';
@@ -1411,22 +1412,34 @@
   function cancelVoiceRecording(){if(mediaRecorder?.state==='recording'){discardCurrentRecording=true;mediaRecorder.stop();}}
   async function sendVoiceMessage() {
     if(!activeRoom||!user||!pendingVoiceBlob||sending)return;
-    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein voice messages abhi available nahi.',true);return;}
-    if(pendingVoiceDuration<1000||pendingVoiceDuration>120000)return;
-    const uploadMime=(pendingVoiceMime.split(';')[0]||'audio/webm').trim().toLowerCase();
+    const roomId=activeRoom.id;
+    const room=activeRoom;
+    const replyToId=replyingTo?.id||null;
+    const threadId=activeThreadId;
+    const voiceBlob=pendingVoiceBlob;
+    const voiceDuration=pendingVoiceDuration;
+    const voiceMime=pendingVoiceMime;
+    if(room.e2eeEnabled){notify('Encrypted chat mein voice messages abhi available nahi.',true);return;}
+    if(voiceDuration<1000||voiceDuration>120000)return;
+    const uploadMime=(voiceMime.split(';')[0]||'audio/webm').trim().toLowerCase();
     const ext=uploadMime==='audio/mp4'?'m4a':uploadMime==='audio/ogg'?'ogg':uploadMime==='audio/mpeg'?'mp3':uploadMime==='audio/wav'?'wav':'webm';
-    const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     const sendButton=$('chat-voice-send');sending=true;if(sendButton)sendButton.disabled=true;
     setStatus('Voice message uploading…');
     try{
-      const {error:uploadError}=await client.storage.from('chat-audio').upload(path,pendingVoiceBlob,{contentType:uploadMime,upsert:false});
+      const {error:uploadError}=await client.storage.from('chat-audio').upload(path,voiceBlob,{contentType:uploadMime,upsert:false});
       if(uploadError)throw uploadError;
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(pendingVoiceDuration),reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(voiceDuration),reply_to:replyToId,thread_id:threadId}).select('id').single();
       if(error){await client.storage.from('chat-audio').remove([path]);throw error;}
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
-      replyingTo=null;renderReplyComposer();clearPendingVoice();await fetchMessages();notify('Voice message send ho gaya.');
+      if(activeRoom?.id===roomId){
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        if(pendingVoiceBlob===voiceBlob)clearPendingVoice();
+        await fetchMessages();
+      }
+      notify('Voice message send ho gaya.');
     }catch(error){notify(error.message||'Voice message send nahi hua.',true);}
-    finally{sending=false;if(sendButton)sendButton.disabled=!pendingVoiceBlob;setStatus('Messages are private to this room');}
+    finally{sending=false;if(sendButton)sendButton.disabled=!pendingVoiceBlob;if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
   }
   const OFFLINE_DB_NAME='pvt-app-offline-v1';
   function offlineDb(){
@@ -1571,7 +1584,7 @@
     await fetchMessages();
   }
   async function sendImage(file,caption,viewOnce=false) {
-    if(!activeRoom||!file) return;
+    if(!activeRoom||!file||imageSending) return;
     if(activeRoom.e2eeEnabled){notify('Encrypted chat mein image sharing abhi available nahi; text messages hi encrypted hain.',true);return;}
     if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){
       notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
@@ -1582,6 +1595,7 @@
     const replyToId=replyingTo?.id||null;
     const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
     const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    imageSending=true;
     setStatus('Image uploading…');
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
@@ -1599,7 +1613,7 @@
       }
       notify('Image send ho gayi.');
     }catch(error){notify(error.message,true);}
-    finally{setStatus('Messages are private to this room');}
+    finally{imageSending=false;if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
   }
   async function sendDocument(file) {
     if(!activeRoom||!file||sending) return;
@@ -1613,37 +1627,48 @@
     ];
     if(!allowedTypes.includes(file.type)){notify('PDF, Word, Excel, PowerPoint, TXT, CSV ya ZIP file choose karo.',true);return;}
     if(file.size<1||file.size>10*1024*1024){notify('File 10 MB se chhoti honi chahiye.',true);return;}
+    const roomId=activeRoom.id;
+    const replyToId=replyingTo?.id||null;
+    const threadId=activeThreadId;
+    const room=activeRoom;
     sending=true;
     const input=$('chat-file-input'), sendButton=$('chat-send-btn');
     if(sendButton) sendButton.disabled=true;
     const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,10)||'file';
-    const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     setStatus('Document uploading…');
     let messageId=null;
     try{
       const {error:uploadError}=await client.storage.from('chat-files').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
       const {data:sentMessage,error:messageError}=await client.from('chat_messages')
-        .insert({room_id:activeRoom.id,sender_id:user.id,body:'📎 Shared a file',reply_to:replyingTo?.id||null,thread_id:activeThreadId})
+        .insert({room_id:roomId,sender_id:user.id,body:'📎 Shared a file',reply_to:replyToId,thread_id:threadId})
         .select('id').single();
       if(messageError){await client.storage.from('chat-files').remove([path]);throw messageError;}
       messageId=sentMessage.id;
       const {error:attachmentError}=await client.from('chat_message_attachments').insert({
-        message_id:messageId,room_id:activeRoom.id,user_id:user.id,file_path:path,
+        message_id:messageId,room_id:roomId,user_id:user.id,file_path:path,
         file_name:file.name,file_size:file.size,mime_type:file.type
       });
       if(attachmentError){
-        await client.from('chat_messages').delete().eq('id',messageId).eq('sender_id',user.id);
+        const {error:rollbackError}=await client.from('chat_messages').update({
+          deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,
+          audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,
+          encryption_sender_key_id:null,encryption_recipient_key_id:null
+        }).eq('id',messageId).eq('sender_id',user.id);
+        if(rollbackError)console.warn('Document message rollback:',rollbackError.message);
         await client.storage.from('chat-files').remove([path]);
         throw attachmentError;
       }
       window.pvtPush?.send('chat_message',{message_id:messageId});
-      replyingTo=null;renderReplyComposer();
-      if(input) input.value='';
-      await fetchMessages();
+      if(activeRoom?.id===roomId){
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        if(input) input.value='';
+        await fetchMessages();
+      }
       notify('Document send ho gaya.');
     }catch(error){notify(error.message||'Document send nahi hua.',true);}
-    finally{sending=false;if(sendButton)sendButton.disabled=false;setStatus('Messages are private to this room');}
+    finally{sending=false;if(sendButton)sendButton.disabled=false;if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
   }
   async function toggleReaction(messageId,emoji) {
     if(!user||!activeRoom||!messageId||!['❤️','😂','👍','😮','🎉'].includes(emoji)) return;
@@ -1655,9 +1680,14 @@
     await fetchMessages();
   }
   async function forwardMessage(messageId) {
+    const sourceRoomId=activeRoom?.id;
     const msg=roomMessages.find(item=>item.id===messageId);
-    if(!msg||msg.deleted_at||!msg.body||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===messageId))return;
-    const targets=roomList.filter(room=>room.id!==activeRoom?.id);
+    if(!user||!sourceRoomId||!msg||msg.room_id!==sourceRoomId||msg.deleted_at||!msg.body||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===messageId))return;
+    if(msg.view_once||msg.expires_at||msg.encryption_version===1||msg.encrypted_payload){
+      notify('View-once, disappearing aur encrypted messages forward nahi kiye ja sakte.',true);
+      return;
+    }
+    const targets=roomList.filter(room=>room.id!==sourceRoomId);
     if(!targets.length){notify('Forward karne ke liye pehle doosri chat ya group banao.',true);return;}
     const choices=targets.map((room,index)=>`${index+1}. ${room.roomType==='group'?(room.groupName||'Group chat'):room.roomType==='direct'?'Friend chat':'Private room'}`).join('\n');
     const answer=prompt('Message kis chat mein forward karna hai? Number enter karo:\n'+choices);
@@ -1665,7 +1695,11 @@
     const index=Number.parseInt(answer,10)-1;
     if(!Number.isInteger(index)||index<0||index>=targets.length){notify('Valid chat number select karo.',true);return;}
     const target=targets[index];
-    const {data:forwarded,error}=await client.from('chat_messages').insert({room_id:target.id,sender_id:user.id,body:msg.body,forwarded_from_id:msg.id}).select('id').single();
+    if(activeRoom?.id!==sourceRoomId||!roomList.some(room=>room.id===target.id)){notify('Chat change ho gayi hai. Message dobara select karke forward karo.',true);return;}
+    const {data:latestSource,error:sourceError}=await client.from('chat_messages').select('id,room_id,body,image_path,audio_path,deleted_at,view_once,expires_at,encryption_version,encrypted_payload').eq('id',messageId).eq('room_id',sourceRoomId).maybeSingle();
+    if(sourceError||!latestSource||latestSource.deleted_at||!latestSource.body||latestSource.image_path||latestSource.audio_path||latestSource.view_once||latestSource.expires_at||latestSource.encryption_version===1||latestSource.encrypted_payload){notify('Ye message ab forward nahi kiya ja sakta.',true);return;}
+    if(activeRoom?.id!==sourceRoomId){notify('Chat change ho gayi hai. Dobara try karo.',true);return;}
+    const {data:forwarded,error}=await client.from('chat_messages').insert({room_id:target.id,sender_id:user.id,body:latestSource.body,forwarded_from_id:latestSource.id}).select('id').single();
     if(error){notify(error.message||'Message forward nahi hua.',true);return;}
     window.pvtPush?.send('chat_message',{message_id:forwarded.id});
     notify('Message forward ho gaya.');
@@ -1683,17 +1717,28 @@
     const owned=ids.map(id=>roomMessages.find(m=>m.id===id)).filter(m=>m&&m.sender_id===user.id&&!m.deleted_at);
     if(!owned.length)return;
     if(!confirm(owned.length+' selected message(s) ko delete karna hai?'))return;
+    let cleanupPending=false,deleteFailed=false;
     for(const msg of owned){
       const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',msg.id).eq('sender_id',user.id);
-      if(error){notify('Kuch messages delete nahi huay: '+error.message,true);break;}
-      if(msg.image_path)await client.storage.from('chat-images').remove([msg.image_path]);
-      if(msg.audio_path)await client.storage.from('chat-audio').remove([msg.audio_path]);
+      if(error){deleteFailed=true;notify('Kuch messages delete nahi huay: '+error.message,true);break;}
+      if(msg.image_path){const {error:mediaError}=await client.storage.from('chat-images').remove([msg.image_path]);if(mediaError){cleanupPending=true;console.warn('Bulk image cleanup pending:',mediaError.message);}}
+      if(msg.audio_path){const {error:mediaError}=await client.storage.from('chat-audio').remove([msg.audio_path]);if(mediaError){cleanupPending=true;console.warn('Bulk voice cleanup pending:',mediaError.message);}}
       for(const file of roomAttachments.filter(x=>x.message_id===msg.id&&x.user_id===user.id)){
-        await client.storage.from('chat-files').remove([file.file_path]);
-        await client.from('chat_message_attachments').delete().eq('id',file.id).eq('user_id',user.id);
+        const {error:storageError}=await client.storage.from('chat-files').remove([file.file_path]);
+        if(storageError){
+          cleanupPending=true;
+          console.warn('Bulk document cleanup pending; metadata retained:',storageError.message);
+          continue;
+        }
+        const {error:rowError}=await client.from('chat_message_attachments').delete().eq('id',file.id).eq('user_id',user.id);
+        if(rowError){
+          cleanupPending=true;
+          console.warn('Bulk document metadata cleanup pending:',rowError.message);
+        }
       }
     }
-    selectedMessageIds.clear();renderSelectionToolbar();await fetchMessages();notify('Selected messages delete ho gaye.');
+    selectedMessageIds.clear();renderSelectionToolbar();await fetchMessages();
+    notify(deleteFailed?'Kuch selected messages delete nahi huay.':cleanupPending?'Messages delete ho gaye, lekin kuch media cleanup pending hai.':'Selected messages delete ho gaye.',deleteFailed||cleanupPending);
   }
   async function openSavedMessages(){
     if(!user){notify('Sign in karke saved messages dekhein.',true);return;}
@@ -1907,15 +1952,24 @@
     const oldAttachments=roomAttachments.filter(item=>item.message_id===id&&item.user_id===user.id);
     const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',id).eq('sender_id',user.id);
     if(error) notify(error.message,true); else {
-      if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError) console.warn('Image cleanup:',storageError.message); }
-      if(oldAudio) { const {error:storageError}=await client.storage.from('chat-audio').remove([oldAudio]); if(storageError) console.warn('Voice cleanup:',storageError.message); }
+      let attachmentCleanupPending=false;
+      if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError){attachmentCleanupPending=true;console.warn('Image cleanup pending:',storageError.message);} }
+      if(oldAudio) { const {error:storageError}=await client.storage.from('chat-audio').remove([oldAudio]); if(storageError){attachmentCleanupPending=true;console.warn('Voice cleanup pending:',storageError.message);} }
       for(const attachment of oldAttachments){
         const {error:storageError}=await client.storage.from('chat-files').remove([attachment.file_path]);
-        if(storageError) console.warn('Document cleanup:',storageError.message);
+        if(storageError){
+          attachmentCleanupPending=true;
+          console.warn('Document cleanup pending; metadata retained:',storageError.message);
+          continue;
+        }
         const {error:rowError}=await client.from('chat_message_attachments').delete().eq('id',attachment.id).eq('user_id',user.id);
-        if(rowError) console.warn('Document metadata cleanup:',rowError.message);
+        if(rowError){
+          attachmentCleanupPending=true;
+          console.warn('Document metadata cleanup pending:',rowError.message);
+        }
       }
       await fetchMessages();
+      if(attachmentCleanupPending)notify('Message delete ho gaya, lekin kuch media cleanup pending hai. Safe metadata retain ki gayi hai.',true);
     }
   }
   async function updateTyping() {

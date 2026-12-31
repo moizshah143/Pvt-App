@@ -1,19 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Pvt App purple chat logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Pvt App">
 <defs>
- <radialGradient id="bg" cx="48%" cy="38%" r="78%"><stop stop-color="#25104f"/><stop offset=".58" stop-color="#100d2b"/><stop offset="1" stop-color="#050916"/></radialGradient>
- <linearGradient id="orb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f1b5ff"/><stop offset=".24" stop-color="#b35cff"/><stop offset=".56" stop-color="#6e21e9"/><stop offset=".82" stop-color="#e04bff"/><stop offset="1" stop-color="#6b24d9"/></linearGradient>
- <linearGradient id="bubble" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#fff0ff"/><stop offset=".28" stop-color="#e5b4ff"/><stop offset=".65" stop-color="#a95aff"/><stop offset="1" stop-color="#6b24d9"/></linearGradient>
- <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
- <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="20"/></filter>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#12374a"/><stop offset=".55" stop-color="#0b2032"/><stop offset="1" stop-color="#171d3d"/></linearGradient>
+<linearGradient id="bubble" x1=".08" y1=".08" x2=".92" y2=".92"><stop stop-color="#8ff8e9"/><stop offset=".48" stop-color="#43dfca"/><stop offset="1" stop-color="#8f91ff"/></linearGradient>
+<linearGradient id="rim"><stop stop-color="#e3fffb" stop-opacity=".95"/><stop offset="1" stop-color="#a7aaff" stop-opacity=".55"/></linearGradient>
+<filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="17"/></filter>
 </defs>
-<rect width="512" height="512" rx="118" fill="url(#bg)"/>
-<ellipse cx="256" cy="256" rx="193" ry="145" fill="none" stroke="#a72dff" stroke-width="29" opacity=".34" filter="url(#glow)"/>
-<path d="M82 265c-13-91 53-170 145-180 91-11 177 42 201 125 19 67-8 137-63 174-49 33-114 42-176 25l-82 55 13-91c-20-29-33-66-38-108z" fill="none" stroke="url(#orb)" stroke-width="18" stroke-linecap="round" opacity=".95"/>
-<path d="M117 182c0-48 39-87 87-87h132c48 0 87 39 87 87v105c0 48-39 87-87 87H241l-77 61c-12 9-29 0-29-15v-60c-12-4-18-8-18-25z" fill="url(#orb)" opacity=".55" filter="url(#glow)"/>
-<path d="M113 196c0-48 39-87 87-87h112c52 0 94 42 94 94v62c0 52-42 94-94 94h-49l-72 61c-12 10-30 1-30-15v-54c-29-17-48-48-48-84z" fill="url(#bubble)" stroke="#f8ddff" stroke-width="7" stroke-opacity=".9"/>
-<path d="M139 197c0-34 28-62 62-62h110c35 0 63 28 63 63v52c0 35-28 63-63 63h-57l-62 49v-53c-31-7-53-34-53-66z" fill="#6924d2" opacity=".22"/>
-<path d="M157 178c14-27 40-43 72-43h81c25 0 47 9 62 27-23-11-41-13-67-13H194z" fill="url(#shine)" opacity=".78"/>
-<g fill="#5116b9"><circle cx="211" cy="236" r="17"/><circle cx="265" cy="236" r="17"/><circle cx="319" cy="236" r="17"/></g>
-<circle cx="390" cy="104" r="15" fill="#f7c6ff"/><circle cx="390" cy="104" r="30" fill="#c65cff" opacity=".2" filter="url(#glow)"/>
-<circle cx="108" cy="390" r="9" fill="#d4a0ff"/><circle cx="417" cy="350" r="8" fill="#8e4aff"/>
+<rect width="512" height="512" rx="116" fill="url(#bg)"/>
+<circle cx="256" cy="246" r="170" fill="#43dfca" opacity=".12" filter="url(#glow)"/>
+<circle cx="256" cy="246" r="180" fill="none" stroke="#8f91ff" stroke-opacity=".18" stroke-width="2"/>
+<path d="M112 235c0-76 62-138 138-138h22c76 0 138 62 138 138v25c0 76-62 138-138 138h-45l-75 56c-12 9-29 0-29-15v-61c-7-7-11-14-11-25z" fill="url(#bubble)" stroke="url(#rim)" stroke-width="8"/>
+<path d="M143 235c0-59 48-107 107-107h22c59 0 107 48 107 107v23c0 59-48 107-107 107h-55l-62 46v-54c-8-4-12-12-12-22z" fill="#0b2437" opacity=".2"/>
+<path d="M157 191c17-28 47-45 81-45h29c29 0 55 11 73 31-22-11-41-15-66-15h-76c-16 0-29 10-41 29z" fill="#effffb" opacity=".55"/>
+<g fill="#092a3b"><circle cx="207" cy="247" r="17"/><circle cx="256" cy="247" r="17"/><circle cx="305" cy="247" r="17"/></g>
+<circle cx="392" cy="112" r="13" fill="#a8aaff"/><circle cx="392" cy="112" r="27" fill="#8f91ff" opacity=".16"/><circle cx="105" cy="390" r="8" fill="#78eee0"/>
 </svg>

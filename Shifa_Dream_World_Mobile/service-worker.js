@@ -1,5 +1,5 @@
-const CACHE='pvt-app-midnight-aurora-v74';
-const CORE=['./','./index.html','./css/style.css','./css/liquid-glass.css','./css/premium-refresh.css','./js/app.js','./js/entry.js','./js/i18n.js','./js/push.js','./js/chat.js','./js/call.js','./js/social.js','./js/stories.js','./js/admin.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
+const CACHE='pvt-app-midnight-aurora-v75';
+const CORE=['./','./index.html','./css/style.css','./css/liquid-glass.css','./css/premium-refresh.css','./css/whatsapp-navigation.css','./js/whatsapp-navigation.js','./js/app.js','./js/entry.js','./js/i18n.js','./js/push.js','./js/chat.js','./js/call.js','./js/call-history.js','./js/social.js','./js/stories.js','./js/admin.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const MAX_DYNAMIC_ASSETS=100;
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
@@ -46,8 +46,15 @@ self.addEventListener('push',event=>{
   try{payload=event.data?.json()||{};}catch{payload={body:event.data?.text()||''};}
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-    const visible=windows.some(client=>client.visibilityState==='visible'&&new URL(client.url).origin===self.location.origin);
-    if(visible)return;
+    const visible=windows.filter(client=>client.visibilityState==='visible'&&new URL(client.url).origin===self.location.origin);
+    if(visible.length){
+      for(const client of visible) client.postMessage({type:'pvt-push-message',payload:{
+        title:String(payload.title||'Pvt App').slice(0,80),
+        body:String(payload.body||'You have a new update.').slice(0,180),
+        url:payload.url||'./index.html'
+      }});
+      return;
+    }
     await self.registration.showNotification(payload.title||'Pvt App',{
       body:payload.body||'You have a new update.',icon:'./icon-192.png',badge:'./icon-192.png',
       tag:payload.tag||'pvt-app-update',data:{url:payload.url||'./index.html'},renotify:true
