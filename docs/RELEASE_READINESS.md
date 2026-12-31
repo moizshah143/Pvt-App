@@ -58,21 +58,26 @@ only the `chat-media-cleanup` Edge Function and processes a bounded batch.
 
 ## Database and function release order
 
-These changes are in the branch only until separately approved and applied:
+The five release migrations have now been applied to the live Supabase project
+in order, and `chat-media-cleanup` is deployed as active Edge Function version 2
+with JWT verification enabled. The database verification confirmed three
+hardened Storage DELETE policies, three call-history RLS policies, and zero
+queued cleanup jobs at the time of the check.
 
-1. Apply migrations in timestamp order, including:
-   - `20261231120000_chat_call_history.sql`
-   - `20261231130000_phase_5_44_guard_message_mutations.sql`
-   - `20261231140000_phase_5_45_group_moderation_media_cleanup_queue.sql`
-   - `20261231150000_phase_5_46_media_cleanup_worker_claims.sql`
-   - `20261231160000_phase_5_47_guard_chat_media_deletes.sql`
-2. Deploy `supabase/functions/chat-media-cleanup`.
-3. Configure the Edge Function secrets listed above.
-4. Merge the release branch so the scheduled GitHub Actions workflow is enabled
-   on the default branch.
-5. Add GitHub Actions secrets and run the workflow manually once. Confirm it
-   returns HTTP success and that queue rows are marked processed.
-6. Deploy the frontend only after the checks and two-device tests pass.
+Remaining backend release steps:
+
+1. Verify the required Edge Function runtime secrets are present without
+   exposing their values. TURN credentials must also be configured for
+   cross-network calling.
+2. Merge the release branch only after the final review and QA gates below.
+   The scheduled GitHub Actions workflow runs every ten minutes only after
+   it is present on the default branch.
+3. Configure and verify repository Actions secrets
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; then run the cleanup
+   workflow manually and confirm HTTP success.
+4. Enable Supabase Auth leaked-password protection before public production.
+5. Complete two-device Android/iOS functional QA.
+6. Deploy the frontend only after the checks and device tests pass.
 
 The release workflow must not apply database migrations or deploy functions
 automatically. Those are deliberate release actions.
@@ -103,10 +108,13 @@ automatically. Those are deliberate release actions.
 
 - Static checks currently validate JavaScript syntax, Edge Function TypeScript,
   HTML IDs/local assets and CSS brace balance. They do not execute SQL migrations.
-- Database migrations in this release candidate have not been applied to the
-  live project.
-- The cleanup Edge Function has not been deployed to the live project.
-- TURN and push provider configuration must be confirmed in the target project.
+- Five release migrations are applied; live schema and policy checks passed.
+- `chat-media-cleanup` is active at Edge Function version 2; the automated
+  scheduled workflow is not yet enabled on the default branch.
+- Repository Actions secrets and TURN runtime configuration still need
+  confirmation.
+- Auth leaked-password protection remains disabled and must be enabled before
+  public production.
 - Two-device Android/iOS functional QA is still required.
 - No production deployment is performed by this branch's validation workflows.
 
@@ -129,8 +137,11 @@ automatically. Those are deliberate release actions.
   in Supabase Auth password-security settings before public production use.
 - Three server-only tables in the `private` schema have RLS enabled without
   client policies; direct client access is intentionally unavailable.
-- Live migrations currently end at `20261230121809`. The five release migrations
-  listed above are not applied, and `chat-media-cleanup` is not deployed. No
-  production database or function changes were made during this audit.
+- The five release migrations are present in live migration history
+  (`chat_call_history`, phases 5.44–5.47). The cleanup Edge Function is active
+  at version 2 with JWT verification enabled.
+- Live verification returned three hardened Storage DELETE policies, three
+  call-history RLS policies and zero pending cleanup queue rows.
+- These backend changes were applied with explicit user authorization.
 - The cleanup worker Authorization parser now has focused regression tests for
   standard and lowercase Bearer headers, raw tokens, and empty headers.
