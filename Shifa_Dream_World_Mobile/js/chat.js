@@ -1625,23 +1625,27 @@
     ];
     if(!allowedTypes.includes(file.type)){notify('PDF, Word, Excel, PowerPoint, TXT, CSV ya ZIP file choose karo.',true);return;}
     if(file.size<1||file.size>10*1024*1024){notify('File 10 MB se chhoti honi chahiye.',true);return;}
+    const roomId=activeRoom.id;
+    const replyToId=replyingTo?.id||null;
+    const threadId=activeThreadId;
+    const room=activeRoom;
     sending=true;
     const input=$('chat-file-input'), sendButton=$('chat-send-btn');
     if(sendButton) sendButton.disabled=true;
     const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,10)||'file';
-    const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     setStatus('Document uploading…');
     let messageId=null;
     try{
       const {error:uploadError}=await client.storage.from('chat-files').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
       const {data:sentMessage,error:messageError}=await client.from('chat_messages')
-        .insert({room_id:activeRoom.id,sender_id:user.id,body:'📎 Shared a file',reply_to:replyingTo?.id||null,thread_id:activeThreadId})
+        .insert({room_id:roomId,sender_id:user.id,body:'📎 Shared a file',reply_to:replyToId,thread_id:threadId})
         .select('id').single();
       if(messageError){await client.storage.from('chat-files').remove([path]);throw messageError;}
       messageId=sentMessage.id;
       const {error:attachmentError}=await client.from('chat_message_attachments').insert({
-        message_id:messageId,room_id:activeRoom.id,user_id:user.id,file_path:path,
+        message_id:messageId,room_id:roomId,user_id:user.id,file_path:path,
         file_name:file.name,file_size:file.size,mime_type:file.type
       });
       if(attachmentError){
@@ -1650,12 +1654,14 @@
         throw attachmentError;
       }
       window.pvtPush?.send('chat_message',{message_id:messageId});
-      replyingTo=null;renderReplyComposer();
-      if(input) input.value='';
-      await fetchMessages();
+      if(activeRoom?.id===roomId){
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        if(input) input.value='';
+        await fetchMessages();
+      }
       notify('Document send ho gaya.');
     }catch(error){notify(error.message||'Document send nahi hua.',true);}
-    finally{sending=false;if(sendButton)sendButton.disabled=false;setStatus('Messages are private to this room');}
+    finally{sending=false;if(sendButton)sendButton.disabled=false;if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
   }
   async function toggleReaction(messageId,emoji) {
     if(!user||!activeRoom||!messageId||!['❤️','😂','👍','😮','🎉'].includes(emoji)) return;
