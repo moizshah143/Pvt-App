@@ -6,6 +6,7 @@ on:
       - ".github/workflows/**"
   push:
     branches:
+      - "main"
       - "feature/complete-whatsapp-style-liquid-glass"
 jobs:
   validate:
