@@ -25,7 +25,7 @@
     brandLogo.setAttribute('fetchpriority', 'high');
   }
   function switchTab(tab) {
-    const allowed = ['home', 'social', 'chat', 'profile'];
+    const allowed = ['home', 'social', 'chat', 'profile', 'updates', 'calls'];
     if (!allowed.includes(tab)) return;
     const renderTab = () => {
       document.querySelectorAll('.app-tab').forEach(section => section.classList.add('hidden'));
@@ -37,7 +37,7 @@
         // Give the selected destination a shared snapshot name for native tab morphing.
         button.style.setProperty('view-transition-name', active ? 'pvt-active-nav' : 'none');
       });
-      $('header-title').textContent = ({home:'Pvt App',social:'Friends',chat:'Chats',profile:'Profile'})[tab];
+      $('header-title').textContent = ({home:'Pvt App',social:'Friends',chat:'Chats',profile:'Settings',updates:'Updates',calls:'Calls'})[tab];
       window.scrollTo({top:0,behavior:'auto'});
     };
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -62,7 +62,7 @@
     main?.classList.remove('hidden');
     switchTab(launchTab);
   }
-  function allowedLaunchTab(tab) { return ['home', 'social', 'chat', 'profile'].includes(tab); }
+  function allowedLaunchTab(tab) { return ['home', 'social', 'chat', 'profile', 'updates', 'calls'].includes(tab); }
   // Lightweight liquid ripple feedback for touch and pointer input.
   document.addEventListener('pointerdown', event => {
     const button = event.target.closest('button, .bnav-btn, [role=button]');
