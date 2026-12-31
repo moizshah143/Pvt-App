@@ -50,6 +50,7 @@
   }
   window.switchTab = switchTab;
   $('btn-enter')?.addEventListener('click', () => {
+    $('entry-screen')?.classList.add('hidden');
     main?.classList.remove('hidden');
     switchTab('home');
   });
@@ -57,6 +58,7 @@
   const launchParams = new URLSearchParams(location.search);
   const launchTab = launchParams.get('tab');
   if (allowedLaunchTab(launchTab)) {
+    $('entry-screen')?.classList.add('hidden');
     main?.classList.remove('hidden');
     switchTab(launchTab);
   }
