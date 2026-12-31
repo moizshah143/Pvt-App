@@ -131,3 +131,42 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .chat-composer{gap:5px!important;padding:8px!important}
   .chat-composer .chat-attach-btn,.chat-composer .chat-voice-record,.chat-composer .chat-send-btn{flex-basis:36px!important;width:36px!important;min-width:36px!important}
 }
+
+
+/* Clear WhatsApp-style interaction hierarchy */
+#bottom-nav{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#bottom-nav .bnav-btn{min-height:58px!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important}
+.chat-inbox-actions,.chat-header-actions{display:flex;align-items:center;gap:8px}
+.chat-inbox-actions>button,.chat-inbox-more>summary,.chat-more-menu>summary{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:14px;cursor:pointer;list-style:none;background:rgba(255,255,255,.055);border:1px solid var(--pvt-line);color:var(--text-main)}
+.chat-inbox-more>summary::-webkit-details-marker,.chat-more-menu>summary::-webkit-details-marker,.chat-attach-menu>summary::-webkit-details-marker,.chat-group-join>summary::-webkit-details-marker{display:none}
+.chat-inbox-more,.chat-more-menu,.chat-attach-menu{position:relative}
+.chat-inbox-more-menu,.chat-more-menu-panel,.chat-attach-menu-panel{position:absolute;z-index:80;right:0;top:calc(100% + 8px);min-width:190px;padding:7px;border-radius:16px;background:#12283b;border:1px solid rgba(135,213,215,.25);box-shadow:0 18px 48px rgba(0,0,0,.38);display:grid;gap:4px}
+.chat-inbox-more-menu button,.chat-more-menu-panel button,.chat-attach-option{min-height:44px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--text-main);display:flex;align-items:center;gap:10px;text-align:left;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.chat-inbox-more-menu button:hover,.chat-more-menu-panel button:hover,.chat-attach-option:hover{background:rgba(255,255,255,.08)}
+.chat-more-menu-panel .danger{color:#ff9caa}
+.chat-group-join{margin-top:12px;border:1px solid var(--pvt-line);border-radius:14px;padding:0 12px;background:rgba(255,255,255,.025)}
+.chat-group-join>summary{min-height:42px;display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;color:var(--text-muted);font-size:12px;font-weight:700}
+.chat-group-join .chat-group-join-row{padding:0 0 12px}
+.chat-conversation-head{display:flex;align-items:center;gap:9px;min-height:64px;padding:10px 12px!important}
+.chat-header-actions{margin-left:auto;flex:0 0 auto}
+.chat-header-actions>button{width:40px;height:40px;min-width:40px!important;min-height:40px!important}
+.chat-header-actions .chat-more-menu>summary{width:40px;height:40px}
+.chat-lock-tag{display:none!important}
+.chat-composer{display:flex!important;align-items:center!important;gap:8px!important;padding:10px!important}
+.chat-composer textarea{min-width:0!important;flex:1 1 auto!important;min-height:44px!important;max-height:116px!important;border-radius:22px!important;padding:11px 14px!important}
+.chat-composer .chat-voice-record,.chat-composer .chat-send-btn{width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;flex:0 0 42px!important;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center}
+.chat-attach-menu>summary{width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(67,223,202,.14);color:var(--pvt-teal);font-size:25px;line-height:1;cursor:pointer;list-style:none}
+.chat-attach-menu-panel{left:0;right:auto;bottom:calc(100% + 8px);top:auto;min-width:150px}
+.chat-attach-option{cursor:pointer}
+.chat-composer .chat-schedule-message{display:none!important}
+.chat-inbox-search{min-height:46px!important}
+.chat-room-row{min-height:70px!important}
+button,[role=button],summary,label.chat-attach-option{touch-action:manipulation}
+button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--pvt-teal)!important;outline-offset:3px!important}
+@media(max-width:390px){
+ .chat-conversation-head{gap:6px;padding-inline:8px!important}
+ .chat-header-actions{gap:4px}
+ .chat-header-actions>button,.chat-header-actions .chat-more-menu>summary{width:36px;height:36px;min-width:36px!important;min-height:36px!important}
+ .chat-composer{gap:6px!important;padding:8px!important}
+ .chat-composer .chat-voice-record,.chat-composer .chat-send-btn,.chat-attach-menu>summary{width:38px!important;min-width:38px!important;height:38px!important;min-height:38px!important;flex-basis:38px!important}
+}
