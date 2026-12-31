@@ -31,10 +31,11 @@ body.pvt-chat-open #tab-chat{padding:0!important;margin:0!important;overflow:vis
 body.pvt-chat-open #tab-chat>.chat-heading,
 body.pvt-chat-open #tab-chat>#chat-error,
 body.pvt-chat-open #tab-chat>#chat-auth,
-body.pvt-chat-open #tab-chat>#chat-user-bar,
-body.pvt-chat-open #tab-chat>#chat-inbox-panel,
-body.pvt-chat-open #tab-chat>#chat-notification-settings,
-body.pvt-chat-open #tab-chat>#chat-saved-panel{display:none!important}
+body.pvt-chat-open #tab-chat>#chat-room-panel>#chat-user-bar,
+body.pvt-chat-open #tab-chat>#chat-room-panel>#chat-mfa-gate,
+body.pvt-chat-open #tab-chat>#chat-room-panel>#chat-inbox-panel,
+body.pvt-chat-open #tab-chat>#chat-room-panel>#chat-notification-settings,
+body.pvt-chat-open #tab-chat>#chat-room-panel>#chat-saved-panel{display:none!important}
 #tab-chat #chat-conversation:not(.hidden){position:fixed;inset:0;z-index:80;width:100%;height:100vh;height:100dvh;min-height:0;margin:0!important;padding:0!important;display:flex!important;flex-direction:column;overflow:hidden;border:0;border-radius:0;background:#0b171c;box-shadow:none}
 #tab-chat .chat-conversation-head{position:relative;top:auto;z-index:5;flex:0 0 auto;min-height:64px;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 9px;background:#172229!important;border:0;border-bottom:1px solid var(--pvt-chat-line)!important}
 #tab-chat .chat-conversation-head .chat-inbox-back{width:36px;height:40px;flex:0 0 36px;min-width:36px;border:0;background:transparent!important;color:#d7e6e2!important;font-size:18px}
