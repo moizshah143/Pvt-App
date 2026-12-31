@@ -120,21 +120,51 @@ stable
 security definer
 set search_path=''
 as $$
-  select exists (
-    select 1
-    from public.chat_media_cleanup_queue q
-    join public.chat_messages m on m.id=q.message_id and m.room_id=q.room_id
-    where q.bucket_id=p_bucket
-      and q.object_path=p_path
-      and q.queued_by=auth.uid()
-      and q.processed_at is null
-      and q.failed_permanently_at is null
-      and m.deleted_at is not null
+  select
+    -- Preferred path: a soft-deleted message queued this exact object.
+    exists (
+      select 1
+      from public.chat_media_cleanup_queue q
+      join public.chat_messages m on m.id=q.message_id and m.room_id=q.room_id
+      where q.bucket_id=p_bucket
+        and q.object_path=p_path
+        and q.queued_by=auth.uid()
+        and q.processed_at is null
+        and q.failed_permanently_at is null
+        and m.deleted_at is not null
+        and exists (
+          select 1 from public.room_members rm
+          where rm.room_id=q.room_id and rm.user_id=auth.uid()
+        )
+    )
+    or
+    -- Roll back an upload that never became an active message, or clean up
+    -- an expired message. The caller must own the uploader folder in the path.
+    (
+      p_bucket in ('chat-images','chat-audio','chat-files')
+      and split_part(p_path,'/',1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and split_part(p_path,'/',2)=auth.uid()::text
       and exists (
         select 1 from public.room_members rm
-        where rm.room_id=q.room_id and rm.user_id=auth.uid()
+        where rm.room_id=split_part(p_path,'/',1)::uuid and rm.user_id=auth.uid()
       )
-  );
+      and not exists (
+        select 1 from public.chat_messages m
+        where m.room_id=split_part(p_path,'/',1)::uuid
+          and m.deleted_at is null
+          and (m.expires_at is null or m.expires_at>now())
+          and (m.image_path=p_path or m.audio_path=p_path)
+      )
+      and not exists (
+        select 1
+        from public.chat_message_attachments a
+        join public.chat_messages m on m.id=a.message_id and m.room_id=a.room_id
+        where a.room_id=split_part(p_path,'/',1)::uuid
+          and a.file_path=p_path
+          and m.deleted_at is null
+          and (m.expires_at is null or m.expires_at>now())
+      )
+    );
 $$;
 revoke all on function private.can_delete_queued_chat_media(text,text) from public,anon;
 grant execute on function private.can_delete_queued_chat_media(text,text) to authenticated;
