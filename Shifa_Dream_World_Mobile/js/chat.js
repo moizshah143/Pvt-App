@@ -39,6 +39,7 @@
   let senderProfiles = new Map();
   let groupMemberRoles = new Map();
   let sending = false;
+  let imageSending = false;
   let searchTerm = '';
   let searchFilter = 'all';
   let searchDateFilter = 'any';
@@ -1583,12 +1584,13 @@
     await fetchMessages();
   }
   async function sendImage(file,caption,viewOnce=false) {
-    if(!activeRoom||!file) return;
+    if(!activeRoom||!file||imageSending) return;
     if(activeRoom.e2eeEnabled){notify('Encrypted chat mein image sharing abhi available nahi; text messages hi encrypted hain.',true);return;}
     if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){
       notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
     }
     if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);return;}
+    imageSending=true;
     const roomId=activeRoom.id;
     const threadId=activeThreadId;
     const replyToId=replyingTo?.id||null;
@@ -1611,7 +1613,7 @@
       }
       notify('Image send ho gayi.');
     }catch(error){notify(error.message,true);}
-    finally{if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
+    finally{imageSending=false;if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
   }
   async function sendDocument(file) {
     if(!activeRoom||!file||sending) return;
