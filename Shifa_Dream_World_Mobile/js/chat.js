@@ -30,6 +30,8 @@
   let roomReceipts = [];
   let messageExpiryTimer = null;
   let realtimeRefreshTimer = null;
+  let realtimeReconnectTimer = null;
+  let realtimeReconnectAttempts = 0;
   let viewOnceNextImage = false;
   let viewOnceCloseTimer = null;
   let groupItems = [];
@@ -104,7 +106,8 @@
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
     messageExpiryTimer=null;
     if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);
-    realtimeRefreshTimer=null;
+    if(realtimeReconnectTimer)window.clearTimeout(realtimeReconnectTimer);
+    realtimeRefreshTimer=null;realtimeReconnectTimer=null;
     if (messageChannel) client?.removeChannel(messageChannel);
     if (presenceChannel) client?.removeChannel(presenceChannel);
     messageChannel = null;
@@ -1217,13 +1220,8 @@
       }
     });
   }
-  function scheduleRealtimeMessageRefresh() {
-    if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);
-    realtimeRefreshTimer=window.setTimeout(()=>{
-      realtimeRefreshTimer=null;
-      if(activeRoom)fetchMessages().catch(error=>console.warn('Realtime message refresh:',error.message));
-    },180);
-  }
+  function scheduleRealtimeReconnect(roomId){if(realtimeReconnectTimer||!navigator.onLine)return;const delay=Math.min(30000,1000*Math.pow(2,Math.min(realtimeReconnectAttempts,5)))+Math.floor(Math.random()*350);realtimeReconnectAttempts++;realtimeReconnectTimer=window.setTimeout(()=>{realtimeReconnectTimer=null;if(activeRoom&&activeRoom.id===roomId&&document.visibilityState!=='hidden')subscribeRoom();},delay);}
+  function scheduleRealtimeMessageRefresh(){if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);realtimeRefreshTimer=window.setTimeout(()=>{realtimeRefreshTimer=null;if(activeRoom)fetchMessages().catch(error=>{console.warn('Realtime message refresh:',error.message);setStatus('Connection issue · syncing messages…');});},320);}
   function subscribeRoom() {
     disconnectChannels();
     if(!activeRoom) return;
@@ -1270,7 +1268,7 @@
         .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_join_requests',filter:'room_id=eq.'+roomId},()=>{if(activeRoom?.id===roomId)loadGroupAdminPanel();})
         .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_invite_links',filter:'room_id=eq.'+roomId},()=>{if(activeRoom?.id===roomId)loadGroupAdminPanel();});
     }
-    messageChannel=channel.subscribe();
+    messageChannel=channel.subscribe(state=>{if(!activeRoom||activeRoom.id!==roomId)return;if(state==='SUBSCRIBED'){realtimeReconnectAttempts=0;setStatus(navigator.onLine?'Connected · messages sync in real time':'Offline · waiting for connection');fetchMessages().catch(error=>console.warn('Reconnect sync:',error.message));}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state)){setStatus('Reconnecting to chat…');scheduleRealtimeReconnect(roomId);}});
     updateConversationPresence();
   }
   async function loadRoomReadState() {
@@ -1285,6 +1283,24 @@
     }
     await renderMessages();
   }
+
+  async function openFriendProfile(){
+    if(!activeRoom||activeRoom.roomType!=='direct'||!activeRoom.peerId){notify('Friend profile abhi available nahi.',true);return;}
+    const roomId=activeRoom.id,peerId=activeRoom.peerId;
+    const modal=$('friend-profile-modal');if(!modal)return;
+    modal.classList.remove('hidden');
+    $('friend-profile-name').textContent='Loading profile…';
+    $('friend-profile-username').textContent='';$('friend-profile-bio').textContent='';$('friend-profile-meta').textContent='';
+    const {data,error}=await client.from('profiles').select('user_id,display_name,username,bio,avatar_url,is_private').eq('user_id',peerId).maybeSingle();
+    if(activeRoom?.id!==roomId||!modal.isConnected)return;
+    if(error||!data){$('friend-profile-name').textContent='Profile unavailable';$('friend-profile-bio').textContent='Profile details private ya unavailable hain.';return;}
+    $('friend-profile-name').textContent=data.display_name||data.username||'Pvt App member';
+    $('friend-profile-username').textContent=data.username?'@'+data.username:'';
+    $('friend-profile-bio').textContent=data.bio||'No bio added.';
+    $('friend-profile-avatar').src=data.avatar_url||'';
+    $('friend-profile-meta').textContent=data.is_private?'Private profile · Friend':'';
+  }
+  function closeFriendProfile(){$('friend-profile-modal')?.classList.add('hidden');}
   async function openRoom(id) {
     activeThreadId=null; groupItems=[]; groupVotes=[];
     replyingTo=null; searchTerm=''; searchFilter='all'; searchDateFilter='any';
@@ -1516,6 +1532,8 @@
     db.close();
     if(activeRoom)await fetchMessages();
   }
+  const chatWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function insertChatMessageWithRetry(payload,id){let lastError;for(let attempt=0;attempt<3;attempt++){const result=await client.from('chat_messages').insert(payload).select('id').single();if(!result.error)return result.data;lastError=result.error;const existing=await client.from('chat_messages').select('id').eq('client_message_id',id).maybeSingle();if(existing.data&&existing.data.id)return existing.data;const status=Number(lastError.status||lastError.statusCode||0);const message=String(lastError.message||'').toLowerCase();const retry=!navigator.onLine||[408,425,429,500,502,503,504].includes(status)||/network|fetch|timeout|temporar|connection|gateway/.test(message);if(!retry||attempt===2)throw lastError;await chatWait(500*Math.pow(2,attempt));}throw lastError||new Error('Message send nahi hua.');}
   async function sendText() {
     const input=$('chat-message-input');
     const body=input.value.trim();
@@ -1537,8 +1555,7 @@
       }
       const clientMessageId=crypto.randomUUID();
       const encrypted=room.e2eeEnabled?await encryptRoomMessage(roomId,room.peerId,body):{};
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:room.e2eeEnabled?'':body,...encrypted,reply_to:replyToId,thread_id:threadId,client_message_id:clientMessageId}).select('id').single();
-      if(error) throw error;
+      const sentMessage=await insertChatMessageWithRetry({room_id:roomId,sender_id:user.id,body:room.e2eeEnabled?'':body,...encrypted,reply_to:replyToId,thread_id:threadId,client_message_id:clientMessageId},clientMessageId);
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       if(activeRoom?.id===roomId){
         input.value='';
@@ -2421,7 +2438,7 @@
     }catch(error){if(isCurrent())notify(error.message,true);}
   }
   function init() {
-    window.addEventListener('online',()=>{setStatus('Back online · syncing queued messages…');flushOfflineTextQueue();});
+    window.addEventListener('online',()=>{setStatus('Back online · reconnecting and syncing…');if(activeRoom)subscribeRoom();flushOfflineTextQueue();});
     window.addEventListener('offline',()=>setStatus('Offline · new text messages will be queued securely'));
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveLastSeen();});
     window.addEventListener('pagehide',saveLastSeen);
@@ -2565,15 +2582,29 @@
     search.parentElement?.insertBefore(filters,search.nextSibling);
     filters.addEventListener('change',e=>{if(e.target.id==='chat-search-type')searchFilter=e.target.value;if(e.target.id==='chat-search-date')searchDateFilter=e.target.value;renderMessages();});
 
-    const emojiBar=document.createElement('div'); emojiBar.className='chat-emoji-bar'; emojiBar.setAttribute('aria-label','Quick emojis');
-    emojiBar.innerHTML=['😊','❤️','😂','✨','🥰','👍','🌸','🎉'].map(emoji=>'<button type="button" data-emoji="'+emoji+'" aria-label="Insert '+emoji+'">'+emoji+'</button>').join('');
+
+
+    const emojiWrap=document.createElement('section');emojiWrap.className='pvt-emoji-keyboard';
+    emojiWrap.innerHTML='<button type="button" class="pvt-emoji-toggle" aria-expanded="false"><i class="fa-regular fa-face-smile"></i><span>All emojis</span></button><div class="pvt-emoji-panel hidden"><emoji-picker class="dark"></emoji-picker></div>';
     const composer=$('chat-message-input')?.closest('.chat-composer');
-    if(composer){
-      const replyBar=document.createElement('div');replyBar.id='chat-reply-preview';replyBar.className='chat-reply-preview hidden';
-      composer.parentElement.insertBefore(replyBar,composer);
-      composer.parentElement.insertBefore(emojiBar,composer);
-    }
-    emojiBar.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(!b)return;const input=$('chat-message-input');const start=input.selectionStart,end=input.selectionEnd;input.value=input.value.slice(0,start)+b.dataset.emoji+input.value.slice(end);input.focus();input.setSelectionRange(start+b.dataset.emoji.length,start+b.dataset.emoji.length);input.dispatchEvent(new Event('input',{bubbles:true}));});
+    if(composer)composer.parentElement.insertBefore(emojiWrap,composer);
+    const emojiPanel=emojiWrap.querySelector('.pvt-emoji-panel'),emojiToggle=emojiWrap.querySelector('.pvt-emoji-toggle');
+    let emojiLibraryReady=false,emojiLibraryLoading=false;
+    emojiToggle.addEventListener('click',async()=>{
+      const opening=emojiPanel.classList.contains('hidden');
+      emojiPanel.classList.toggle('hidden',!opening);emojiToggle.setAttribute('aria-expanded',String(opening));
+      if(!opening||emojiLibraryReady||emojiLibraryLoading)return;
+      emojiLibraryLoading=true;
+      try{await import('https://cdn.jsdelivr.net/npm/emoji-picker-element@1.30.2/index.js');emojiLibraryReady=true;}
+      catch(error){notify('Emoji keyboard load nahi hua. Internet connection check karo.',true);}
+      finally{emojiLibraryLoading=false;}
+    });
+    emojiWrap.addEventListener('emoji-click',event=>{
+      const emoji=event.detail?.unicode;if(!emoji)return;
+      const input=$('chat-message-input'),start=input.selectionStart,end=input.selectionEnd;
+      input.value=input.value.slice(0,start)+emoji+input.value.slice(end);input.focus();
+      input.setSelectionRange(start+emoji.length,start+emoji.length);input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
     $('chat-message-input')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
     $('chat-message-input')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';updateTyping();saveDraft();});
     $('chat-message-input')?.addEventListener('blur',()=>{if(messageChannel)messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user?.id,stopped:true}});});

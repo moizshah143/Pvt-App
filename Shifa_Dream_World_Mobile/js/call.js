@@ -7,7 +7,7 @@
   const overlay=$('pvt-call-overlay');
   let user=null,room=null,channel=null,channelReady=null,pc=null,localStream=null,activeIceServers=null,roomSetupSequence=0;
   let pendingOffer=null,pendingCandidates=[],callState='idle',peerName='Private contact';
-  let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
+  let durationTimer=null,callStartedAt=0,timeoutTimer=null,recoveryTimer=null,signalReconnectTimer=null,signalReconnectAttempts=0,muted=false,cameraEnabled=true,mediaType='audio',facingMode='user',peerId=null,screenStream=null,cameraTrack=null,screenSharing=false,recovering=false;
   let groupCallId=null,groupCallActive=false,groupCallInitiator=false,groupLocalStream=null,groupMuted=false,groupCameraEnabled=true,groupScreenStream=null,groupScreenTrack=null,groupScreenSharing=false,qualityTimer=null,groupQualityTimer=null;
   const groupPeers=new Map();
   const groupRecoveryTimers=new Map();
@@ -40,16 +40,21 @@
     const state=await targetReady;
     if(channel!==targetChannel||room?.roomId!==targetRoom.roomId)throw new Error('Call room change ho gaya. Dobara try karo.');
     if(state!=='SUBSCRIBED')throw new Error('Call signalling connect nahi hui.');
-    const result=await targetChannel.send({type:'broadcast',event,payload:{...payload,sender_id:user.id,room_id:targetRoom.roomId}});
-    if(result!=='ok'&&result?.status!=='ok')throw new Error('Call signal send nahi hua.');
+    let lastError;
+    for(let attempt=0;attempt<3;attempt++){
+      try{const result=await targetChannel.send({type:'broadcast',event,payload:{...payload,sender_id:user.id,room_id:targetRoom.roomId}});if(result==='ok'||result?.status==='ok')return;throw new Error('Call signal send nahi hua.');}
+      catch(error){lastError=error;if(attempt===2||!navigator.onLine)throw error;await new Promise(resolve=>setTimeout(resolve,300*Math.pow(2,attempt)));}
+    }
+    throw lastError||new Error('Call signal send nahi hua.');
   }
   async function setupRoom(next){
-    if(room?.roomId===next.roomId)return;
+    if(room?.roomId===next.roomId&&channel&&channelReady)return;
     const setupId=++roomSetupSequence;
     try{
-      if(callState!=='idle')await finishCall(false);
+      const changingRoom=room?.roomId!==next.roomId;
+      if(callState!=='idle'&&changingRoom)await finishCall(false);
       if(setupId!==roomSetupSequence)return;
-      if(groupCallActive||groupCallId)await finishGroupCall(true);
+      if((groupCallActive||groupCallId)&&changingRoom)await finishGroupCall(true);
       if(setupId!==roomSetupSequence)return;
       const previousChannel=channel;
       channel=null;channelReady=null;
@@ -71,6 +76,13 @@
       if(allowedGroup)groupEvents.forEach(event=>nextChannel.on('broadcast',{event},({payload})=>handleGroupSignal(event,payload||{})));
       const nextReady=new Promise(resolve=>nextChannel.subscribe(state=>{
         if(['SUBSCRIBED','CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state))resolve(state);
+        if(state==='SUBSCRIBED'){signalReconnectAttempts=0;if(signalReconnectTimer)clearTimeout(signalReconnectTimer);signalReconnectTimer=null;}
+        else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state)&&room?.roomId===targetRoomId){
+          if(channel===nextChannel){channel=null;channelReady=null;}
+          if(signalReconnectTimer)clearTimeout(signalReconnectTimer);
+          const delay=Math.min(30000,1000*Math.pow(2,Math.min(signalReconnectAttempts++,5)));
+          signalReconnectTimer=setTimeout(()=>{signalReconnectTimer=null;if(room?.roomId===targetRoomId&&callState!=='idle')setupRoom({...room});},delay);
+        }
       }));
       channel=nextChannel;channelReady=nextReady;
       const state=await nextReady;
@@ -102,6 +114,8 @@
     $('pvt-call-screen-share')?.classList.toggle('hidden',state!=='active'||mediaType!=='video');
     $('pvt-call-screen-share')?.setAttribute('aria-pressed',String(screenSharing));
     $('pvt-call-close').classList.toggle('hidden',!['ended','rejected','failed'].includes(state));
+    $('pvt-call-cancel')?.classList.toggle('hidden',state!=='outgoing');
+    overlay?.setAttribute('aria-busy',String(state==='outgoing'||state==='incoming'));
   }
   async function acquireMedia(){
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Calls ke liye HTTPS aur device permissions zaroori hain.');
@@ -142,13 +156,21 @@
       if(!pc)return;
       if(pc.connectionState==='connected'){setCallUI('active','Connected');startDuration();startDirectQualityMonitor();}
       if(['failed','disconnected'].includes(pc.connectionState)){status('Connection interrupted — trying to reconnect…');scheduleIceRecovery();}
+      if(pc.iceConnectionState==='failed'||pc.iceConnectionState==='disconnected'){status('Network weak · restoring call connection…');scheduleIceRecovery();}
     };
     return pc;
   }
   async function addLocalTracks(){
     localStream=await acquireMedia();
     cameraTrack=localStream.getVideoTracks()[0]||null;
-    localStream.getTracks().forEach(track=>pc.addTrack(track,localStream));
+    localStream.getTracks().forEach(track=>{
+      const sender=pc.addTrack(track,localStream);
+      if(track.kind==='video'&&sender?.getParameters&&sender?.setParameters){
+        const params=sender.getParameters();params.encodings=params.encodings?.length?params.encodings:[{}];
+        params.encodings[0].maxBitrate=450000;params.encodings[0].maxFramerate=15;
+        sender.setParameters(params).catch(error=>console.debug('Video bitrate cap unavailable:',error.message));
+      }
+    });
     const local=$('pvt-call-local-video');if(local){local.srcObject=localStream;local.play().catch(()=>{});}
   }
   function waitForIceGathering(){
@@ -169,7 +191,6 @@
     try{
       const offer=await pc.createOffer({iceRestart:true});
       await pc.setLocalDescription(offer);
-      await waitForIceGathering();
       await send('call-ice-restart',{sdp:pc.localDescription});
     }catch(error){status('Could not reconnect. Please try ending and restarting the call.');console.warn('ICE restart:',error.message);}
     finally{recovering=false;}
@@ -250,24 +271,29 @@
     catch(error){console.warn('Call history update:',error.message);}
   }
   async function startOutgoing(type='audio'){
-    if(callState!=='idle'||!room||room.memberCount!==2)return;
-    mediaType=type;facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];callStartedAt=0;directCallConnected=false;
+    if(callState!=='idle'){notify('Pehle current call end karo.');return;}
+    if(!room||room.memberCount!==2){notify('Call ke liye direct one-to-one chat open karo.');return;}
+    mediaType=type==='video'?'video':'audio';facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];callStartedAt=0;directCallConnected=false;
+    const trigger=$('chat-'+(mediaType==='video'?'video-call':'call')+'-btn');
+    if(trigger){trigger.disabled=true;trigger.setAttribute('aria-busy','true');}
+    const restoreTrigger=()=>{if(trigger){trigger.disabled=false;trigger.removeAttribute('aria-busy');}};
     try{
       await getUser();await getPeer();await createCallLog(type);await loadIceServers();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
       setCallUI('outgoing','Requesting '+(type==='video'?'camera and microphone':'microphone')+' permission…');
       pc=makePeer();await addLocalTracks();
-      const offer=await pc.createOffer();await pc.setLocalDescription(offer);await waitForIceGathering();
+      const offer=await pc.createOffer();await pc.setLocalDescription(offer);
       await send('call-invite',{sdp:pc.localDescription,mediaType:type});
       status('Ringing…');
       timeoutTimer=setTimeout(()=>{if(callState==='outgoing'){send('call-end',{reason:'timeout'}).catch(()=>{});finishCall(true,'No answer');}},35000);
     }catch(error){await finishCall(true,'Call could not start');notify(error.message||'Call start nahi hui.');}
+    finally{restoreTrigger();}
   }
   async function acceptIncoming(){
     if(callState!=='incoming'||!pendingOffer)return;
     try{
       await getUser();await loadIceServers();pc=makePeer();await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer.sdp));
       await addLocalTracks();await flushCandidates();
-      const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitForIceGathering();
+      const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
       await send('call-answer',{sdp:pc.localDescription});
       setCallUI('outgoing','Connecting…');
     }catch(error){try{await send('call-end',{reason:'failed'});}catch{}await finishCall(true,'Call failed');notify(error.message||'Call accept nahi hui.');}
@@ -292,7 +318,7 @@
       }else if(event==='call-busy'&&callState==='outgoing')await finishCall(true,'Line is busy');
       else if(event==='call-ice-restart'&&pc&&callState!=='idle'){
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-        const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitForIceGathering();
+        const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
         await send('call-ice-restart-answer',{sdp:pc.localDescription});
       }else if(event==='call-ice-restart-answer'&&pc&&callState!=='idle'){
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
@@ -321,6 +347,11 @@
   $('pvt-call-reject')?.addEventListener('click',async()=>{try{await send('call-reject');}catch{}await finishCall(true,'Call declined');});
   $('pvt-call-end')?.addEventListener('click',async()=>{try{await send('call-end');}catch{}await finishCall(true,'Call ended');});
   $('pvt-call-close')?.addEventListener('click',hide);
+  $('pvt-call-cancel')?.addEventListener('click',async()=>{
+    if(callState!=='outgoing')return;
+    try{await send('call-end',{reason:'cancelled'});}catch(error){console.warn('Cancel call signal:',error.message);}
+    await finishCall(true,'Call cancelled');
+  });
   $('pvt-call-mute')?.addEventListener('click',()=>{
     if(!localStream)return;muted=!muted;localStream.getAudioTracks().forEach(track=>track.enabled=!muted);
     $('pvt-call-mute').innerHTML=muted?'<i class="fa-solid fa-microphone-slash"></i><span>Unmute</span>':'<i class="fa-solid fa-microphone"></i><span>Mute</span>';

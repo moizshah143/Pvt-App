@@ -41,6 +41,19 @@
     if(user?.id!==accountId)return;
     $('social-friends-count').textContent=(count||0)+' friends';
   }
+
+  function previewAvatarFile(){
+    const file=$('social-avatar-file')?.files?.[0];if(!file)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2*1024*1024){notice('Profile photo JPG, PNG ya WEBP ho aur 2 MB se chhoti ho.',true);$('social-avatar-file').value='';return;}
+    const url=URL.createObjectURL(file),image=$('social-avatar-preview');if(image){image.src=url;image.onload=()=>URL.revokeObjectURL(url);}
+  }
+  async function removeAvatar(){
+    if(!user||!profile)return;
+    if(!window.confirm('Profile photo remove karni hai?'))return;
+    const {error}=await client.from('profiles').update({avatar_url:null,updated_at:new Date().toISOString()}).eq('user_id',user.id);
+    if(error){notice(error.message||'Photo remove nahi hui.',true);return;}
+    $('social-avatar-file').value='';await loadProfile();notice('Profile photo remove ho gayi.');
+  }
   async function saveProfile(event){
     event.preventDefault(); const form=event.currentTarget;
     const display_name=form.elements.display_name.value.trim();
@@ -223,6 +236,9 @@
     $('social-show-signup').addEventListener('click',()=>{$('social-signin-form').classList.add('hidden');$('social-signup-form').classList.remove('hidden');});
     $('social-show-signin').addEventListener('click',()=>{$('social-signup-form').classList.add('hidden');$('social-signin-form').classList.remove('hidden');});
     $('social-profile-form').addEventListener('submit',saveProfile);
+    $('social-avatar-file')?.addEventListener('change',previewAvatarFile);
+    $('social-avatar-trigger')?.addEventListener('click',()=>$('social-avatar-file')?.click());
+    $('social-avatar-remove')?.addEventListener('click',removeAvatar);
     $('social-search-btn').addEventListener('click',searchUsers);
     $('social-load-blocked')?.addEventListener('click',loadBlockedUsers);
     $('social-search-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchUsers();}});
