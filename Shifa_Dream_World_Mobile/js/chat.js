@@ -30,6 +30,8 @@
   let roomReceipts = [];
   let messageExpiryTimer = null;
   let realtimeRefreshTimer = null;
+  let realtimeReconnectTimer = null;
+  let realtimeReconnectAttempts = 0;
   let viewOnceNextImage = false;
   let viewOnceCloseTimer = null;
   let groupItems = [];
@@ -104,7 +106,8 @@
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
     messageExpiryTimer=null;
     if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);
-    realtimeRefreshTimer=null;
+    if(realtimeReconnectTimer)window.clearTimeout(realtimeReconnectTimer);
+    realtimeRefreshTimer=null;realtimeReconnectTimer=null;
     if (messageChannel) client?.removeChannel(messageChannel);
     if (presenceChannel) client?.removeChannel(presenceChannel);
     messageChannel = null;
@@ -1217,13 +1220,8 @@
       }
     });
   }
-  function scheduleRealtimeMessageRefresh() {
-    if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);
-    realtimeRefreshTimer=window.setTimeout(()=>{
-      realtimeRefreshTimer=null;
-      if(activeRoom)fetchMessages().catch(error=>console.warn('Realtime message refresh:',error.message));
-    },180);
-  }
+  function scheduleRealtimeReconnect(roomId){if(realtimeReconnectTimer||!navigator.onLine)return;const delay=Math.min(30000,1000*Math.pow(2,Math.min(realtimeReconnectAttempts,5)))+Math.floor(Math.random()*350);realtimeReconnectAttempts++;realtimeReconnectTimer=window.setTimeout(()=>{realtimeReconnectTimer=null;if(activeRoom&&activeRoom.id===roomId&&document.visibilityState!=='hidden')subscribeRoom();},delay);}
+  function scheduleRealtimeMessageRefresh(){if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);realtimeRefreshTimer=window.setTimeout(()=>{realtimeRefreshTimer=null;if(activeRoom)fetchMessages().catch(error=>{console.warn('Realtime message refresh:',error.message);setStatus('Connection issue · syncing messages…');});},320);}
   function subscribeRoom() {
     disconnectChannels();
     if(!activeRoom) return;
@@ -1270,7 +1268,7 @@
         .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_join_requests',filter:'room_id=eq.'+roomId},()=>{if(activeRoom?.id===roomId)loadGroupAdminPanel();})
         .on('postgres_changes',{event:'*',schema:'public',table:'chat_group_invite_links',filter:'room_id=eq.'+roomId},()=>{if(activeRoom?.id===roomId)loadGroupAdminPanel();});
     }
-    messageChannel=channel.subscribe();
+    messageChannel=channel.subscribe(state=>{if(!activeRoom||activeRoom.id!==roomId)return;if(state==='SUBSCRIBED'){realtimeReconnectAttempts=0;setStatus(navigator.onLine?'Connected · messages sync in real time':'Offline · waiting for connection');fetchMessages().catch(error=>console.warn('Reconnect sync:',error.message));}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state)){setStatus('Reconnecting to chat…');scheduleRealtimeReconnect(roomId);}});
     updateConversationPresence();
   }
   async function loadRoomReadState() {
@@ -1534,6 +1532,8 @@
     db.close();
     if(activeRoom)await fetchMessages();
   }
+  const chatWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function insertChatMessageWithRetry(payload,id){let lastError;for(let attempt=0;attempt<3;attempt++){const result=await client.from('chat_messages').insert(payload).select('id').single();if(!result.error)return result.data;lastError=result.error;const existing=await client.from('chat_messages').select('id').eq('client_message_id',id).maybeSingle();if(existing.data&&existing.data.id)return existing.data;const status=Number(lastError.status||lastError.statusCode||0);const message=String(lastError.message||'').toLowerCase();const retry=!navigator.onLine||[408,425,429,500,502,503,504].includes(status)||/network|fetch|timeout|temporar|connection|gateway/.test(message);if(!retry||attempt===2)throw lastError;await chatWait(500*Math.pow(2,attempt));}throw lastError||new Error('Message send nahi hua.');}
   async function sendText() {
     const input=$('chat-message-input');
     const body=input.value.trim();
@@ -1555,8 +1555,7 @@
       }
       const clientMessageId=crypto.randomUUID();
       const encrypted=room.e2eeEnabled?await encryptRoomMessage(roomId,room.peerId,body):{};
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:room.e2eeEnabled?'':body,...encrypted,reply_to:replyToId,thread_id:threadId,client_message_id:clientMessageId}).select('id').single();
-      if(error) throw error;
+      const sentMessage=await insertChatMessageWithRetry({room_id:roomId,sender_id:user.id,body:room.e2eeEnabled?'':body,...encrypted,reply_to:replyToId,thread_id:threadId,client_message_id:clientMessageId},clientMessageId);
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
       if(activeRoom?.id===roomId){
         input.value='';
@@ -2439,7 +2438,7 @@
     }catch(error){if(isCurrent())notify(error.message,true);}
   }
   function init() {
-    window.addEventListener('online',()=>{setStatus('Back online · syncing queued messages…');flushOfflineTextQueue();});
+    window.addEventListener('online',()=>{setStatus('Back online · reconnecting and syncing…');if(activeRoom)subscribeRoom();flushOfflineTextQueue();});
     window.addEventListener('offline',()=>setStatus('Offline · new text messages will be queued securely'));
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveLastSeen();});
     window.addEventListener('pagehide',saveLastSeen);
