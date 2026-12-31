@@ -1952,9 +1952,9 @@
     const oldAttachments=roomAttachments.filter(item=>item.message_id===id&&item.user_id===user.id);
     const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',id).eq('sender_id',user.id);
     if(error) notify(error.message,true); else {
-      if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError) console.warn('Image cleanup:',storageError.message); }
-      if(oldAudio) { const {error:storageError}=await client.storage.from('chat-audio').remove([oldAudio]); if(storageError) console.warn('Voice cleanup:',storageError.message); }
       let attachmentCleanupPending=false;
+      if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError){attachmentCleanupPending=true;console.warn('Image cleanup pending:',storageError.message);} }
+      if(oldAudio) { const {error:storageError}=await client.storage.from('chat-audio').remove([oldAudio]); if(storageError){attachmentCleanupPending=true;console.warn('Voice cleanup pending:',storageError.message);} }
       for(const attachment of oldAttachments){
         const {error:storageError}=await client.storage.from('chat-files').remove([attachment.file_path]);
         if(storageError){
@@ -1969,7 +1969,7 @@
         }
       }
       await fetchMessages();
-      if(attachmentCleanupPending)notify('Message delete ho gaya, lekin kuch document cleanup pending hai. Metadata safe rakha gaya hai.',true);
+      if(attachmentCleanupPending)notify('Message delete ho gaya, lekin kuch media cleanup pending hai. Safe metadata retain ki gayi hai.',true);
     }
   }
   async function updateTyping() {
