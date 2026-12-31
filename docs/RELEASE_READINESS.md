@@ -1,0 +1,111 @@
+# Pvt App — Release readiness
+
+This file records what is in the release branch and what must happen before the
+production app can be called ready. A green static workflow is not a substitute
+for live integration testing.
+
+## Current release candidate
+
+- App: `Shifa_Dream_World_Mobile/`
+- Product identity: Pvt App
+- Design direction: Midnight Tide / Liquid Glass
+- Mobile-first PWA; Android and iOS browser installation supported where the
+  platform allows it.
+- Release branch: `feature/complete-whatsapp-style-liquid-glass`
+- Pull request: #9 — still draft until the release gates below are complete.
+
+## Included product areas
+
+- Sign-in / account entry and profile surfaces.
+- Private chats, friends, group conversations, message attachments and voice
+  messages.
+- Stories / Updates, call UI and call history.
+- Push notification handling, presence/privacy controls and moderation flows.
+- PWA manifest, service worker and responsive navigation.
+- Security migrations for message mutation, call history and media cleanup.
+
+Do not interpret this list as proof that every provider integration is active.
+Email delivery, TURN credentials, push delivery, database migrations and
+cross-device calling still require live configuration and tests.
+
+## Required secrets and provider configuration
+
+Never put secrets in frontend files, migrations, commits, issue comments or chat.
+
+### Supabase Edge Function secrets
+
+Configure the following in the Supabase project:
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY` (for authenticated TURN credential validation)
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side cleanup worker only)
+- `TURN_KEY_ID`
+- `TURN_KEY_API_TOKEN`
+
+The cleanup worker must remain server-side. Never expose the service-role key
+to browser JavaScript.
+
+### GitHub Actions secrets
+
+Add repository Actions secrets:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+The `Pvt App media cleanup` workflow runs every ten minutes after it is merged
+to the repository's default branch. It can also be started manually. It calls
+only the `chat-media-cleanup` Edge Function and processes a bounded batch.
+
+## Database and function release order
+
+These changes are in the branch only until separately approved and applied:
+
+1. Apply migrations in timestamp order, including:
+   - `20261231120000_chat_call_history.sql`
+   - `20261231130000_phase_5_44_guard_message_mutations.sql`
+   - `20261231140000_phase_5_45_group_moderation_media_cleanup_queue.sql`
+   - `20261231150000_phase_5_46_media_cleanup_worker_claims.sql`
+   - `20261231160000_phase_5_47_guard_chat_media_deletes.sql`
+2. Deploy `supabase/functions/chat-media-cleanup`.
+3. Configure the Edge Function secrets listed above.
+4. Merge the release branch so the scheduled GitHub Actions workflow is enabled
+   on the default branch.
+5. Add GitHub Actions secrets and run the workflow manually once. Confirm it
+   returns HTTP success and that queue rows are marked processed.
+6. Deploy the frontend only after the checks and two-device tests pass.
+
+The release workflow must not apply database migrations or deploy functions
+automatically. Those are deliberate release actions.
+
+## Required live QA before release
+
+- Create two separate test accounts and verify signup, login, logout and
+  session recovery.
+- Search users, send/accept friend requests, start direct chat and group chat.
+- Send text, image, document and voice messages; verify access from the other
+  account and denial for a non-member.
+- Delete own media message and confirm media is removed only after the message
+  is soft-deleted.
+- Confirm a user cannot delete media that is still attached to an active
+  message, including by calling Storage APIs directly.
+- Test group moderator removal for text, image, voice and file messages; verify
+  the cleanup queue is processed by the worker.
+- Test expired media access and expired/unreferenced upload rollback.
+- Verify call history for completed, declined, missed and failed calls.
+- Test audio/video calls on separate networks and devices with TURN credentials.
+- Test foreground/background push behavior and notification permission denied.
+- Test online/last-seen privacy, block/report and group role hierarchy.
+- Install and launch the PWA on Android and iOS; test refresh, offline fallback,
+  safe-area layout, keyboard, camera and microphone permissions.
+- Verify no console errors, failed network requests or broken local assets.
+
+## Known release gates
+
+- Static checks currently validate JavaScript syntax, Edge Function TypeScript,
+  HTML IDs/local assets and CSS brace balance. They do not execute SQL migrations.
+- Database migrations in this release candidate have not been applied to the
+  live project.
+- The cleanup Edge Function has not been deployed to the live project.
+- TURN and push provider configuration must be confirmed in the target project.
+- Two-device Android/iOS functional QA is still required.
+- No production deployment is performed by this branch's validation workflows.
