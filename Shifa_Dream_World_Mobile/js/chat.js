@@ -1651,7 +1651,12 @@
         file_name:file.name,file_size:file.size,mime_type:file.type
       });
       if(attachmentError){
-        await client.from('chat_messages').delete().eq('id',messageId).eq('sender_id',user.id);
+        const {error:rollbackError}=await client.from('chat_messages').update({
+          deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,
+          audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,
+          encryption_sender_key_id:null,encryption_recipient_key_id:null
+        }).eq('id',messageId).eq('sender_id',user.id);
+        if(rollbackError)console.warn('Document message rollback:',rollbackError.message);
         await client.storage.from('chat-files').remove([path]);
         throw attachmentError;
       }
