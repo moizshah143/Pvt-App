@@ -1411,22 +1411,34 @@
   function cancelVoiceRecording(){if(mediaRecorder?.state==='recording'){discardCurrentRecording=true;mediaRecorder.stop();}}
   async function sendVoiceMessage() {
     if(!activeRoom||!user||!pendingVoiceBlob||sending)return;
-    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein voice messages abhi available nahi.',true);return;}
-    if(pendingVoiceDuration<1000||pendingVoiceDuration>120000)return;
-    const uploadMime=(pendingVoiceMime.split(';')[0]||'audio/webm').trim().toLowerCase();
+    const roomId=activeRoom.id;
+    const room=activeRoom;
+    const replyToId=replyingTo?.id||null;
+    const threadId=activeThreadId;
+    const voiceBlob=pendingVoiceBlob;
+    const voiceDuration=pendingVoiceDuration;
+    const voiceMime=pendingVoiceMime;
+    if(room.e2eeEnabled){notify('Encrypted chat mein voice messages abhi available nahi.',true);return;}
+    if(voiceDuration<1000||voiceDuration>120000)return;
+    const uploadMime=(voiceMime.split(';')[0]||'audio/webm').trim().toLowerCase();
     const ext=uploadMime==='audio/mp4'?'m4a':uploadMime==='audio/ogg'?'ogg':uploadMime==='audio/mpeg'?'mp3':uploadMime==='audio/wav'?'wav':'webm';
-    const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     const sendButton=$('chat-voice-send');sending=true;if(sendButton)sendButton.disabled=true;
     setStatus('Voice message uploading…');
     try{
-      const {error:uploadError}=await client.storage.from('chat-audio').upload(path,pendingVoiceBlob,{contentType:uploadMime,upsert:false});
+      const {error:uploadError}=await client.storage.from('chat-audio').upload(path,voiceBlob,{contentType:uploadMime,upsert:false});
       if(uploadError)throw uploadError;
-      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(pendingVoiceDuration),reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(voiceDuration),reply_to:replyToId,thread_id:threadId}).select('id').single();
       if(error){await client.storage.from('chat-audio').remove([path]);throw error;}
       window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
-      replyingTo=null;renderReplyComposer();clearPendingVoice();await fetchMessages();notify('Voice message send ho gaya.');
+      if(activeRoom?.id===roomId){
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        if(pendingVoiceBlob===voiceBlob)clearPendingVoice();
+        await fetchMessages();
+      }
+      notify('Voice message send ho gaya.');
     }catch(error){notify(error.message||'Voice message send nahi hua.',true);}
-    finally{sending=false;if(sendButton)sendButton.disabled=!pendingVoiceBlob;setStatus('Messages are private to this room');}
+    finally{sending=false;if(sendButton)sendButton.disabled=!pendingVoiceBlob;if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
   }
   const OFFLINE_DB_NAME='pvt-app-offline-v1';
   function offlineDb(){
