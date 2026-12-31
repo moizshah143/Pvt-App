@@ -19,7 +19,7 @@ begin
       raise exception 'Message deletion cannot be reversed';
     end if;
 
-    if new.body not in ('Message deleted', 'Message removed by group moderator')
+    if new.body is null or new.body not in ('Message deleted', 'Message removed by group moderator')
        or new.caption is not null
        or new.image_path is not null
        or new.audio_path is not null
