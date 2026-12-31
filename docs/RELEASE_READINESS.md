@@ -75,7 +75,7 @@ Remaining backend release steps:
 3. Configure and verify repository Actions secrets
    `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; then run the cleanup
    workflow manually and confirm HTTP success.
-4. Enable Supabase Auth leaked-password protection before public production.
+4. Enable Supabase Auth leaked-password protection if the Supabase plan supports it (Supabase documents this feature for Pro and above). If unavailable on the current plan, keep the minimum password length at 8 or higher and document the limitation.
 5. Complete two-device Android/iOS functional QA.
 6. Deploy the frontend only after the checks and device tests pass.
 
@@ -113,8 +113,10 @@ automatically. Those are deliberate release actions.
   scheduled workflow is not yet enabled on the default branch.
 - Repository Actions secrets and TURN runtime configuration still need
   confirmation.
-- Auth leaked-password protection remains disabled and must be enabled before
-  public production.
+- Auth leaked-password protection was observed disabled. Supabase documents this
+  feature as available on Pro plans and above; enable it if the project plan
+  supports it, otherwise retain strong password requirements and record the
+  plan limitation.
 - Two-device Android/iOS functional QA is still required.
 - No production deployment is performed by this branch's validation workflows.
 
@@ -133,8 +135,9 @@ automatically. Those are deliberate release actions.
   RPCs check membership in `private.app_admins`. Re-check authorization logic
   whenever a new privileged RPC is added; the advisor warning is not itself a
   blanket approval of every function.
-- The Auth leaked-password protection setting is currently disabled. Enable it
-  in Supabase Auth password-security settings before public production use.
+- The Auth leaked-password protection setting is currently disabled. Supabase
+  documents this feature as available on Pro plans and above; enable it if the
+  current project plan supports it. See https://supabase.com/docs/guides/auth/password-security.
 - Three server-only tables in the `private` schema have RLS enabled without
   client policies; direct client access is intentionally unavailable.
 - The five release migrations are present in live migration history
