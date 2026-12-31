@@ -21,6 +21,7 @@
   let typingUsers = new Set();
   let roomMessages = [];
   let messageRenderVersion = 0;
+  let messageFetchVersion = 0;
   let roomReactions = [];
   let roomAttachments = [];
   let roomBookmarks = [];
@@ -1163,6 +1164,7 @@
   async function fetchMessages() {
     const room=activeRoom;
     if(!room) return;
+    const fetchVersion=++messageFetchVersion;
     const roomId=room.id;
     const threadId=activeThreadId;
     const hiddenBefore=room.hiddenBefore;
@@ -1173,7 +1175,7 @@
     query=query.or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    if(fetchVersion!==messageFetchVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     const messages=data||[];
     roomMessages=messages;
     const [receiptResult,reactionResult,attachmentResult,bookmarkResult,pinResult,viewResult]=await Promise.all([
