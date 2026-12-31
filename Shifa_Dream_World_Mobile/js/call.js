@@ -250,7 +250,7 @@
   }
   async function startOutgoing(type='audio'){
     if(callState!=='idle'||!room||room.memberCount!==2)return;
-    mediaType=type;facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];
+    mediaType=type;facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];callStartedAt=0;
     try{
       await getUser();await getPeer();await createCallLog(type);await loadIceServers();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
       setCallUI('outgoing','Requesting '+(type==='video'?'camera and microphone':'microphone')+' permission…');
