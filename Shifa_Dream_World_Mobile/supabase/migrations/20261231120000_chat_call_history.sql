@@ -32,6 +32,17 @@ create policy "Room caller can create call history"
   with check (
     auth.uid() = caller_id
     and exists (
+      select 1
+      from public.chat_rooms cr
+      where cr.id = chat_call_logs.room_id
+        and cr.room_type = 'direct'
+        and (
+          (cr.direct_user_low = chat_call_logs.caller_id and cr.direct_user_high = chat_call_logs.callee_id)
+          or
+          (cr.direct_user_low = chat_call_logs.callee_id and cr.direct_user_high = chat_call_logs.caller_id)
+        )
+    )
+    and exists (
       select 1 from public.room_members rm
       where rm.room_id = chat_call_logs.room_id and rm.user_id = auth.uid()
     )
