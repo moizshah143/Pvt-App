@@ -1777,3 +1777,62 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 
 /* Chat encryption notice intentionally hidden per UI request */
 .chat-e2ee-note{display:none!important}
+
+
+/* Compact chat bubbles, message controls and reactions */
+#tab-chat #chat-messages .chat-message{min-width:0;align-items:flex-start}
+#tab-chat #chat-messages .chat-bubble{
+  box-sizing:border-box;
+  width:fit-content;
+  max-width:min(88%,560px);
+  min-width:0;
+  padding:9px 11px;
+}
+#tab-chat #chat-messages .chat-message-meta{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:4px 6px;
+  min-width:0;
+  margin-top:6px;
+  padding:3px 0 0;
+  line-height:1.2;
+}
+#tab-chat #chat-messages .chat-message-meta button{
+  display:inline-flex;
+  flex:0 0 27px;
+  width:27px;
+  min-width:27px;
+  height:27px;
+  min-height:27px;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  border-radius:9px;
+  font-size:11px;
+}
+#tab-chat #chat-messages .chat-reaction-row{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  margin-top:7px;
+  padding-top:6px;
+}
+#tab-chat #chat-messages .chat-reaction-chip{
+  flex:0 0 auto;
+  min-width:30px;
+  min-height:30px;
+  padding:4px 7px;
+  font-size:13px;
+  border-radius:999px;
+}
+#tab-chat #chat-messages .chat-reaction-chip span{font-size:9px}
+@media(max-width:520px){
+  #tab-chat #chat-messages .chat-bubble{max-width:92%;padding:8px 9px}
+  #tab-chat #chat-messages .chat-message-meta{gap:4px;justify-content:flex-start}
+  #tab-chat #chat-messages .chat-message-meta button{
+    flex-basis:25px;width:25px;min-width:25px;height:25px;min-height:25px;border-radius:8px
+  }
+  #tab-chat #chat-messages .chat-reaction-chip{min-width:28px;min-height:28px;padding:3px 6px}
+}
