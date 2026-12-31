@@ -1007,6 +1007,43 @@
     const seconds=Math.max(0,Math.ceil((milliseconds||0)/1000));
     return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   }
+  function patchMessageList(markup) {
+    if(!messagesEl) return;
+    const parsed=document.createElement('div');
+    parsed.innerHTML=markup;
+    const existing=new Map();
+    messagesEl.querySelectorAll('[data-message],[data-day-divider]').forEach(node=>{
+      const key=node.hasAttribute('data-message')?'message:'+node.getAttribute('data-message'):'day:'+node.getAttribute('data-day-divider');
+      existing.set(key,node);
+    });
+    const desired=[];
+    for(const fresh of Array.from(parsed.children)){
+      const key=fresh.hasAttribute('data-message')?'message:'+fresh.getAttribute('data-message'):'day:'+fresh.getAttribute('data-day-divider');
+      let node=existing.get(key);
+      if(node){
+        existing.delete(key);
+        if(node!==fresh&&node.outerHTML!==fresh.outerHTML){
+          if(node.matches('[data-message]')){
+            const oldAudio=node.querySelector('audio');
+            const newAudio=fresh.querySelector('audio');
+            if(oldAudio&&newAudio&&oldAudio.getAttribute('src')===newAudio.getAttribute('src'))newAudio.replaceWith(oldAudio);
+            const oldImage=node.querySelector('img.chat-image');
+            const newImage=fresh.querySelector('img.chat-image');
+            if(oldImage&&newImage&&oldImage.getAttribute('src')===newImage.getAttribute('src'))newImage.replaceWith(oldImage);
+          }
+          node.className=fresh.className;
+          node.innerHTML=fresh.innerHTML;
+        }
+      }else node=fresh;
+      desired.push(node);
+    }
+    let cursor=messagesEl.firstElementChild;
+    desired.forEach(node=>{
+      if(node!==cursor)messagesEl.insertBefore(node,cursor);
+      cursor=node.nextElementSibling;
+    });
+    existing.forEach(node=>node.remove());
+  }
   async function renderMessages() {
     if(!messagesEl) return;
     const previousBottom=messagesEl.scrollHeight-messagesEl.scrollTop-messagesEl.clientHeight;
@@ -1062,7 +1099,7 @@
     });
     const nextMessageMarkup=visibleMessages.map(msg=>{
       const day=formatDay(msg.created_at);
-      const dayLabel=day!==lastDay?(lastDay=day,'<div class="chat-day-divider"><span>'+safe(day)+'</span></div>'):'';
+      const dayLabel=day!==lastDay?(lastDay=day,'<div class="chat-day-divider" data-day-divider="'+safe(day)+'"><span>'+safe(day)+'</span></div>'):'';
       const mine=msg.sender_id===user.id;
       const sender=senderProfiles.get(msg.sender_id);
       const replied=msg.reply_to?roomMessages.find(item=>item.id===msg.reply_to):null;
@@ -1111,7 +1148,7 @@
       }).join('')+'</div>':'';
       return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton +undoButton+deleteButton+moderateButton+(!msg.deleted_at?'<button type="button" data-remind="'+safe(msg.id)+'" class="chat-remind-message" title="Remind me"><i class="fa-regular fa-bell"></i></button>':'')+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
-    if(messagesEl.innerHTML!==nextMessageMarkup) messagesEl.innerHTML=nextMessageMarkup;
+    patchMessageList(nextMessageMarkup);
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
     const nextExpiry=roomMessages.map(m=>m.expires_at?new Date(m.expires_at).getTime():0).filter(t=>t>Date.now()).sort((a,b)=>a-b)[0];
