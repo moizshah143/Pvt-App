@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - "Shifa_Dream_World_Mobile/**"
-      - ".github/workflows/pvt-app-validation.yml"
+      - ".github/workflows/**"
   push:
     branches:
       - "feature/complete-whatsapp-style-liquid-glass"
@@ -25,8 +25,13 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Check Supabase Edge Function TypeScript
-        run: deno check --no-lock Shifa_Dream_World_Mobile/supabase/functions/chat-media-cleanup/index.ts
+      - name: Check all Supabase Edge Function TypeScript
+        shell: bash
+        run: |
+          find Shifa_Dream_World_Mobile/supabase/functions -type f -name '*.ts' -print0 | while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            deno check --no-lock "$file"
+          done
       - name: Check HTML IDs and local script references
         shell: bash
         run: |
@@ -52,7 +57,17 @@ jobs:
           missing = [p for p in audit.scripts + audit.styles if not (root / p).exists()]
           if dup: raise SystemExit("Duplicate IDs: " + ", ".join(dup))
           if missing: raise SystemExit("Missing local assets: " + ", ".join(missing))
-          print(f"HTML audit passed: {len(audit.ids)} IDs, {len(audit.scripts)} scripts, {len(audit.styles)} stylesheets.")
+          import json, re
+          manifest = json.loads((root / "manifest.webmanifest").read_text())
+          missing_icons = [icon["src"] for icon in manifest.get("icons", []) if not (root / icon["src"]).exists()]
+          if missing_icons: raise SystemExit("Missing manifest icons: " + ", ".join(missing_icons))
+          sw = (root / "service-worker.js").read_text()
+          core_match = re.search(r"const CORE=\[(.*?)\];", sw, re.S)
+          if not core_match: raise SystemExit("Could not find service-worker CORE asset list.")
+          core = re.findall(r"['"]([^'"]+)['"]", core_match.group(1))
+          missing_core = [p for p in core if not (root / p.replace("./", "", 1)).exists()]
+          if missing_core: raise SystemExit("Missing service-worker core assets: " + ", ".join(missing_core))
+          print(f"HTML/PWA audit passed: {len(audit.ids)} IDs, {len(audit.scripts)} scripts, {len(audit.styles)} stylesheets, {len(manifest.get('icons', []))} icons, {len(core)} cached assets.")
           PY
       - name: Check CSS brace balance
         run: |
