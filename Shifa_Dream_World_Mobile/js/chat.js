@@ -1371,7 +1371,7 @@
       },{once:true});
       recorder.addEventListener('stop',()=>{
         const duration=Math.min(120000,Date.now()-voiceStartedAt);
-        const type=recorder.mimeType||mimeType||'audio/webm';
+        const type=recorder.mimeType||voiceChunks.find(chunk=>chunk.type)?.type||mimeType||'audio/webm';
         const blob=new Blob(voiceChunks,{type});
         stopVoiceTracks();
         $('chat-voice-recording')?.classList.add('hidden');
@@ -1411,12 +1411,13 @@
     if(!activeRoom||!user||!pendingVoiceBlob||sending)return;
     if(activeRoom.e2eeEnabled){notify('Encrypted chat mein voice messages abhi available nahi.',true);return;}
     if(pendingVoiceDuration<1000||pendingVoiceDuration>120000)return;
-    const ext=pendingVoiceMime.includes('mp4')?'m4a':pendingVoiceMime.includes('ogg')?'ogg':pendingVoiceMime.includes('mpeg')?'mp3':'webm';
+    const uploadMime=(pendingVoiceMime.split(';')[0]||'audio/webm').trim().toLowerCase();
+    const ext=uploadMime==='audio/mp4'?'m4a':uploadMime==='audio/ogg'?'ogg':uploadMime==='audio/mpeg'?'mp3':uploadMime==='audio/wav'?'wav':'webm';
     const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     const sendButton=$('chat-voice-send');sending=true;if(sendButton)sendButton.disabled=true;
     setStatus('Voice message uploading…');
     try{
-      const {error:uploadError}=await client.storage.from('chat-audio').upload(path,pendingVoiceBlob,{contentType:pendingVoiceMime,upsert:false});
+      const {error:uploadError}=await client.storage.from('chat-audio').upload(path,pendingVoiceBlob,{contentType:uploadMime,upsert:false});
       if(uploadError)throw uploadError;
       const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(pendingVoiceDuration),reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
       if(error){await client.storage.from('chat-audio').remove([path]);throw error;}
