@@ -239,3 +239,33 @@ body.pvt-chat-open #tab-chat>#chat-room-panel>#chat-saved-panel{display:none!imp
 .call-history-item:last-child{border-bottom:0}
 .call-history-item .social-avatar-mark{flex:0 0 42px;width:42px;height:42px;border-radius:15px;font-size:15px}
 .call-history-missed{color:#f0a0ba!important}
+
+
+/* Release QA fixes: keep every tab's final controls clear of the fixed five-item dock. */
+#main-app .app-tab{
+  padding-bottom:calc(112px + env(safe-area-inset-bottom))!important;
+}
+
+/* Friends hero: restore readable copy and a stable text column on narrow screens. */
+#tab-social .social-hero{
+  min-height:108px;
+  padding:14px 14px 16px!important;
+  align-items:center;
+  gap:12px;
+  overflow:visible;
+}
+#tab-social .social-hero>div:first-child{flex:1 1 auto;min-width:0}
+#tab-social .social-hero h2{line-height:1.2!important;margin:4px 0!important}
+#tab-social .social-hero p{
+  color:#b9cbd1!important;
+  font-size:12px!important;
+  line-height:1.55!important;
+  margin:5px 0 0!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+}
+#tab-social .social-hero-icon{flex:0 0 52px}
+@media(max-width:360px){
+  #tab-social .social-hero{padding:12px 11px 14px!important;gap:9px}
+  #tab-social .social-hero p{font-size:11px!important}
+}
