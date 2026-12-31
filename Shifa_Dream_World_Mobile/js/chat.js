@@ -1717,17 +1717,28 @@
     const owned=ids.map(id=>roomMessages.find(m=>m.id===id)).filter(m=>m&&m.sender_id===user.id&&!m.deleted_at);
     if(!owned.length)return;
     if(!confirm(owned.length+' selected message(s) ko delete karna hai?'))return;
+    let cleanupPending=false;
     for(const msg of owned){
       const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',msg.id).eq('sender_id',user.id);
       if(error){notify('Kuch messages delete nahi huay: '+error.message,true);break;}
       if(msg.image_path)await client.storage.from('chat-images').remove([msg.image_path]);
       if(msg.audio_path)await client.storage.from('chat-audio').remove([msg.audio_path]);
       for(const file of roomAttachments.filter(x=>x.message_id===msg.id&&x.user_id===user.id)){
-        await client.storage.from('chat-files').remove([file.file_path]);
-        await client.from('chat_message_attachments').delete().eq('id',file.id).eq('user_id',user.id);
+        const {error:storageError}=await client.storage.from('chat-files').remove([file.file_path]);
+        if(storageError){
+          cleanupPending=true;
+          console.warn('Bulk document cleanup pending; metadata retained:',storageError.message);
+          continue;
+        }
+        const {error:rowError}=await client.from('chat_message_attachments').delete().eq('id',file.id).eq('user_id',user.id);
+        if(rowError){
+          cleanupPending=true;
+          console.warn('Bulk document metadata cleanup pending:',rowError.message);
+        }
       }
     }
-    selectedMessageIds.clear();renderSelectionToolbar();await fetchMessages();notify('Selected messages delete ho gaye.');
+    selectedMessageIds.clear();renderSelectionToolbar();await fetchMessages();
+    notify(cleanupPending?'Messages delete ho gaye, lekin kuch document cleanup pending hai. Metadata safe rakha gaya hai.':'Selected messages delete ho gaye.',cleanupPending);
   }
   async function openSavedMessages(){
     if(!user){notify('Sign in karke saved messages dekhein.',true);return;}
@@ -1943,13 +1954,22 @@
     if(error) notify(error.message,true); else {
       if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError) console.warn('Image cleanup:',storageError.message); }
       if(oldAudio) { const {error:storageError}=await client.storage.from('chat-audio').remove([oldAudio]); if(storageError) console.warn('Voice cleanup:',storageError.message); }
+      let attachmentCleanupPending=false;
       for(const attachment of oldAttachments){
         const {error:storageError}=await client.storage.from('chat-files').remove([attachment.file_path]);
-        if(storageError) console.warn('Document cleanup:',storageError.message);
+        if(storageError){
+          attachmentCleanupPending=true;
+          console.warn('Document cleanup pending; metadata retained:',storageError.message);
+          continue;
+        }
         const {error:rowError}=await client.from('chat_message_attachments').delete().eq('id',attachment.id).eq('user_id',user.id);
-        if(rowError) console.warn('Document metadata cleanup:',rowError.message);
+        if(rowError){
+          attachmentCleanupPending=true;
+          console.warn('Document metadata cleanup pending:',rowError.message);
+        }
       }
       await fetchMessages();
+      if(attachmentCleanupPending)notify('Message delete ho gaya, lekin kuch document cleanup pending hai. Metadata safe rakha gaya hai.',true);
     }
   }
   async function updateTyping() {
