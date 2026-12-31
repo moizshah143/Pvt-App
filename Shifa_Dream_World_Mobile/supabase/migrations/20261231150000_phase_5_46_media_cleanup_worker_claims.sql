@@ -51,3 +51,5 @@ $$;
 
 revoke all on function public.claim_chat_media_cleanup_jobs(integer) from public,anon,authenticated;
 grant execute on function public.claim_chat_media_cleanup_jobs(integer) to service_role;
+
+grant select, update on public.chat_media_cleanup_queue to service_role;
