@@ -2584,28 +2584,28 @@
     filters.addEventListener('change',e=>{if(e.target.id==='chat-search-type')searchFilter=e.target.value;if(e.target.id==='chat-search-date')searchDateFilter=e.target.value;renderMessages();});
 
 
-    const emojiSets={
-      Smileys:'😀 😃 😄 😁 😆 😅 😂 🙂 🙃 🫠 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🫡 🤔 🫢 🤭 🫣 🤫 🤥 😶 😐 😑 😬 🙄 😏 😒 🥱 😴 🤤 😪 😮 😯 😲 😳 🥺 🥹 😢😭 😤 😠 😡 🤯 😱 🥵 🥶 🤢 🤮 🤧 😷 🤒 🤕'.split(' '),
-      People:'👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🧠 👀 👁️ 👅 👄'.split(' '),
-      Hearts:'❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 🩷 🩵 🩶 💔 ❣️💕 💞 💓 💗 💖 💘 💝 💟'.split(' '),
-      Animals:'🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐻‍❄️ 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐔 🐧 🐦 🐤 🦄 🐝 🦋 🐢 🐬 🐳 🦖'.split(' '),
-      Food:'🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🍆 🥦 🥕 🌽 🍕 🍔 🍟 🌭 🍿 🧁 🎂 🍰 🍫 🍩 ☕ 🧋'.split(' '),
-      Travel:'🚗 🚕 🚌 🚎 🏎️ 🚓 🚑 🚒 🚲 🛵 ✈️ 🚀 🚁 🚂 🚆 🚢 🏖️ 🏝️ 🏕️ 🏙️ 🌋 🗻 🏰 🗼'.split(' '),
-      Objects:'⌚ 📱 💻 🖥️ 🎧 🎤 📷 📸 💡 📚 ✏️ 📝 📌 🔑 🔒 🔓 🎁 🎈 🎉 🏆 ⚽ 🏀 🎮 🎨'.split(' '),
-      Symbols:'✨ ⭐ 🌟 💫 🔥 🌈 ☀️ 🌙 ⚡ ☔ ❄️ 🌸 🌺 🌻 🍀 ✅ ❌ ❤️‍🔥 💯 ♻️ 🔔 🔕'.split(' ')
-    };
+
     const emojiWrap=document.createElement('section');emojiWrap.className='pvt-emoji-keyboard';
-    emojiWrap.innerHTML='<button type="button" class="pvt-emoji-toggle" aria-expanded="false"><i class="fa-regular fa-face-smile"></i><span>Emoji</span></button><div class="pvt-emoji-panel hidden"><input class="pvt-emoji-search" type="search" placeholder="Search emoji…" aria-label="Search emoji"><nav class="pvt-emoji-tabs">'+Object.keys(emojiSets).map((name,i)=>'<button type="button" data-emoji-category="'+name+'" class="'+(!i?'active':'')+'">'+name+'</button>').join('')+'</nav><div class="pvt-emoji-grid"></div></div>';
+    emojiWrap.innerHTML='<button type="button" class="pvt-emoji-toggle" aria-expanded="false"><i class="fa-regular fa-face-smile"></i><span>All emojis</span></button><div class="pvt-emoji-panel hidden"><emoji-picker class="dark"></emoji-picker></div>';
     const composer=$('chat-message-input')?.closest('.chat-composer');
     if(composer)composer.parentElement.insertBefore(emojiWrap,composer);
-    const grid=emojiWrap.querySelector('.pvt-emoji-grid'),panel=emojiWrap.querySelector('.pvt-emoji-panel');
-    let currentCategory='Smileys';
-    const paintEmojis=(term='')=>{const list=Object.entries(emojiSets).flatMap(([category,items])=>items.map(emoji=>({category,emoji}))).filter(item=>(currentCategory==='All'||item.category===currentCategory)&&(!term||item.emoji.includes(term)));grid.innerHTML=list.map(item=>'<button type="button" data-emoji="'+item.emoji+'" aria-label="Insert '+item.emoji+'">'+item.emoji+'</button>').join('')||'<small>No emoji found</small>';};
-    paintEmojis();
-    emojiWrap.querySelector('.pvt-emoji-toggle').addEventListener('click',()=>{const open=panel.classList.toggle('hidden')===false;emojiWrap.querySelector('.pvt-emoji-toggle').setAttribute('aria-expanded',String(open));});
-    emojiWrap.querySelector('.pvt-emoji-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-emoji-category]');if(!b)return;currentCategory=b.dataset.emojiCategory;emojiWrap.querySelectorAll('[data-emoji-category]').forEach(x=>x.classList.toggle('active',x===b));paintEmojis(emojiWrap.querySelector('.pvt-emoji-search').value);});
-    emojiWrap.querySelector('.pvt-emoji-search').addEventListener('input',e=>{currentCategory='All';emojiWrap.querySelectorAll('[data-emoji-category]').forEach(x=>x.classList.remove('active'));paintEmojis(e.target.value.trim());});
-    emojiWrap.addEventListener('click',e=>{const b=e.target.closest('[data-emoji]');if(!b)return;const input=$('chat-message-input'),emoji=b.dataset.emoji,start=input.selectionStart,end=input.selectionEnd;input.value=input.value.slice(0,start)+emoji+input.value.slice(end);input.focus();input.setSelectionRange(start+emoji.length,start+emoji.length);input.dispatchEvent(new Event('input',{bubbles:true}));});
+    const emojiPanel=emojiWrap.querySelector('.pvt-emoji-panel'),emojiToggle=emojiWrap.querySelector('.pvt-emoji-toggle');
+    let emojiLibraryReady=false,emojiLibraryLoading=false;
+    emojiToggle.addEventListener('click',async()=>{
+      const opening=emojiPanel.classList.contains('hidden');
+      emojiPanel.classList.toggle('hidden',!opening);emojiToggle.setAttribute('aria-expanded',String(opening));
+      if(!opening||emojiLibraryReady||emojiLibraryLoading)return;
+      emojiLibraryLoading=true;
+      try{await import('https://cdn.jsdelivr.net/npm/emoji-picker-element@1.30.2/index.js');emojiLibraryReady=true;}
+      catch(error){notify('Emoji keyboard load nahi hua. Internet connection check karo.',true);}
+      finally{emojiLibraryLoading=false;}
+    });
+    emojiWrap.addEventListener('emoji-click',event=>{
+      const emoji=event.detail?.unicode;if(!emoji)return;
+      const input=$('chat-message-input'),start=input.selectionStart,end=input.selectionEnd;
+      input.value=input.value.slice(0,start)+emoji+input.value.slice(end);input.focus();
+      input.setSelectionRange(start+emoji.length,start+emoji.length);input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
     $('chat-message-input')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
     $('chat-message-input')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';updateTyping();saveDraft();});
     $('chat-message-input')?.addEventListener('blur',()=>{if(messageChannel)messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user?.id,stopped:true}});});
