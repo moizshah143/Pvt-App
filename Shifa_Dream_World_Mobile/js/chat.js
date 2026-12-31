@@ -1590,12 +1590,12 @@
       notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
     }
     if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);return;}
-    imageSending=true;
     const roomId=activeRoom.id;
     const threadId=activeThreadId;
     const replyToId=replyingTo?.id||null;
     const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
     const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    imageSending=true;
     setStatus('Image uploading…');
     try{
       const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
