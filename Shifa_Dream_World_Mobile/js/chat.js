@@ -1677,6 +1677,10 @@
   async function forwardMessage(messageId) {
     const msg=roomMessages.find(item=>item.id===messageId);
     if(!msg||msg.deleted_at||!msg.body||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===messageId))return;
+    if(msg.view_once||msg.expires_at||msg.encryption_version===1||msg.encrypted_payload){
+      notify('View-once, disappearing aur encrypted messages forward nahi kiye ja sakte.',true);
+      return;
+    }
     const targets=roomList.filter(room=>room.id!==activeRoom?.id);
     if(!targets.length){notify('Forward karne ke liye pehle doosri chat ya group banao.',true);return;}
     const choices=targets.map((room,index)=>`${index+1}. ${room.roomType==='group'?(room.groupName||'Group chat'):room.roomType==='direct'?'Friend chat':'Private room'}`).join('\n');
