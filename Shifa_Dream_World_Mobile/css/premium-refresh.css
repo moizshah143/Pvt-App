@@ -99,3 +99,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(max-width:380px){.content-pad{padding-inline:14px!important}#bottom-nav{padding-inline:7px!important}.bnav-btn{font-size:9px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media(prefers-reduced-transparency:reduce){.soft-card,.pink-card,.chat-glass-card,.social-panel,.story-panel,#main-app>header,#bottom-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+
+
+/* Entry-screen visibility fallback: keep app navigation hidden until Enter is pressed. */
+#entry-screen.hidden,
+#main-app.hidden,
+#main-app .app-tab.hidden {
+  display: none !important;
+}
