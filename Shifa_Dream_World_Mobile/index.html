@@ -354,16 +354,15 @@
 
       </main>
 
-      <!-- TAB: CALLS — call history placeholder with existing in-chat calling preserved -->
+      <!-- TAB: CALLS — synced private call history -->
       <main id="tab-calls" class="app-tab hidden content-pad space-y-4 view-fade">
-        <div class="section-heading"><div><p class="social-kicker">STAY CONNECTED</p><h2 class="text-2xl font-extrabold">Calls</h2><p class="text-sm social-muted">Audio and video calls from your private chats.</p></div><div class="social-hero-icon"><i class="fa-solid fa-phone"></i></div></div>
-        <section class="social-panel p-5 space-y-3">
-          <div class="social-avatar-mark"><i class="fa-solid fa-phone-volume"></i></div>
-          <h3 class="text-center font-bold">Your calls start in a chat</h3>
-          <p class="text-center text-xs social-muted">Open a conversation and use the phone or video buttons to start a private call. Your existing calling features remain available there.</p>
-          <button type="button" class="social-primary w-full" onclick="switchTab('chat')"><i class="fa-solid fa-message mr-2"></i>Open chats</button>
+        <div class="section-heading"><div><p class="social-kicker">STAY CONNECTED</p><h2 class="text-2xl font-extrabold">Calls</h2><p class="text-sm social-muted">Your recent private audio and video calls.</p></div><div class="social-hero-icon"><i class="fa-solid fa-phone"></i></div></div>
+        <section class="social-panel p-4 space-y-3">
+          <div class="flex items-center justify-between gap-3"><strong>Recent calls</strong><button id="call-history-refresh" type="button" class="social-inline-link"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button></div>
+          <p id="call-history-status" class="text-xs social-muted" role="status" aria-live="polite">Sign in to load your call history.</p>
+          <div id="call-history-list" class="social-list"><p class="social-empty">Your recent calls will appear here.</p></div>
         </section>
-        <p class="text-xs social-muted text-center">Call history will appear here once call-log storage and permissions are verified.</p>
+        <p class="text-xs social-muted text-center">Call history is private to the people in each conversation.</p>
       </main>
 
       <!-- TAB: FRIENDS SOCIAL NETWORK -->
@@ -510,6 +509,7 @@
   <script src="js/push.js" defer></script>
   <script src="js/chat.js" defer></script>
   <script src="js/call.js" defer></script>
+  <script src="js/call-history.js" defer></script>
   <script src="js/social.js" defer></script>
   <script src="js/stories.js" defer></script>
   <script src="js/admin.js" defer></script>
