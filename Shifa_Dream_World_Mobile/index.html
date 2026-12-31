@@ -348,6 +348,7 @@
               <div id="story-reactions" class="story-reactions" aria-label="React to story"><button type="button" data-story-reaction="❤️">❤️</button><button type="button" data-story-reaction="😍">😍</button><button type="button" data-story-reaction="😂">😂</button><button type="button" data-story-reaction="😮">😮</button><button type="button" data-story-reaction="👏">👏</button><button type="button" data-story-reaction="🔥">🔥</button></div>
               <form id="story-reply-form" class="story-reply-form"><input id="story-reply-input" type="text" maxlength="500" required placeholder="Reply privately…"><button id="story-reply-send" type="submit" aria-label="Send story reply"><i class="fa-solid fa-paper-plane"></i></button></form>
               <button id="story-delete" type="button" class="story-delete hidden">Delete story</button>
+              <section id="story-views-panel" class="story-views-panel hidden"><strong id="story-views-heading">Seen by 0</strong><div id="story-views-list" class="story-views-list"></div></section>
             </div>
           </div>
 
@@ -502,6 +503,10 @@
 
   </div>
 
+
+  <div id="friend-profile-modal" class="friend-profile-modal hidden" role="dialog" aria-modal="true" aria-labelledby="friend-profile-name">
+    <section class="friend-profile-card"><button id="friend-profile-close" type="button" class="friend-profile-close" aria-label="Close profile"><i class="fa-solid fa-xmark"></i></button><img id="friend-profile-avatar" class="friend-profile-avatar" alt="Friend profile photo"><h2 id="friend-profile-name">Friend profile</h2><p id="friend-profile-username"></p><p id="friend-profile-bio"></p><div id="friend-profile-meta" class="friend-profile-meta"></div></section>
+  </div>
   <script src="js/app.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>
   <script src="js/i18n.js" defer></script>
