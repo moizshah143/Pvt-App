@@ -1,21 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Pvt App">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Pvt App logo">
 <defs>
- <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#21163e"/><stop offset=".55" stop-color="#100d20"/><stop offset="1" stop-color="#080b17"/></linearGradient>
- <linearGradient id="glass" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#f5edff" stop-opacity=".96"/><stop offset=".28" stop-color="#c9b5ff" stop-opacity=".84"/><stop offset=".68" stop-color="#9369ef" stop-opacity=".9"/><stop offset="1" stop-color="#5c35bd" stop-opacity=".96"/></linearGradient>
- <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".9"/><stop offset=".45" stop-color="#d8c7ff" stop-opacity=".3"/><stop offset="1" stop-color="#9b70ff" stop-opacity=".75"/></linearGradient>
- <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
- <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#142b40"/><stop offset=".58" stop-color="#101b31"/><stop offset="1" stop-color="#211b46"/></linearGradient>
+ <linearGradient id="bubbleA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#75f4e2"/><stop offset=".48" stop-color="#5d9df5"/><stop offset="1" stop-color="#9a78ff"/></linearGradient>
+ <linearGradient id="bubbleB" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9c7ff"/><stop offset=".5" stop-color="#a88aff"/><stop offset="1" stop-color="#ed8edc"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="15"/></filter>
 </defs>
-<rect width="512" height="512" rx="118" fill="url(#base)"/>
-<circle cx="95" cy="90" r="100" fill="#8d5cf6" opacity=".18" filter="url(#shadow)"/>
-<circle cx="425" cy="420" r="105" fill="#b78aff" opacity=".15" filter="url(#shadow)"/>
-<rect x="44" y="44" width="424" height="424" rx="104" fill="#a98aff" fill-opacity=".07" stroke="url(#edge)" stroke-width="3"/>
-<rect x="56" y="56" width="400" height="400" rx="94" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="2"/>
-<path d="M156 359V153c0-18 14-32 32-32h129c72 0 116 39 116 103s-44 104-116 104h-81l-58 47c-9 7-22 1-22-11v-5z" fill="url(#glass)" stroke="#f6efff" stroke-opacity=".86" stroke-width="5" stroke-linejoin="round"/>
-<path d="M180 158c0-7 5-12 12-12h124c54 0 88 28 88 78 0 8-1 15-3 22-9-38-40-58-86-58H180z" fill="url(#shine)" opacity=".68"/>
-<path d="M213 196h100c29 0 47 12 47 34s-18 35-47 35h-100z" fill="#21163f" fill-opacity=".28" stroke="#fff" stroke-opacity=".2" stroke-width="2"/>
-<circle cx="241" cy="230" r="8" fill="#fff" fill-opacity=".92"/>
-<circle cx="266" cy="230" r="8" fill="#fff" fill-opacity=".92"/>
-<circle cx="291" cy="230" r="8" fill="#fff" fill-opacity=".92"/>
-<path d="M370 106l7 16 16 7-16 7-7 16-7-16-16-7 16-7z" fill="#e8dcff" opacity=".9"/>
+<rect width="512" height="512" rx="124" fill="url(#bg)"/>
+<circle cx="150" cy="135" r="112" fill="#51dfd0" opacity=".13" filter="url(#glow)"/>
+<circle cx="372" cy="372" r="112" fill="#a987ff" opacity=".16" filter="url(#glow)"/>
+<rect x="34" y="34" width="444" height="444" rx="108" fill="none" stroke="#b9d9ed" stroke-opacity=".19" stroke-width="3"/>
+<path d="M105 170c0-39 31-70 70-70h143c53 0 96 43 96 96v42c0 53-43 96-96 96h-65l-66 53c-13 10-31 1-31-15v-45c-31-10-51-39-51-72z" fill="url(#bubbleA)" opacity=".98"/>
+<path d="M135 173c0-23 18-41 41-41h137c37 0 67 30 67 67v38c0 37-30 67-67 67h-71l-56 45v-55c-29-7-51-33-51-64z" fill="#10263a" fill-opacity=".52" stroke="#e7ffff" stroke-opacity=".56" stroke-width="4"/>
+<path d="M206 252c-17-15-39-30-39-51 0-17 13-30 30-30 12 0 22 7 27 17 6-10 16-17 28-17 17 0 30 13 30 30 0 21-22 36-39 51l-18 16z" fill="url(#bubbleB)" stroke="#fff" stroke-opacity=".9" stroke-width="5" stroke-linejoin="round"/>
+<path d="M175 146h133c28 0 52 18 61 43-16-14-36-21-59-21H175z" fill="url(#shine)" opacity=".62"/>
+<path d="M376 102l10 23 23 10-23 10-10 23-10-23-23-10 23-10z" fill="#b5fff4"/>
+<circle cx="394" cy="205" r="8" fill="#e5dcff"/>
+<circle cx="126" cy="363" r="7" fill="#70e8d9" opacity=".85"/>
 </svg>
