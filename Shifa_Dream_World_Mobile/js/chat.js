@@ -1675,13 +1675,14 @@
     await fetchMessages();
   }
   async function forwardMessage(messageId) {
+    const sourceRoomId=activeRoom?.id;
     const msg=roomMessages.find(item=>item.id===messageId);
-    if(!msg||msg.deleted_at||!msg.body||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===messageId))return;
+    if(!user||!sourceRoomId||!msg||msg.room_id!==sourceRoomId||msg.deleted_at||!msg.body||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===messageId))return;
     if(msg.view_once||msg.expires_at||msg.encryption_version===1||msg.encrypted_payload){
       notify('View-once, disappearing aur encrypted messages forward nahi kiye ja sakte.',true);
       return;
     }
-    const targets=roomList.filter(room=>room.id!==activeRoom?.id);
+    const targets=roomList.filter(room=>room.id!==sourceRoomId);
     if(!targets.length){notify('Forward karne ke liye pehle doosri chat ya group banao.',true);return;}
     const choices=targets.map((room,index)=>`${index+1}. ${room.roomType==='group'?(room.groupName||'Group chat'):room.roomType==='direct'?'Friend chat':'Private room'}`).join('\n');
     const answer=prompt('Message kis chat mein forward karna hai? Number enter karo:\n'+choices);
@@ -1689,6 +1690,10 @@
     const index=Number.parseInt(answer,10)-1;
     if(!Number.isInteger(index)||index<0||index>=targets.length){notify('Valid chat number select karo.',true);return;}
     const target=targets[index];
+    if(activeRoom?.id!==sourceRoomId||!roomList.some(room=>room.id===target.id)){
+      notify('Chat change ho gayi hai. Message dobara select karke forward karo.',true);
+      return;
+    }
     const {data:forwarded,error}=await client.from('chat_messages').insert({room_id:target.id,sender_id:user.id,body:msg.body,forwarded_from_id:msg.id}).select('id').single();
     if(error){notify(error.message||'Message forward nahi hua.',true);return;}
     window.pvtPush?.send('chat_message',{message_id:forwarded.id});
