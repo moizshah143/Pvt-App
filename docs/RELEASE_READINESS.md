@@ -109,3 +109,28 @@ automatically. Those are deliberate release actions.
 - TURN and push provider configuration must be confirmed in the target project.
 - Two-device Android/iOS functional QA is still required.
 - No production deployment is performed by this branch's validation workflows.
+
+## Read-only production security audit — 2026-12-31
+
+- The live Storage buckets for chat images, audio and documents are private, and
+  current read policies scope access to room members and active messages.
+- The live project still has legacy chat-media DELETE policies that allow an
+  uploader to remove their own object without first soft-deleting its message.
+  Migration `20261231160000_phase_5_47_guard_chat_media_deletes.sql` replaces
+  those rules with a soft-delete/cleanup-queue check. This migration is a
+  production blocker until applied and verified.
+- Supabase reports 42 public-schema SECURITY DEFINER RPC warnings. Read-only
+  ACL review found that none of these functions are executable by `anon`; the
+  exposed functions reviewed pin an empty search_path, and the admin dashboard
+  RPCs check membership in `private.app_admins`. Re-check authorization logic
+  whenever a new privileged RPC is added; the advisor warning is not itself a
+  blanket approval of every function.
+- The Auth leaked-password protection setting is currently disabled. Enable it
+  in Supabase Auth password-security settings before public production use.
+- Three server-only tables in the `private` schema have RLS enabled without
+  client policies; direct client access is intentionally unavailable.
+- Live migrations currently end at `20261230121809`. The five release migrations
+  listed above are not applied, and `chat-media-cleanup` is not deployed. No
+  production database or function changes were made during this audit.
+- The cleanup worker Authorization parser now has focused regression tests for
+  standard and lowercase Bearer headers, raw tokens, and empty headers.
