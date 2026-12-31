@@ -48,4 +48,5 @@ create policy "Caller can update own call history"
   with check (auth.uid() = caller_id);
 
 revoke all on public.chat_call_logs from anon;
-grant select, insert, update on public.chat_call_logs to authenticated;
+grant select, insert on public.chat_call_logs to authenticated;
+grant update (status, ended_at, duration_seconds) on public.chat_call_logs to authenticated;
