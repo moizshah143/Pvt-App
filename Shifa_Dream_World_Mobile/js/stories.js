@@ -108,17 +108,18 @@
     const heading=$('story-views-heading'),out=$('story-views-list');
     if(!heading||!out)return;
     heading.textContent='Loading viewers…';out.innerHTML='';
-    const {data,error}=await client.from('social_story_views').select('viewer_id').eq('story_id',story.id);
+    const {data,error}=await client.from('social_story_views').select('viewer_id,viewed_at').eq('story_id',story.id);
     if(user?.id!==accountId||activeStory?.id!==story.id)return;
     if(error){heading.textContent='Viewers unavailable';out.innerHTML='<p class="story-empty">Story viewers could not be loaded.</p>';return;}
-    const ids=[...new Set((data||[]).map(row=>row.viewer_id).filter(id=>id!==accountId))];
+    const uniqueRows=[...new Map((data||[]).filter(row=>row.viewer_id!==accountId).map(row=>[row.viewer_id,row])).values()];
+    const ids=uniqueRows.map(row=>row.viewer_id);
     heading.textContent='Seen by '+ids.length;
     if(!ids.length){out.innerHTML='<p class="story-empty">Abhi kisi ne story nahi dekhi.</p>';return;}
     const {data:profiles,error:profileError}=await client.from('profiles').select('user_id,display_name,username,avatar_url').in('user_id',ids);
     if(user?.id!==accountId||activeStory?.id!==story.id)return;
     if(profileError){out.innerHTML='<p class="story-empty">Viewer names could not be loaded.</p>';return;}
     const map=new Map((profiles||[]).map(p=>[p.user_id,p]));
-    out.innerHTML=ids.map(id=>{const p=map.get(id);const name=p?.display_name||p?.username||'Pvt App member';const avatar=p?.avatar_url||'';return '<div class="story-viewer-row">'+(avatar?'<img src="'+safe(avatar)+'" alt="" loading="lazy">':'<span class="story-viewer-initial">'+safe(name.slice(0,1).toUpperCase())+'</span>')+'<span><strong>'+safe(name)+'</strong><small>@'+safe(p?.username||'member')+'</small></span></div>';}).join('');
+    out.innerHTML=uniqueRows.map(row=>{const p=map.get(row.viewer_id);const name=p?.display_name||p?.username||'Pvt App member';const avatar=p?.avatar_url||'';const viewed=row.viewed_at?new Date(row.viewed_at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'';return '<div class="story-viewer-row">'+(avatar?'<img src="'+safe(avatar)+'" alt="" loading="lazy">':'<span class="story-viewer-initial">'+safe(name.slice(0,1).toUpperCase())+'</span>')+'<span><strong>'+safe(name)+'</strong><small>@'+safe(p?.username||'member')+(viewed?' · '+safe(viewed):'')+'</small></span></div>';}).join('');
   }
   async function openStory(story) {
     if(!story||!user)return;
