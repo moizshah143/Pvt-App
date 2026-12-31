@@ -1032,7 +1032,7 @@
             if(oldImage&&newImage&&oldImage.getAttribute('src')===newImage.getAttribute('src'))newImage.replaceWith(oldImage);
           }
           node.className=fresh.className;
-          node.innerHTML=fresh.innerHTML;
+          node.replaceChildren(...Array.from(fresh.childNodes));
         }
       }else node=fresh;
       desired.push(node);
