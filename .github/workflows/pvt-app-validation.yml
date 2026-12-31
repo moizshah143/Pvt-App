@@ -22,6 +22,11 @@ jobs:
             echo "Checking $file"
             node --check "$file"
           done
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Supabase Edge Function TypeScript
+        run: deno check --no-lock Shifa_Dream_World_Mobile/supabase/functions/chat-media-cleanup/index.ts
       - name: Check HTML IDs and local script references
         shell: bash
         run: |
