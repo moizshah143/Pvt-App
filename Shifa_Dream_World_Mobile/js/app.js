@@ -52,7 +52,7 @@
   $('btn-enter')?.addEventListener('click', () => {
     $('entry-screen')?.classList.add('hidden');
     main?.classList.remove('hidden');
-    switchTab('home');
+    switchTab('chat');
   });
   document.querySelectorAll('.bnav-btn').forEach(button => button.addEventListener('click', () => switchTab(button.dataset.tab)));
   const launchParams = new URLSearchParams(location.search);
