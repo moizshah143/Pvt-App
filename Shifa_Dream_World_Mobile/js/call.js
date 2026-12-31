@@ -105,14 +105,26 @@
   }
   async function acquireMedia(){
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Calls ke liye HTTPS aur device permissions zaroori hain.');
-    const constraints={audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mediaType==='video'?{facingMode:{ideal:facingMode},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}}:false};
-    return navigator.mediaDevices.getUserMedia(constraints);
+    const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+    if(mediaType!=='video')return navigator.mediaDevices.getUserMedia({audio,video:false});
+    const preferred={audio,video:{facingMode:{ideal:facingMode},width:{ideal:960},height:{ideal:540},frameRate:{ideal:20,max:24}}};
+    try{return await navigator.mediaDevices.getUserMedia(preferred);}
+    catch(firstError){
+      try{return await navigator.mediaDevices.getUserMedia({audio,video:true});}
+      catch(secondError){throw new Error(secondError.name==='NotAllowedError'?'Camera permission allow karo, phir video call dobara try karo.':secondError.message||firstError.message||'Camera start nahi hua.');}
+    }
   }
   function makePeer(){
     const configuredServers=Array.isArray(window.PVT_ICE_SERVERS)?window.PVT_ICE_SERVERS.filter(server=>server&&server.urls):[];
     const iceServers=activeIceServers|| (configuredServers.length?configuredServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]);
     pc=new RTCPeerConnection({iceServers,iceCandidatePoolSize:4});
     pendingCandidates=[];
+    const peerConnection=pc;
+    pc.onicecandidate=event=>{
+      if(event.candidate&&pc===peerConnection&&peerId){
+        send('call-ice',{target_id:peerId,candidate:event.candidate.toJSON()}).catch(error=>console.warn('ICE candidate send:',error.message));
+      }
+    };
     pc.ontrack=event=>{
       const stream=event.streams[0]||new MediaStream([event.track]);
       const video=$('pvt-call-remote-video'),audio=$('pvt-call-remote-audio');
@@ -238,10 +250,13 @@
     try{
       if(event==='call-invite'){
         if(callState!=='idle'){await send('call-busy',{target_id:payload.sender_id});return;}
-        pendingOffer=payload;mediaType=payload.mediaType==='video'?'video':'audio';
+        pendingOffer=payload;peerId=payload.sender_id;mediaType=payload.mediaType==='video'?'video':'audio';
         const {data}=await client.from('profiles').select('display_name,username').eq('user_id',payload.sender_id).maybeSingle();
         peerName=data?.display_name||data?.username||'Private contact';
         setCallUI('incoming','Incoming '+mediaType+' call…');
+      }else if(event==='call-ice'&&payload.target_id===user.id&&payload.candidate){
+        if(pc?.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+        else if(pendingCandidates.length<128)pendingCandidates.push(payload.candidate);
       }else if(event==='call-answer'&&callState==='outgoing'&&pc){
         clearTimeout(timeoutTimer);await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));await flushCandidates();
       }else if(event==='call-end'||event==='call-reject'){
