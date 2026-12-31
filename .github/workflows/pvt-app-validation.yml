@@ -1,0 +1,61 @@
+name: Pvt App validation
+on:
+  pull_request:
+    paths:
+      - "Shifa_Dream_World_Mobile/**"
+      - ".github/workflows/pvt-app-validation.yml"
+  push:
+    branches:
+      - "feature/complete-whatsapp-style-liquid-glass"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          find Shifa_Dream_World_Mobile -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+      - name: Check HTML IDs and local script references
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from collections import Counter
+          root = Path("Shifa_Dream_World_Mobile")
+          html = (root / "index.html").read_text()
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+                  self.scripts = []
+                  self.styles = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if "id" in a: self.ids.append(a["id"])
+                  if tag == "script" and a.get("src") and not a["src"].startswith(("http://", "https://")): self.scripts.append(a["src"])
+                  if tag == "link" and a.get("rel") == "stylesheet" and a.get("href") and not a["href"].startswith(("http://", "https://")): self.styles.append(a["href"])
+          audit = Audit(); audit.feed(html)
+          dup = [k for k,v in Counter(audit.ids).items() if v > 1]
+          missing = [p for p in audit.scripts + audit.styles if not (root / p).exists()]
+          if dup: raise SystemExit("Duplicate IDs: " + ", ".join(dup))
+          if missing: raise SystemExit("Missing local assets: " + ", ".join(missing))
+          print(f"HTML audit passed: {len(audit.ids)} IDs, {len(audit.scripts)} scripts, {len(audit.styles)} stylesheets.")
+          PY
+      - name: Check CSS brace balance
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for path in Path("Shifa_Dream_World_Mobile/css").glob("*.css"):
+              text = path.read_text()
+              if text.count("{") != text.count("}"):
+                  raise SystemExit(f"Unbalanced CSS braces: {path}")
+          print("CSS brace checks passed.")
+          PY
