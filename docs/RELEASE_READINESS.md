@@ -82,6 +82,16 @@ Remaining backend release steps:
 The release workflow must not apply database migrations or deploy functions
 automatically. Those are deliberate release actions.
 
+## Live provider-log check — 2026-12-31
+
+A read-only review of the previous 24 hours of Edge Function request logs found:
+
+- `turn-credentials`: all 7 POST requests returned HTTP 503. The deployed function returns 503 when one or more of `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TURN_KEY_ID` or `TURN_KEY_API_TOKEN` is missing. Cross-network calls are not release-ready until these runtime secrets are configured and an authenticated request returns valid TURN ICE servers.
+- `push-notify`: all 19 POST requests returned HTTP 503. The deployed function returns 503 when `SUPABASE_SERVICE_ROLE_KEY` or the VAPID key pair is missing. Configure `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and a real `VAPID_SUBJECT` server-side, then verify a successful authenticated subscription and delivery flow.
+- OPTIONS preflight requests returned HTTP 200; this confirms CORS preflight only, not that either provider integration works.
+
+No secret values were read or exposed during this audit. The current tool connection does not expose a safe secret-presence checker or secret-write operation, so configuration must be completed in the Supabase Dashboard's Edge Function Secrets settings. Never place these values in frontend code or GitHub commits.
+
 ## Required live QA before release
 
 - Create two separate test accounts and verify signup, login, logout and
