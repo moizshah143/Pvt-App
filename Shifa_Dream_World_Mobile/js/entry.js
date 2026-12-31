@@ -17,16 +17,16 @@
     app.style.removeProperty('display');
     app.style.display = 'flex';
     const tabs = [...document.querySelectorAll('.app-tab')];
-    tabs.forEach(tab => tab.classList.toggle('hidden', tab.id !== 'tab-home'));
+    tabs.forEach(tab => tab.classList.toggle('hidden', tab.id !== 'tab-chat'));
     document.querySelectorAll('.bnav-btn').forEach(tab => {
-      const active = tab.dataset.tab === 'home';
+      const active = tab.dataset.tab === 'chat';
       tab.classList.toggle('active', active);
       tab.setAttribute('aria-current', active ? 'page' : 'false');
     });
     const title = document.getElementById('header-title');
-    if (title) title.textContent = 'Pvt App';
+    if (title) title.textContent = 'Chats';
     if (typeof window.switchTab === 'function') {
-      try { window.switchTab('home'); } catch (_) {}
+      try { window.switchTab('chat'); } catch (_) {}
     }
     window.scrollTo({top:0, behavior:'instant'});
     if (button) {

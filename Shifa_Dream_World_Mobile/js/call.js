@@ -127,10 +127,16 @@
     pc.ontrack=event=>{
       const stream=event.streams[0]||new MediaStream([event.track]);
       const video=$('pvt-call-remote-video'),audio=$('pvt-call-remote-audio');
-      if(video&&video.srcObject!==stream)video.srcObject=stream;
-      if(audio&&audio.srcObject!==stream)audio.srcObject=stream;
-      if(mediaType==='video')video?.play().catch(()=>status('Tap screen to start video playback.'));
-      else audio?.play().catch(()=>status('Tap screen to enable audio.'));
+      if(mediaType==='video'){
+        if(video){video.muted=true;if(video.srcObject!==stream)video.srcObject=stream;video.play().catch(()=>status('Tap screen to start video playback.'));}
+        // Play remote sound through one audio element only; the video element stays muted.
+        const audioStream=new MediaStream(stream.getAudioTracks());
+        if(audio&&audio.srcObject!==audioStream)audio.srcObject=audioStream;
+        audio?.play().catch(()=>status('Tap screen to enable call audio.'));
+      }else{
+        if(audio&&audio.srcObject!==stream)audio.srcObject=stream;
+        audio?.play().catch(()=>status('Tap screen to enable audio.'));
+      }
     };
     pc.onconnectionstatechange=()=>{
       if(!pc)return;

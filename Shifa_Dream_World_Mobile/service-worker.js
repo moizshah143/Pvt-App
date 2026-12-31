@@ -1,4 +1,4 @@
-const CACHE='pvt-app-midnight-aurora-v71';
+const CACHE='pvt-app-midnight-aurora-v74';
 const CORE=['./','./index.html','./css/style.css','./css/liquid-glass.css','./css/premium-refresh.css','./js/app.js','./js/entry.js','./js/i18n.js','./js/push.js','./js/chat.js','./js/call.js','./js/social.js','./js/stories.js','./js/admin.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const MAX_DYNAMIC_ASSETS=100;
 self.addEventListener('install',event=>{

@@ -20,6 +20,8 @@
   let draftSaveTimer = null;
   let typingUsers = new Set();
   let roomMessages = [];
+  let messageRenderVersion = 0;
+  let messageFetchVersion = 0;
   let roomReactions = [];
   let roomAttachments = [];
   let roomBookmarks = [];
@@ -1007,11 +1009,52 @@
     const seconds=Math.max(0,Math.ceil((milliseconds||0)/1000));
     return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   }
-  async function renderMessages() {
+  function patchMessageList(markup) {
     if(!messagesEl) return;
+    const parsed=document.createElement('div');
+    parsed.innerHTML=markup;
+    const existing=new Map();
+    messagesEl.querySelectorAll('[data-message],[data-day-divider]').forEach(node=>{
+      const key=node.hasAttribute('data-message')?'message:'+node.getAttribute('data-message'):'day:'+node.getAttribute('data-day-divider');
+      existing.set(key,node);
+    });
+    const desired=[];
+    for(const fresh of Array.from(parsed.children)){
+      const key=fresh.hasAttribute('data-message')?'message:'+fresh.getAttribute('data-message'):'day:'+fresh.getAttribute('data-day-divider');
+      let node=existing.get(key);
+      if(node){
+        existing.delete(key);
+        if(node!==fresh&&node.outerHTML!==fresh.outerHTML){
+          if(node.matches('[data-message]')){
+            const oldAudio=node.querySelector('audio');
+            const newAudio=fresh.querySelector('audio');
+            if(oldAudio&&newAudio&&oldAudio.getAttribute('src')===newAudio.getAttribute('src'))newAudio.replaceWith(oldAudio);
+            const oldImage=node.querySelector('img.chat-image');
+            const newImage=fresh.querySelector('img.chat-image');
+            if(oldImage&&newImage&&oldImage.getAttribute('src')===newImage.getAttribute('src'))newImage.replaceWith(oldImage);
+          }
+          node.className=fresh.className;
+          node.replaceChildren(...Array.from(fresh.childNodes));
+        }
+      }else node=fresh;
+      desired.push(node);
+    }
+    let cursor=messagesEl.firstElementChild;
+    desired.forEach(node=>{
+      if(node!==cursor)messagesEl.insertBefore(node,cursor);
+      cursor=node.nextElementSibling;
+    });
+    existing.forEach(node=>node.remove());
+  }
+  async function renderMessages() {
+    if(!messagesEl||!activeRoom) return;
+    const renderVersion=++messageRenderVersion;
+    const roomId=activeRoom.id;
+    const threadId=activeThreadId;
     const previousBottom=messagesEl.scrollHeight-messagesEl.scrollTop-messagesEl.clientHeight;
     const nearBottom=previousBottom<100;
     await Promise.all(roomMessages.map(async msg=>{if(msg.encryption_version===1){try{msg.displayBody=await decryptRoomMessage(msg);msg.decryptFailed=false;}catch(error){msg.displayBody='';msg.decryptFailed=true;}}else msg.displayBody=msg.body||'';}));
+    if(renderVersion!==messageRenderVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     const attachmentByMessage=new Map(roomAttachments.map(item=>[item.message_id,item]));
     const media=await Promise.all(roomMessages.map(async msg=>{
       const remaining=msg.expires_at?Math.max(1,Math.min(3600,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):3600;
@@ -1023,6 +1066,7 @@
         fileUrl:attachment?await signedFile(attachment.file_path,remaining):''
       };
     }));
+    if(renderVersion!==messageRenderVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     const mediaById=new Map(media.map(item=>[item.id,item]));
     const bookmarkIds=new Set(roomBookmarks.map(item=>item.message_id));
     const reactionsByMessage=new Map();
@@ -1062,7 +1106,7 @@
     });
     const nextMessageMarkup=visibleMessages.map(msg=>{
       const day=formatDay(msg.created_at);
-      const dayLabel=day!==lastDay?(lastDay=day,'<div class="chat-day-divider"><span>'+safe(day)+'</span></div>'):'';
+      const dayLabel=day!==lastDay?(lastDay=day,'<div class="chat-day-divider" data-day-divider="'+safe(day)+'"><span>'+safe(day)+'</span></div>'):'';
       const mine=msg.sender_id===user.id;
       const sender=senderProfiles.get(msg.sender_id);
       const replied=msg.reply_to?roomMessages.find(item=>item.id===msg.reply_to):null;
@@ -1111,7 +1155,7 @@
       }).join('')+'</div>':'';
       return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton +undoButton+deleteButton+moderateButton+(!msg.deleted_at?'<button type="button" data-remind="'+safe(msg.id)+'" class="chat-remind-message" title="Remind me"><i class="fa-regular fa-bell"></i></button>':'')+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
-    if(messagesEl.innerHTML!==nextMessageMarkup) messagesEl.innerHTML=nextMessageMarkup;
+    patchMessageList(nextMessageMarkup);
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
     const nextExpiry=roomMessages.map(m=>m.expires_at?new Date(m.expires_at).getTime():0).filter(t=>t>Date.now()).sort((a,b)=>a-b)[0];
@@ -1120,6 +1164,7 @@
   async function fetchMessages() {
     const room=activeRoom;
     if(!room) return;
+    const fetchVersion=++messageFetchVersion;
     const roomId=room.id;
     const threadId=activeThreadId;
     const hiddenBefore=room.hiddenBefore;
@@ -1130,7 +1175,7 @@
     query=query.or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());
     const {data,error}=await query.order('created_at',{ascending:true}).limit(150);
     if(error) throw error;
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    if(fetchVersion!==messageFetchVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     const messages=data||[];
     roomMessages=messages;
     const [receiptResult,reactionResult,attachmentResult,bookmarkResult,pinResult,viewResult]=await Promise.all([
@@ -1141,7 +1186,7 @@
       client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',roomId).order('created_at',{ascending:false}),
       client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',roomId).eq('user_id',user.id)
     ]);
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    if(fetchVersion!==messageFetchVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(receiptResult.error){console.warn('Message receipts:',receiptResult.error.message);roomReceipts=[];}else roomReceipts=receiptResult.data||[];
     if(reactionResult.error){console.warn('Message reactions:',reactionResult.error.message);roomReactions=[];}else roomReactions=reactionResult.data||[];
     if(attachmentResult.error){console.warn('Chat attachments:',attachmentResult.error.message);roomAttachments=[];}else roomAttachments=attachmentResult.data||[];
@@ -1149,13 +1194,13 @@
     if(pinResult.error){console.warn('Room pins:',pinResult.error.message);roomPins=[];}else roomPins=pinResult.data||[];
     if(viewResult.error){console.warn('View-once receipts:',viewResult.error.message);roomMessageViews=[];}else roomMessageViews=viewResult.data||[];
     if(roomType==='group') await loadGroupBoard();
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    if(fetchVersion!==messageFetchVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     senderProfiles=new Map();
     if(roomType==='group'){
       const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
       if(senderIds.length){
         const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username').in('user_id',senderIds);
-        if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+        if(fetchVersion!==messageFetchVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
         if(profileError) console.warn('Group sender profiles:',profileError.message);
         senderProfiles=new Map((people||[]).map(person=>[person.user_id,person]));
       }
@@ -1328,7 +1373,7 @@
       },{once:true});
       recorder.addEventListener('stop',()=>{
         const duration=Math.min(120000,Date.now()-voiceStartedAt);
-        const type=recorder.mimeType||mimeType||'audio/webm';
+        const type=recorder.mimeType||voiceChunks.find(chunk=>chunk.type)?.type||mimeType||'audio/webm';
         const blob=new Blob(voiceChunks,{type});
         stopVoiceTracks();
         $('chat-voice-recording')?.classList.add('hidden');
@@ -1368,12 +1413,13 @@
     if(!activeRoom||!user||!pendingVoiceBlob||sending)return;
     if(activeRoom.e2eeEnabled){notify('Encrypted chat mein voice messages abhi available nahi.',true);return;}
     if(pendingVoiceDuration<1000||pendingVoiceDuration>120000)return;
-    const ext=pendingVoiceMime.includes('mp4')?'m4a':pendingVoiceMime.includes('ogg')?'ogg':pendingVoiceMime.includes('mpeg')?'mp3':'webm';
+    const uploadMime=(pendingVoiceMime.split(';')[0]||'audio/webm').trim().toLowerCase();
+    const ext=uploadMime==='audio/mp4'?'m4a':uploadMime==='audio/ogg'?'ogg':uploadMime==='audio/mpeg'?'mp3':uploadMime==='audio/wav'?'wav':'webm';
     const path=activeRoom.id+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
     const sendButton=$('chat-voice-send');sending=true;if(sendButton)sendButton.disabled=true;
     setStatus('Voice message uploading…');
     try{
-      const {error:uploadError}=await client.storage.from('chat-audio').upload(path,pendingVoiceBlob,{contentType:pendingVoiceMime,upsert:false});
+      const {error:uploadError}=await client.storage.from('chat-audio').upload(path,pendingVoiceBlob,{contentType:uploadMime,upsert:false});
       if(uploadError)throw uploadError;
       const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:activeRoom.id,sender_id:user.id,body:'',audio_path:path,audio_duration_ms:Math.round(pendingVoiceDuration),reply_to:replyingTo?.id||null,thread_id:activeThreadId}).select('id').single();
       if(error){await client.storage.from('chat-audio').remove([path]);throw error;}

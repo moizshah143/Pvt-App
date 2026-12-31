@@ -52,7 +52,7 @@
   $('btn-enter')?.addEventListener('click', () => {
     $('entry-screen')?.classList.add('hidden');
     main?.classList.remove('hidden');
-    switchTab('home');
+    switchTab('chat');
   });
   document.querySelectorAll('.bnav-btn').forEach(button => button.addEventListener('click', () => switchTab(button.dataset.tab)));
   const launchParams = new URLSearchParams(location.search);
@@ -75,6 +75,17 @@
     button.appendChild(ripple);
     ripple.addEventListener('animationend', () => ripple.remove(), {once:true});
   }, {passive:true});
+  // Keep popover menus predictable on touch devices: close them when the user taps elsewhere or chooses an action.
+  document.addEventListener('click', event => {
+    const currentDetails = event.target.closest('details');
+    document.querySelectorAll('details[open]').forEach(item => {
+      if (!currentDetails || item !== currentDetails) item.open = false;
+    });
+    if (event.target.closest('.chat-inbox-more-menu button, .chat-more-menu-panel button')) {
+      currentDetails?.removeAttribute('open');
+    }
+  });
+
   let installPrompt = null;
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isIOS && !window.navigator.standalone) {
