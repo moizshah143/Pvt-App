@@ -122,9 +122,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .chat-composer{display:flex!important;align-items:center!important;gap:7px!important;padding:10px!important}
 .chat-composer textarea{min-width:0!important;min-height:44px!important;max-height:120px!important;flex:1 1 auto!important;border-radius:18px!important;padding:11px 13px!important}
 .chat-composer .chat-attach-btn,.chat-composer .chat-voice-record,.chat-composer .chat-send-btn{flex:0 0 40px!important;width:40px!important;height:44px!important;border-radius:14px!important}
-.chat-composer .chat-file-attach-btn{display:none!important}
 .chat-composer .chat-schedule-message{display:none!important}
-.chat-composer:focus-within .chat-file-attach-btn{display:inline-flex!important}
 button,[role=button],.chat-attach-btn{touch-action:manipulation}
 button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:390px){
