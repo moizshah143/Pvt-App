@@ -20,6 +20,7 @@
   let draftSaveTimer = null;
   let typingUsers = new Set();
   let roomMessages = [];
+  let messageRenderVersion = 0;
   let roomReactions = [];
   let roomAttachments = [];
   let roomBookmarks = [];
@@ -1045,10 +1046,14 @@
     existing.forEach(node=>node.remove());
   }
   async function renderMessages() {
-    if(!messagesEl) return;
+    if(!messagesEl||!activeRoom) return;
+    const renderVersion=++messageRenderVersion;
+    const roomId=activeRoom.id;
+    const threadId=activeThreadId;
     const previousBottom=messagesEl.scrollHeight-messagesEl.scrollTop-messagesEl.clientHeight;
     const nearBottom=previousBottom<100;
     await Promise.all(roomMessages.map(async msg=>{if(msg.encryption_version===1){try{msg.displayBody=await decryptRoomMessage(msg);msg.decryptFailed=false;}catch(error){msg.displayBody='';msg.decryptFailed=true;}}else msg.displayBody=msg.body||'';}));
+    if(renderVersion!==messageRenderVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     const attachmentByMessage=new Map(roomAttachments.map(item=>[item.message_id,item]));
     const media=await Promise.all(roomMessages.map(async msg=>{
       const remaining=msg.expires_at?Math.max(1,Math.min(3600,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):3600;
@@ -1060,6 +1065,7 @@
         fileUrl:attachment?await signedFile(attachment.file_path,remaining):''
       };
     }));
+    if(renderVersion!==messageRenderVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     const mediaById=new Map(media.map(item=>[item.id,item]));
     const bookmarkIds=new Set(roomBookmarks.map(item=>item.message_id));
     const reactionsByMessage=new Map();
