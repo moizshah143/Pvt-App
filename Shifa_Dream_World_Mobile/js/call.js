@@ -51,9 +51,10 @@
     if(room?.roomId===next.roomId&&channel&&channelReady)return;
     const setupId=++roomSetupSequence;
     try{
-      if(callState!=='idle')await finishCall(false);
+      const changingRoom=room?.roomId!==next.roomId;
+      if(callState!=='idle'&&changingRoom)await finishCall(false);
       if(setupId!==roomSetupSequence)return;
-      if(groupCallActive||groupCallId)await finishGroupCall(true);
+      if((groupCallActive||groupCallId)&&changingRoom)await finishGroupCall(true);
       if(setupId!==roomSetupSequence)return;
       const previousChannel=channel;
       channel=null;channelReady=null;
