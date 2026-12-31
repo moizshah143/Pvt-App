@@ -86,6 +86,26 @@ Deno.serve(async (req: Request) => {
       continue;
     }
 
+    // Remove the attachment metadata only after the corresponding Storage
+    // object has been removed successfully. This also completes moderator cleanup.
+    if (job.bucket_id === 'chat-files') {
+      const { error: metadataError } = await admin.from('chat_message_attachments')
+        .delete()
+        .eq('room_id', job.room_id)
+        .eq('message_id', job.message_id)
+        .eq('file_path', job.object_path);
+      if (metadataError) {
+        failed++;
+        const { error: recordError } = await admin.from('chat_media_cleanup_queue').update({
+          last_error: metadataError.message.slice(0, 1000),
+          claimed_at: null,
+          failed_permanently_at: job.attempts >= 10 ? new Date().toISOString() : null
+        }).eq('id', job.id).is('processed_at', null);
+        if (recordError) console.error('Could not record attachment metadata cleanup failure:', recordError.message);
+        continue;
+      }
+    }
+
     const { error: completeError } = await admin.from('chat_media_cleanup_queue').update({
       processed_at: new Date().toISOString(),
       claimed_at: null,
