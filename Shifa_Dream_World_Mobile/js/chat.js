@@ -1611,7 +1611,7 @@
       }
       notify('Image send ho gayi.');
     }catch(error){notify(error.message,true);}
-    finally{setStatus('Messages are private to this room');}
+    finally{if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
   }
   async function sendDocument(file) {
     if(!activeRoom||!file||sending) return;
