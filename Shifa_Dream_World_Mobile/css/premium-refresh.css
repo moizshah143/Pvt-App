@@ -170,3 +170,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-vi
  .chat-composer{gap:6px!important;padding:8px!important}
  .chat-composer .chat-voice-record,.chat-composer .chat-send-btn,.chat-attach-menu>summary{width:38px!important;min-width:38px!important;height:38px!important;min-height:38px!important;flex-basis:38px!important}
 }
+
+/* Keep incoming messages steady: avoid smooth-scroll animation on every realtime refresh. */
+#chat-messages{scroll-behavior:auto!important;overflow-anchor:auto}
+#chat-messages .chat-message{animation:none!important;transition:none!important}
