@@ -270,7 +270,7 @@
       const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitForIceGathering();
       await send('call-answer',{sdp:pc.localDescription});
       setCallUI('outgoing','Connecting…');
-    }catch(error){await finishCall(true,'Call failed');notify(error.message||'Call accept nahi hui.');}
+    }catch(error){try{await send('call-end',{reason:'failed'});}catch{}await finishCall(true,'Call failed');notify(error.message||'Call accept nahi hui.');}
   }
   async function handleSignal(event,payload){
     if(!user||payload.sender_id===user.id||payload.room_id!==room?.roomId)return;
@@ -287,7 +287,8 @@
       }else if(event==='call-answer'&&callState==='outgoing'&&pc){
         clearTimeout(timeoutTimer);await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));await flushCandidates();
       }else if(event==='call-end'||event==='call-reject'){
-        await finishCall(true,event==='call-reject'?'Call declined':'Call ended');
+        const endMessage=event==='call-reject'?'Call declined':payload.reason==='failed'?'Call failed':payload.reason==='timeout'?'No answer':'Call ended';
+        await finishCall(true,endMessage);
       }else if(event==='call-busy'&&callState==='outgoing')await finishCall(true,'Line is busy');
       else if(event==='call-ice-restart'&&pc&&callState!=='idle'){
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
