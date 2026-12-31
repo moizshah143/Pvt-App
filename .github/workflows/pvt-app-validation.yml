@@ -64,7 +64,7 @@ jobs:
           sw = (root / "service-worker.js").read_text()
           core_match = re.search(r"const CORE=\[(.*?)\];", sw, re.S)
           if not core_match: raise SystemExit("Could not find service-worker CORE asset list.")
-          core = re.findall(r"['"]([^'"]+)['"]", core_match.group(1))
+          core = re.findall(r"""[\'"]([^\'"]+)[\'"]""", core_match.group(1))
           missing_core = [p for p in core if not (root / p.replace("./", "", 1)).exists()]
           if missing_core: raise SystemExit("Missing service-worker core assets: " + ", ".join(missing_core))
           print(f"HTML/PWA audit passed: {len(audit.ids)} IDs, {len(audit.scripts)} scripts, {len(audit.styles)} stylesheets, {len(manifest.get('icons', []))} icons, {len(core)} cached assets.")
