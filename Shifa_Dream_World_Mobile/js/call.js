@@ -48,7 +48,7 @@
     throw lastError||new Error('Call signal send nahi hua.');
   }
   async function setupRoom(next){
-    if(room?.roomId===next.roomId)return;
+    if(room?.roomId===next.roomId&&channel&&channelReady)return;
     const setupId=++roomSetupSequence;
     try{
       if(callState!=='idle')await finishCall(false);
