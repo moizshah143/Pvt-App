@@ -324,6 +324,48 @@
       </main>
 
 
+      <!-- TAB: UPDATES — existing Stories feature, now a first-class destination -->
+      <main id="tab-updates" class="app-tab hidden content-pad space-y-4 view-fade">
+        <div class="section-heading"><div><p class="social-kicker">YOUR MOMENTS</p><h2 class="text-2xl font-extrabold">Updates</h2><p class="text-sm social-muted">Share photos and short videos that disappear after 24 hours.</p></div><div class="social-hero-icon"><i class="fa-solid fa-circle-play"></i></div></div>
+          <section class="story-panel" aria-labelledby="story-panel-title">
+            <div class="story-panel-head">
+              <div><p class="social-kicker">PRIVATE MOMENTS</p><h3 id="story-panel-title" class="social-section-title">Stories</h3><p class="social-muted text-xs">Photos and short videos disappear after 24 hours.</p></div>
+              <button id="story-add-button" type="button" class="story-add-button"><i class="fa-solid fa-plus"></i> Add story</button>
+            </div>
+            <div class="story-compose-row">
+              <input id="story-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" hidden>
+              <input id="story-caption-input" type="text" maxlength="300" placeholder="Add a caption (optional)" aria-label="Story caption">
+              <select id="story-audience" aria-label="Story audience"><option value="friends" selected>Friends</option><option value="close_friends">Close friends</option><option value="everyone">Everyone</option></select>
+            </div>
+            <div id="story-list" class="story-strip" aria-live="polite"><p class="story-empty">Sign in to see private stories.</p></div>
+            <p id="story-status" class="story-status" role="status" aria-live="polite"></p>
+            <div class="story-replies-panel"><div class="story-replies-heading"><strong>Replies to your stories</strong><span>Private</span></div><div id="story-replies-list" class="story-replies-list"><p class="story-empty">Your story replies will appear here.</p></div></div>
+          </section>
+          <div id="story-viewer" class="story-viewer hidden" role="dialog" aria-modal="true" aria-labelledby="story-owner">
+            <div class="story-viewer-card">
+              <header class="story-viewer-head"><strong id="story-owner">Private story</strong><button id="story-close" type="button" aria-label="Close story"><i class="fa-solid fa-xmark"></i></button></header>
+              <div class="story-media-stage"><img id="story-image" class="hidden" alt="Story image"><video id="story-video" class="hidden" playsinline controls></video></div>
+              <p id="story-caption" class="story-viewer-caption"></p>
+              <div id="story-reactions" class="story-reactions" aria-label="React to story"><button type="button" data-story-reaction="❤️">❤️</button><button type="button" data-story-reaction="😍">😍</button><button type="button" data-story-reaction="😂">😂</button><button type="button" data-story-reaction="😮">😮</button><button type="button" data-story-reaction="👏">👏</button><button type="button" data-story-reaction="🔥">🔥</button></div>
+              <form id="story-reply-form" class="story-reply-form"><input id="story-reply-input" type="text" maxlength="500" required placeholder="Reply privately…"><button id="story-reply-send" type="submit" aria-label="Send story reply"><i class="fa-solid fa-paper-plane"></i></button></form>
+              <button id="story-delete" type="button" class="story-delete hidden">Delete story</button>
+            </div>
+          </div>
+
+      </main>
+
+      <!-- TAB: CALLS — call history placeholder with existing in-chat calling preserved -->
+      <main id="tab-calls" class="app-tab hidden content-pad space-y-4 view-fade">
+        <div class="section-heading"><div><p class="social-kicker">STAY CONNECTED</p><h2 class="text-2xl font-extrabold">Calls</h2><p class="text-sm social-muted">Audio and video calls from your private chats.</p></div><div class="social-hero-icon"><i class="fa-solid fa-phone"></i></div></div>
+        <section class="social-panel p-5 space-y-3">
+          <div class="social-avatar-mark"><i class="fa-solid fa-phone-volume"></i></div>
+          <h3 class="text-center font-bold">Your calls start in a chat</h3>
+          <p class="text-center text-xs social-muted">Open a conversation and use the phone or video buttons to start a private call. Your existing calling features remain available there.</p>
+          <button type="button" class="social-primary w-full" onclick="switchTab('chat')"><i class="fa-solid fa-message mr-2"></i>Open chats</button>
+        </section>
+        <p class="text-xs social-muted text-center">Call history will appear here once call-log storage and permissions are verified.</p>
+      </main>
+
       <!-- TAB: FRIENDS SOCIAL NETWORK -->
       <main id="tab-social" class="app-tab hidden content-pad space-y-4 view-fade">
         <div class="social-hero">
@@ -350,32 +392,6 @@
         </section>
 
         <section id="social-workspace" class="hidden space-y-4">
-          <section class="story-panel" aria-labelledby="story-panel-title">
-            <div class="story-panel-head">
-              <div><p class="social-kicker">PRIVATE MOMENTS</p><h3 id="story-panel-title" class="social-section-title">Stories</h3><p class="social-muted text-xs">Photos and short videos disappear after 24 hours.</p></div>
-              <button id="story-add-button" type="button" class="story-add-button"><i class="fa-solid fa-plus"></i> Add story</button>
-            </div>
-            <div class="story-compose-row">
-              <input id="story-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" hidden>
-              <input id="story-caption-input" type="text" maxlength="300" placeholder="Add a caption (optional)" aria-label="Story caption">
-              <select id="story-audience" aria-label="Story audience"><option value="friends" selected>Friends</option><option value="close_friends">Close friends</option><option value="everyone">Everyone</option></select>
-            </div>
-            <div id="story-list" class="story-strip" aria-live="polite"><p class="story-empty">Sign in to see private stories.</p></div>
-            <p id="story-status" class="story-status" role="status" aria-live="polite"></p>
-            <div class="story-replies-panel"><div class="story-replies-heading"><strong>Replies to your stories</strong><span>Private</span></div><div id="story-replies-list" class="story-replies-list"><p class="story-empty">Your story replies will appear here.</p></div></div>
-          </section>
-          <div id="story-viewer" class="story-viewer hidden" role="dialog" aria-modal="true" aria-labelledby="story-owner">
-            <div class="story-viewer-card">
-              <header class="story-viewer-head"><strong id="story-owner">Private story</strong><button id="story-close" type="button" aria-label="Close story"><i class="fa-solid fa-xmark"></i></button></header>
-              <div class="story-media-stage"><img id="story-image" class="hidden" alt="Story image"><video id="story-video" class="hidden" playsinline controls></video></div>
-              <p id="story-caption" class="story-viewer-caption"></p>
-              <div id="story-reactions" class="story-reactions" aria-label="React to story"><button type="button" data-story-reaction="❤️">❤️</button><button type="button" data-story-reaction="😍">😍</button><button type="button" data-story-reaction="😂">😂</button><button type="button" data-story-reaction="😮">😮</button><button type="button" data-story-reaction="👏">👏</button><button type="button" data-story-reaction="🔥">🔥</button></div>
-              <form id="story-reply-form" class="story-reply-form"><input id="story-reply-input" type="text" maxlength="500" required placeholder="Reply privately…"><button id="story-reply-send" type="submit" aria-label="Send story reply"><i class="fa-solid fa-paper-plane"></i></button></form>
-              <button id="story-delete" type="button" class="story-delete hidden">Delete story</button>
-            </div>
-          </div>
-
-
           <div class="social-tabs" role="tablist" aria-label="Friends sections">
             <button class="active" type="button" data-social-view="search"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
             <button type="button" data-social-view="requests"><i class="fa-solid fa-user-plus"></i> Requests <span id="social-request-badge">0</span></button>
@@ -423,7 +439,7 @@
       </main>
 
       <!-- Fixed Bottom Navigation Bar -->
-      <nav id="bottom-nav" aria-label="Main navigation"><button class="bnav-btn active" type="button" data-tab="chat" aria-current="page"><i class="fa-solid fa-message"></i><span>Chats</span></button><button class="bnav-btn" type="button" data-tab="social" aria-current="false"><i class="fa-solid fa-user-group"></i><span>Friends</span></button><button class="bnav-btn" type="button" data-tab="profile" aria-current="false"><i class="fa-solid fa-user"></i><span>Profile</span></button></nav>
+      <nav id="bottom-nav" aria-label="Main navigation"><button class="bnav-btn active" type="button" data-tab="chat" aria-current="page"><i class="fa-solid fa-message"></i><span>Chats</span></button><button class="bnav-btn" type="button" data-tab="updates" aria-current="false"><i class="fa-solid fa-circle-play"></i><span>Updates</span></button><button class="bnav-btn" type="button" data-tab="calls" aria-current="false"><i class="fa-solid fa-phone"></i><span>Calls</span></button><button class="bnav-btn" type="button" data-tab="social" aria-current="false"><i class="fa-solid fa-users"></i><span>Friends</span></button><button class="bnav-btn" type="button" data-tab="profile" aria-current="false"><i class="fa-solid fa-gear"></i><span>Settings</span></button></nav>
     </div>
 
     <div id="chat-group-modal" class="chat-group-modal hidden" aria-hidden="true">
