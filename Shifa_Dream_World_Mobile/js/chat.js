@@ -1060,7 +1060,7 @@
       }
       return true;
     });
-    messagesEl.innerHTML=visibleMessages.map(msg=>{
+    const nextMessageMarkup=visibleMessages.map(msg=>{
       const day=formatDay(msg.created_at);
       const dayLabel=day!==lastDay?(lastDay=day,'<div class="chat-day-divider"><span>'+safe(day)+'</span></div>'):'';
       const mine=msg.sender_id===user.id;
@@ -1111,6 +1111,7 @@
       }).join('')+'</div>':'';
       return dayLabel+'<article class="chat-message '+(mine?'mine':'theirs')+'" data-message="'+safe(msg.id)+'"><div class="chat-bubble">'+senderLabel+content+'<div class="chat-message-meta"><time>'+safe(formatTime(msg.created_at))+'</time>'+edited+receipt  +replyButton+forwardButton+copyButton+editButton +undoButton+deleteButton+moderateButton+(!msg.deleted_at?'<button type="button" data-remind="'+safe(msg.id)+'" class="chat-remind-message" title="Remind me"><i class="fa-regular fa-bell"></i></button>':'')+bookmarkButton+pinButton+selectButton+'</div>'+reactionMarkup+'</div></article>';
     }).join('');
+    if(messagesEl.innerHTML!==nextMessageMarkup) messagesEl.innerHTML=nextMessageMarkup;
     if(nearBottom) messagesEl.scrollTop=messagesEl.scrollHeight;
     if(messageExpiryTimer)window.clearTimeout(messageExpiryTimer);
     const nextExpiry=roomMessages.map(m=>m.expires_at?new Date(m.expires_at).getTime():0).filter(t=>t>Date.now()).sort((a,b)=>a-b)[0];
@@ -1131,31 +1132,22 @@
     if(error) throw error;
     if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     const messages=data||[];
-    const {data:receiptRows,error:receiptError}=await client.from('chat_message_receipts')
-      .select('message_id,user_id,delivered_at,read_at').eq('room_id',roomId);
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     roomMessages=messages;
-    if(receiptError){console.warn('Message receipts:',receiptError.message);roomReceipts=[];}
-    else roomReceipts=receiptRows||[];
-    const {data:reactions,error:reactionError}=await client.from('chat_message_reactions')
-      .select('id,message_id,user_id,emoji').eq('room_id',roomId);
+    const [receiptResult,reactionResult,attachmentResult,bookmarkResult,pinResult,viewResult]=await Promise.all([
+      client.from('chat_message_receipts').select('message_id,user_id,delivered_at,read_at').eq('room_id',roomId),
+      client.from('chat_message_reactions').select('id,message_id,user_id,emoji').eq('room_id',roomId),
+      client.from('chat_message_attachments').select('id,message_id,user_id,file_path,file_name,file_size,mime_type').eq('room_id',roomId),
+      client.from('chat_message_bookmarks').select('id,message_id,user_id').eq('room_id',roomId).eq('user_id',user.id),
+      client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',roomId).order('created_at',{ascending:false}),
+      client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',roomId).eq('user_id',user.id)
+    ]);
     if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
-    if(reactionError){console.warn('Message reactions:',reactionError.message);roomReactions=[];}
-    else roomReactions=reactions||[];
-    const {data:attachments,error:attachmentError}=await client.from('chat_message_attachments')
-      .select('id,message_id,user_id,file_path,file_name,file_size,mime_type').eq('room_id',roomId);
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
-    if(attachmentError){console.warn('Chat attachments:',attachmentError.message);roomAttachments=[];}
-    else roomAttachments=attachments||[];
-    const {data:bookmarks,error:bookmarkError}=await client.from('chat_message_bookmarks').select('id,message_id,user_id').eq('room_id',roomId).eq('user_id',user.id);
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
-    if(bookmarkError){console.warn('Message bookmarks:',bookmarkError.message);roomBookmarks=[];}else roomBookmarks=bookmarks||[];
-    const {data:pins,error:pinError}=await client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',roomId).order('created_at',{ascending:false});
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
-    if(pinError){console.warn('Room pins:',pinError.message);roomPins=[];}else roomPins=pins||[];
-    const {data:viewRows,error:viewError}=await client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',roomId).eq('user_id',user.id);
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
-    if(viewError){console.warn('View-once receipts:',viewError.message);roomMessageViews=[];}else roomMessageViews=viewRows||[];
+    if(receiptResult.error){console.warn('Message receipts:',receiptResult.error.message);roomReceipts=[];}else roomReceipts=receiptResult.data||[];
+    if(reactionResult.error){console.warn('Message reactions:',reactionResult.error.message);roomReactions=[];}else roomReactions=reactionResult.data||[];
+    if(attachmentResult.error){console.warn('Chat attachments:',attachmentResult.error.message);roomAttachments=[];}else roomAttachments=attachmentResult.data||[];
+    if(bookmarkResult.error){console.warn('Message bookmarks:',bookmarkResult.error.message);roomBookmarks=[];}else roomBookmarks=bookmarkResult.data||[];
+    if(pinResult.error){console.warn('Room pins:',pinResult.error.message);roomPins=[];}else roomPins=pinResult.data||[];
+    if(viewResult.error){console.warn('View-once receipts:',viewResult.error.message);roomMessageViews=[];}else roomMessageViews=viewResult.data||[];
     if(roomType==='group') await loadGroupBoard();
     if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     senderProfiles=new Map();
