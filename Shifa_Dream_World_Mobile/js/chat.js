@@ -1694,6 +1694,15 @@
       notify('Chat change ho gayi hai. Message dobara select karke forward karo.',true);
       return;
     }
+    const {data:latestSource,error:sourceError}=await client.from('chat_messages').select('id,room_id,body,image_path,audio_path,deleted_at,view_once,expires_at,encryption_version,encrypted_payload').eq('id',messageId).eq('room_id',sourceRoomId).maybeSingle();
+    if(sourceError||!latestSource||latestSource.deleted_at||!latestSource.body||latestSource.image_path||latestSource.audio_path||latestSource.view_once||latestSource.expires_at||latestSource.encryption_version===1||latestSource.encrypted_payload){
+      notify('Ye message ab forward nahi kiya ja sakta.',true);
+      return;
+    }
+    if(activeRoom?.id!==sourceRoomId){notify('Chat change ho gayi hai. Dobara try karo.',true);return;}
+      notify('Chat change ho gayi hai. Message dobara select karke forward karo.',true);
+      return;
+    }
     const {data:forwarded,error}=await client.from('chat_messages').insert({room_id:target.id,sender_id:user.id,body:msg.body,forwarded_from_id:msg.id}).select('id').single();
     if(error){notify(error.message||'Message forward nahi hua.',true);return;}
     window.pvtPush?.send('chat_message',{message_id:forwarded.id});
