@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/liquid-glass.css" />
   <link rel="stylesheet" href="css/premium-refresh.css" />
+  <link rel="stylesheet" href="css/whatsapp-navigation.css" />
 </head>
 <body>
 
@@ -102,8 +103,8 @@
       <!-- TAB: PRIVATE CHAT -->
       <main id="tab-chat" class="app-tab hidden content-pad space-y-4 view-fade">
         <div class="chat-heading">
-          <div><p class="chat-eyebrow">A PRIVATE CORNER</p><h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF]">Private Chat</h2><p class="text-xs text-[#AAA2BD]">A room for two • Secure access</p></div>
-          <div class="chat-heading-icon">✿</div>
+          <div><p class="chat-eyebrow">PRIVATE MESSAGES</p><h2 class="font-serif-soft text-3xl font-bold text-[#F5F1FF]">Chats</h2><p class="text-xs text-[#AAA2BD]">Your personal conversations</p></div>
+          <div class="chat-heading-icon"><i class="fa-solid fa-message"></i></div>
         </div>
         <div id="chat-error" class="chat-alert hidden" role="status"></div>
 
@@ -140,10 +141,10 @@
           </section>
           <section id="chat-inbox-panel" class="chat-inbox-panel">
             <div class="chat-inbox-heading"><div><p class="chat-eyebrow">YOUR CONNECTIONS</p><h2>Chats</h2></div><div class="chat-inbox-actions"><button id="chat-create-group" type="button" aria-label="Create group chat" title="New group"><i class="fa-solid fa-user-plus"></i></button><details class="chat-inbox-more"><summary aria-label="More chat options" title="More options"><i class="fa-solid fa-ellipsis"></i></summary><div class="chat-inbox-more-menu"><button id="chat-open-saved" type="button"><i class="fa-regular fa-bookmark"></i> Saved messages</button><button id="chat-open-notification-settings" type="button"><i class="fa-solid fa-sliders"></i> Settings</button></div></details></div></div>
-            <label class="chat-inbox-search"><i class="fa-solid fa-magnifying-glass"></i><input id="chat-inbox-search" type="search" placeholder="Search conversations" autocomplete="off"></label>
+            <label class="chat-inbox-search"><i class="fa-solid fa-magnifying-glass"></i><input id="chat-inbox-search" type="search" placeholder="Search chats or messages" autocomplete="off"></label>
             <div id="chat-room-list" class="chat-inbox-list"></div>
             <details class="chat-group-join"><summary><i class="fa-solid fa-users"></i> Join a group with an invite code</summary><div class="chat-group-join-row"><input id="chat-group-join-code" type="text" maxlength="20" placeholder="Group invite code" aria-label="Group invite code"><button id="chat-group-join-btn" type="button">Join</button></div></details>
-            <div id="chat-no-room" class="chat-inbox-empty"><div class="chat-inbox-empty-icon"><i class="fa-regular fa-paper-plane"></i></div><h3>Your messages</h3><p>Add a friend and start a conversation. Your chats will appear here.</p><button id="chat-find-friends" type="button">Find friends</button></div>
+            <div id="chat-no-room" class="chat-inbox-empty"><div class="chat-inbox-empty-icon"><i class="fa-regular fa-paper-plane"></i></div><h3>Your messages</h3><p>Your conversations will appear here. Find a friend to start chatting.</p><button id="chat-find-friends" type="button">Find friends</button></div>
           </section>
 
           <section id="chat-notification-settings" class="hidden chat-glass-card p-4 space-y-3">
@@ -497,5 +498,6 @@
   <script src="js/stories.js" defer></script>
   <script src="js/admin.js" defer></script>
   <script src="js/entry.js" defer></script>
+  <script src="js/whatsapp-navigation.js" defer></script>
 </body>
 </html>
