@@ -1773,3 +1773,7 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
 .story-reply-form button{flex:0 0 42px;border-radius:13px;background:#8b5cf6;color:white}
 .story-delete{width:100%;margin-top:10px;border:1px solid rgba(255,140,155,.3);border-radius:12px;padding:9px;background:rgba(150,40,60,.16);color:#ffb4c0;font-size:12px}
 @media(max-width:380px){.story-panel{padding:12px}.story-compose-row{grid-template-columns:1fr}.story-compose-row select{max-width:none}.story-add-button{padding:9px 11px;font-size:11px}}
+
+
+/* Chat encryption notice intentionally hidden per UI request */
+.chat-e2ee-note{display:none!important}
