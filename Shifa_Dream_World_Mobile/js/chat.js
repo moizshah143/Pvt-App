@@ -1717,12 +1717,12 @@
     const owned=ids.map(id=>roomMessages.find(m=>m.id===id)).filter(m=>m&&m.sender_id===user.id&&!m.deleted_at);
     if(!owned.length)return;
     if(!confirm(owned.length+' selected message(s) ko delete karna hai?'))return;
-    let cleanupPending=false;
+    let cleanupPending=false,deleteFailed=false;
     for(const msg of owned){
       const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',msg.id).eq('sender_id',user.id);
-      if(error){notify('Kuch messages delete nahi huay: '+error.message,true);break;}
-      if(msg.image_path)await client.storage.from('chat-images').remove([msg.image_path]);
-      if(msg.audio_path)await client.storage.from('chat-audio').remove([msg.audio_path]);
+      if(error){deleteFailed=true;notify('Kuch messages delete nahi huay: '+error.message,true);break;}
+      if(msg.image_path){const {error:mediaError}=await client.storage.from('chat-images').remove([msg.image_path]);if(mediaError){cleanupPending=true;console.warn('Bulk image cleanup pending:',mediaError.message);}}
+      if(msg.audio_path){const {error:mediaError}=await client.storage.from('chat-audio').remove([msg.audio_path]);if(mediaError){cleanupPending=true;console.warn('Bulk voice cleanup pending:',mediaError.message);}}
       for(const file of roomAttachments.filter(x=>x.message_id===msg.id&&x.user_id===user.id)){
         const {error:storageError}=await client.storage.from('chat-files').remove([file.file_path]);
         if(storageError){
@@ -1738,7 +1738,7 @@
       }
     }
     selectedMessageIds.clear();renderSelectionToolbar();await fetchMessages();
-    notify(cleanupPending?'Messages delete ho gaye, lekin kuch document cleanup pending hai. Metadata safe rakha gaya hai.':'Selected messages delete ho gaye.',cleanupPending);
+    notify(deleteFailed?'Kuch selected messages delete nahi huay.':cleanupPending?'Messages delete ho gaye, lekin kuch media cleanup pending hai.':'Selected messages delete ho gaye.',deleteFailed||cleanupPending);
   }
   async function openSavedMessages(){
     if(!user){notify('Sign in karke saved messages dekhein.',true);return;}
