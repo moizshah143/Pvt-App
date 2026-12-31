@@ -2526,6 +2526,26 @@
     $('chat-schedule-message')?.addEventListener('click',scheduleCurrentMessage);
     $('chat-e2ee-btn')?.addEventListener('click',toggleRoomEncryption);
     $('chat-e2ee-note')?.addEventListener('click',event=>{if(event.target.closest('[data-e2ee-verify]'))verifyPeerEncryptionFingerprint();});
+    // Make the direct-chat identity controls open the friend's profile.
+    const friendAvatar=$('chat-conversation-avatar');
+    const friendTitle=$('chat-conversation-title');
+    [friendAvatar,friendTitle].forEach(control=>{
+      if(!control)return;
+      control.setAttribute('role','button');
+      control.setAttribute('tabindex','0');
+      control.setAttribute('aria-label','View friend profile');
+      control.addEventListener('click',()=>openFriendProfile());
+      control.addEventListener('keydown',event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();openFriendProfile();}
+      });
+    });
+    $('friend-profile-close')?.addEventListener('click',closeFriendProfile);
+    $('friend-profile-modal')?.addEventListener('click',event=>{
+      if(event.target.id==='friend-profile-modal')closeFriendProfile();
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape')closeFriendProfile();
+    });
     $('chat-scheduled-list')?.addEventListener('click',event=>{const button=event.target.closest('[data-scheduled-cancel]');if(button)cancelScheduledMessage(button.dataset.scheduledCancel);});
 
     $('chat-saved-back')?.addEventListener('click',returnFromSaved);
