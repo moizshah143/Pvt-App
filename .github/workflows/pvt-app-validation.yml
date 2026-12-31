@@ -25,6 +25,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Test cleanup worker authorization parsing
+        run: deno test --no-lock Shifa_Dream_World_Mobile/supabase/functions/chat-media-cleanup/auth_test.ts
       - name: Check all Supabase Edge Function TypeScript
         shell: bash
         run: |
