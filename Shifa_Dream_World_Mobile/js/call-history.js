@@ -80,6 +80,8 @@
 
   $('call-history-refresh')?.addEventListener('click',load);
   document.querySelectorAll('.bnav-btn[data-tab="calls"]').forEach(button=>button.addEventListener('click',load));
+  window.addEventListener('focus',()=>{if(!document.hidden)load().catch(error=>console.warn('Call history refresh:',error));});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().catch(error=>console.warn('Call history refresh:',error));});
   client.auth.onAuthStateChange(()=>{load().catch(error=>{status.textContent='Could not load call history.';console.warn(error);});});
   load().catch(error=>{status.textContent='Could not load call history.';console.warn(error);});
 })();
