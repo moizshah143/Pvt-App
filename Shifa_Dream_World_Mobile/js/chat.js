@@ -1186,7 +1186,7 @@
       client.from('chat_room_pins').select('id,message_id,pinned_by,created_at').eq('room_id',roomId).order('created_at',{ascending:false}),
       client.from('chat_message_views').select('message_id,user_id,viewed_at').eq('room_id',roomId).eq('user_id',user.id)
     ]);
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    if(fetchVersion!==messageFetchVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     if(receiptResult.error){console.warn('Message receipts:',receiptResult.error.message);roomReceipts=[];}else roomReceipts=receiptResult.data||[];
     if(reactionResult.error){console.warn('Message reactions:',reactionResult.error.message);roomReactions=[];}else roomReactions=reactionResult.data||[];
     if(attachmentResult.error){console.warn('Chat attachments:',attachmentResult.error.message);roomAttachments=[];}else roomAttachments=attachmentResult.data||[];
@@ -1194,13 +1194,13 @@
     if(pinResult.error){console.warn('Room pins:',pinResult.error.message);roomPins=[];}else roomPins=pinResult.data||[];
     if(viewResult.error){console.warn('View-once receipts:',viewResult.error.message);roomMessageViews=[];}else roomMessageViews=viewResult.data||[];
     if(roomType==='group') await loadGroupBoard();
-    if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+    if(fetchVersion!==messageFetchVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
     senderProfiles=new Map();
     if(roomType==='group'){
       const senderIds=[...new Set(roomMessages.map(msg=>msg.sender_id).filter(id=>id&&id!==user.id))];
       if(senderIds.length){
         const {data:people,error:profileError}=await client.from('profiles').select('user_id,display_name,username').in('user_id',senderIds);
-        if(activeRoom?.id!==roomId||activeThreadId!==threadId)return;
+        if(fetchVersion!==messageFetchVersion||activeRoom?.id!==roomId||activeThreadId!==threadId)return;
         if(profileError) console.warn('Group sender profiles:',profileError.message);
         senderProfiles=new Map((people||[]).map(person=>[person.user_id,person]));
       }
