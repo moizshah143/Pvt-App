@@ -118,7 +118,6 @@
     const configuredServers=Array.isArray(window.PVT_ICE_SERVERS)?window.PVT_ICE_SERVERS.filter(server=>server&&server.urls):[];
     const iceServers=activeIceServers|| (configuredServers.length?configuredServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]);
     pc=new RTCPeerConnection({iceServers,iceCandidatePoolSize:4});
-    pendingCandidates=[];
     const peerConnection=pc;
     pc.onicecandidate=event=>{
       if(event.candidate&&pc===peerConnection&&peerId){
@@ -224,7 +223,7 @@
   }
   async function startOutgoing(type='audio'){
     if(callState!=='idle'||!room||room.memberCount!==2)return;
-    mediaType=type;facingMode='user';muted=false;cameraEnabled=true;
+    mediaType=type;facingMode='user';muted=false;cameraEnabled=true;pendingCandidates=[];
     try{
       await getUser();await getPeer();await loadIceServers();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
       setCallUI('outgoing','Requesting '+(type==='video'?'camera and microphone':'microphone')+' permission…');
