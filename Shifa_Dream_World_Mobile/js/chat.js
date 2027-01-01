@@ -1990,6 +1990,7 @@
 
   async function openSharedMediaGallery(filter='all'){
     if(!activeRoom)return;
+    const roomId=activeRoom.id;
     const modal=$('chat-media-gallery'),body=$('chat-media-gallery-body'),status=$('chat-media-gallery-status');
     if(!modal||!body)return;
     modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');modal.dataset.filter=filter;
@@ -2004,7 +2005,7 @@
       const attachment=attachments.get(msg.id)||null,remaining=msg.expires_at?Math.max(1,Math.min(3600,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):3600;
       return {msg,attachment,image:msg.image_path?await signedImage(msg.image_path,remaining):'',audio:msg.audio_path?await signedAudio(msg.audio_path,remaining):'',file:attachment?await signedFile(attachment.file_path,remaining):''};
     }));
-    if(activeRoom==null||!modal.isConnected)return;
+    if(activeRoom?.id!==roomId||!modal.isConnected)return;
     body.innerHTML=prepared.map(({msg,attachment,image,audio,file})=>{
       if(msg.image_path&&image)return '<button class="chat-gallery-image" type="button" data-gallery-image="'+safe(image)+'" aria-label="Open shared photo"><img src="'+safe(image)+'" alt="Shared photo" loading="lazy" decoding="async"></button>';
       if(msg.audio_path)return '<div class="chat-gallery-audio"><div><i class="fa-solid fa-wave-square"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small></div><audio controls preload="none" src="'+safe(audio)+'" aria-label="Shared voice message"></audio></div>';
