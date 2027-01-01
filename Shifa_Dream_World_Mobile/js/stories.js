@@ -211,7 +211,9 @@
       if(button)openStory(stories.find(s=>s.id===button.dataset.storyOpen));
     });
     $('story-viewer')?.addEventListener('click',event=>{if(event.target.id==='story-viewer')closeViewer();});
+    let authEventReceived=false;
     client.auth.onAuthStateChange((_event,session)=>{
+      authEventReceived=true;
       const nextUser=session?.user||null;
       if(user?.id!==nextUser?.id)closeViewer();
       user=nextUser;
@@ -219,7 +221,8 @@
     });
     client.auth.getSession().then(({data,error})=>{
       if(error){status('Could not read sign-in state.',true);return;}
-      user=data.session?.user||null;loadStories();
+      // An auth event is authoritative; do not let a slower initial session read overwrite it.
+      if(!authEventReceived){user=data.session?.user||null;loadStories();}
     });
     window.addEventListener('pvt:friend-removed',loadStories);
     window.addEventListener('focus',loadStories);
