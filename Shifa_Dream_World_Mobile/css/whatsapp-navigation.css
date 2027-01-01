@@ -553,3 +553,17 @@ body.pvt-app-is-locked{overflow:hidden!important}
 @media(prefers-reduced-motion:reduce){
   #tab-chat #chat-messages .chat-message{animation:none!important;transition:none!important}
 }
+
+/* Smart inbox filters and locally pinned chats. */
+#tab-chat .chat-inbox-filters{display:flex;gap:7px;overflow-x:auto;padding:9px 1px 11px;scrollbar-width:none}
+#tab-chat .chat-inbox-filters::-webkit-scrollbar{display:none}
+#tab-chat .chat-inbox-filters button{flex:0 0 auto;min-height:32px;padding:0 13px;border:1px solid rgba(135,213,215,.15);border-radius:999px;background:rgba(255,255,255,.035);color:#a9c1c9;font-size:10px;font-weight:750}
+#tab-chat .chat-inbox-filters button.is-active{border-color:rgba(116,225,218,.32);background:linear-gradient(120deg,rgba(54,214,195,.18),rgba(125,116,211,.14));color:#8ff1e3}
+#tab-chat .chat-inbox-row{cursor:pointer}
+#tab-chat .chat-inbox-row:focus-visible{outline:2px solid #69dccc;outline-offset:2px}
+#tab-chat .chat-inbox-meta{position:relative;min-width:35px}
+#tab-chat .chat-room-pin{display:grid;place-items:center;width:25px;height:25px;min-width:25px;border:1px solid transparent;border-radius:8px;background:transparent;color:#79939d;opacity:.72}
+#tab-chat .chat-room-pin.is-pinned{color:#82e8d8;background:rgba(54,214,195,.1);border-color:rgba(116,225,218,.17)}
+#tab-chat .chat-room-pin:focus-visible{outline:2px solid #69dccc;outline-offset:2px}
+@media(hover:hover) and (pointer:fine){#tab-chat .chat-room-pin{opacity:.38}#tab-chat .chat-inbox-row:hover .chat-room-pin,#tab-chat .chat-room-pin:focus-visible{opacity:1}}
+@media(prefers-reduced-motion:reduce){#tab-chat .chat-inbox-filters button{transition:none!important}}
