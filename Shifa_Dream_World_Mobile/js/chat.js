@@ -2679,6 +2679,56 @@
     messagesEl?.parentElement?.insertBefore(pinBanner,messagesEl);
     pinBanner.addEventListener('click',e=>{const b=e.target.closest('[data-pin-jump]');if(b)jumpToPinned(b.dataset.pinJump);});
     const selectionToolbar=document.createElement('div');selectionToolbar.id='chat-selection-toolbar';selectionToolbar.className='chat-selection-toolbar hidden';messagesEl?.parentElement?.insertBefore(selectionToolbar,messagesEl);selectionToolbar.addEventListener('click',e=>{if(e.target.closest('[data-selection-clear]')){selectedMessageIds.clear();renderSelectionToolbar();renderMessages();}if(e.target.closest('[data-selection-delete]'))bulkDeleteSelected();});
+    // Mobile chat gestures: swipe right to reply and long-press to reveal message actions.
+    let messageGesture=null;
+    const clearMessageGesture=()=>{
+      if(messageGesture?.timer)window.clearTimeout(messageGesture.timer);
+      messageGesture=null;
+    };
+    messagesEl?.addEventListener('pointerdown',event=>{
+      if(event.pointerType==='mouse'||!event.isPrimary)return;
+      const message=event.target.closest('.chat-message[data-message]');
+      if(!message||event.target.closest('button,a,input,audio,[data-view-once]'))return;
+      clearMessageGesture();
+      const state={message,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,longPressed:false,timer:null};
+      state.timer=window.setTimeout(()=>{
+        if(messageGesture!==state)return;
+        state.longPressed=true;
+        message.classList.add('is-actions-open');
+        message.setAttribute('aria-expanded','true');
+        if(navigator.vibrate)navigator.vibrate(12);
+      },520);
+      messageGesture=state;
+    },{passive:true});
+    messagesEl?.addEventListener('pointermove',event=>{
+      const state=messageGesture;if(!state)return;
+      state.lastX=event.clientX;state.lastY=event.clientY;
+      const dx=state.lastX-state.startX,dy=state.lastY-state.startY;
+      if(Math.abs(dy)>24||dx< -12||dx>18) {
+        if(state.timer){window.clearTimeout(state.timer);state.timer=null;}
+      }
+    },{passive:true});
+    messagesEl?.addEventListener('pointerup',event=>{
+      const state=messageGesture;if(!state)return;
+      const dx=event.clientX-state.startX,dy=event.clientY-state.startY;
+      if(state.timer)window.clearTimeout(state.timer);
+      if(!state.longPressed&&dx>72&&Math.abs(dy)<38){
+        const id=state.message.dataset.message;
+        startReply(id);
+        state.message.classList.add('is-swipe-reply');
+        window.setTimeout(()=>state.message?.classList.remove('is-swipe-reply'),420);
+        if(navigator.vibrate)navigator.vibrate(8);
+      }
+      messageGesture=null;
+    },{passive:true});
+    messagesEl?.addEventListener('pointercancel',clearMessageGesture,{passive:true});
+    messagesEl?.addEventListener('click',event=>{
+      const message=event.target.closest('.chat-message.is-actions-open');
+      if(message&&event.target.closest('.chat-message-meta button,.chat-reaction-chip'))return;
+      messagesEl.querySelectorAll('.chat-message.is-actions-open').forEach(item=>{
+        item.classList.remove('is-actions-open');item.setAttribute('aria-expanded','false');
+      });
+    });
     messagesEl?.addEventListener('click',e=>{
       const select=e.target.closest('[data-select-message]');if(select){const id=select.dataset.selectMessage;selectedMessageIds.has(id)?selectedMessageIds.delete(id):selectedMessageIds.add(id);renderSelectionToolbar();renderMessages();return;}
       const forward=e.target.closest('[data-forward]');if(forward){forwardMessage(forward.dataset.forward);return;}
