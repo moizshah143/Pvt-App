@@ -45,6 +45,8 @@
   let searchTerm = '';
   let searchFilter = 'all';
   let searchDateFilter = 'any';
+  let inboxFilter = 'all';
+  let pinnedRoomIds = new Set();
   let replyingTo = null;
   let passwordRecovery = false;
   let mediaRecorder = null;
@@ -256,10 +258,44 @@
   function formatDay(value) {
     return new Intl.DateTimeFormat(window.pvtI18n?.getLanguage()==='ur'?'ur-PK':'en-PK', {day:'numeric',month:'short',year:'numeric'}).format(new Date(value));
   }
+  function loadPinnedRooms(){
+    if(!user){pinnedRoomIds=new Set();return;}
+    try{const saved=JSON.parse(localStorage.getItem('pvt-app-pinned-rooms:'+user.id)||'[]');pinnedRoomIds=new Set(Array.isArray(saved)?saved.filter(id=>typeof id==='string'):[]);}
+    catch(_){pinnedRoomIds=new Set();}
+  }
+  function savePinnedRooms(){
+    if(!user)return;
+    try{localStorage.setItem('pvt-app-pinned-rooms:'+user.id,JSON.stringify([...pinnedRoomIds]));}
+    catch(_){notify('Pinned chats device storage mein save nahi ho sake.',true);}
+  }
+  function setInboxFilter(filter){
+    inboxFilter=['all','unread','pinned'].includes(filter)?filter:'all';
+    document.querySelectorAll('[data-inbox-filter]').forEach(button=>{
+      const active=button.dataset.inboxFilter===inboxFilter;
+      button.classList.toggle('is-active',active);
+      button.setAttribute('aria-pressed',String(active));
+    });
+    renderRooms();
+  }
+  function togglePinnedRoom(roomId){
+    if(!roomId)return;
+    if(pinnedRoomIds.has(roomId))pinnedRoomIds.delete(roomId);else pinnedRoomIds.add(roomId);
+    savePinnedRooms();renderRooms();
+    notify(pinnedRoomIds.has(roomId)?'Chat pinned on this device.':'Chat unpinned.');
+  }
   function renderRooms() {
     if (!chatRoomList) return;
     const term=($('chat-inbox-search')?.value||'').trim().toLowerCase();
-    const visible=roomList.filter(room=>[room.displayName,room.username,room.groupName,room.lastMessage].join(' ').toLowerCase().includes(term));
+    const visible=roomList.filter(room=>{
+      const matchesTerm=[room.displayName,room.username,room.groupName,room.lastMessage].join(' ').toLowerCase().includes(term);
+      if(!matchesTerm)return false;
+      if(inboxFilter==='unread'&&!room.unreadCount)return false;
+      if(inboxFilter==='pinned'&&!pinnedRoomIds.has(room.id))return false;
+      return true;
+    }).sort((a,b)=>{
+      const pinDiff=Number(pinnedRoomIds.has(b.id))-Number(pinnedRoomIds.has(a.id));
+      return pinDiff||new Date(b.lastMessageAt||b.createdAt||0)-new Date(a.lastMessageAt||a.createdAt||0);
+    });
     chatRoomList.innerHTML=visible.length?visible.map(room=>{
       const label=room.roomType==='group'?(room.groupName||'Group chat'):room.displayName||room.username||'Friend';
       const preview=room.lastMessage||'Send a message';
@@ -267,8 +303,9 @@
       const avatar=room.avatarUrl&&/^https:\/\//i.test(room.avatarUrl)?'<img src="'+safe(room.avatarUrl)+'" alt="" loading="lazy" decoding="async" fetchpriority="low">':groupAvatar|| (room.roomType==='group'?'<i class="fa-solid fa-user-group"></i>':safe((label.trim()[0]||'F').toUpperCase()));
       const presenceText=room.roomType==='direct'?(room.presenceAllowed&&room.presenceOnline?'Active now':formatLastSeen(room.lastSeenAt)):'';
       const onlineDot=room.roomType==='direct'&&room.presenceAllowed&&room.presenceOnline?'<i class="chat-online-dot" aria-label="Online"></i>':'';
-      return '<button class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'"><span class="chat-inbox-avatar">'+avatar+onlineDot+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'</span></button>';
-    }).join(''):'<p class="chat-inbox-no-results">'+(roomList.length?'No conversations found.':'No conversations yet.')+'</p>';
+      const isPinned=pinnedRoomIds.has(room.id);
+      return '<div class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'" role="group" tabindex="0" aria-label="Chat with '+safe(label)+'"><span class="chat-inbox-avatar">'+avatar+onlineDot+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<button type="button" class="chat-room-pin '+(isPinned?'is-pinned':'')+'" data-pin-room="'+safe(room.id)+'" aria-label="'+(isPinned?'Unpin':'Pin')+' '+safe(label)+'" aria-pressed="'+String(isPinned)+'"><i class="fa-solid fa-thumbtack"></i></button></span></div>';
+    }).join(''):'<p class="chat-inbox-no-results">'+(roomList.length?(inboxFilter==='unread'?'No unread chats.':inboxFilter==='pinned'?'No pinned chats yet.':'No conversations found.'):'No conversations yet.')+'</p>';
     $('chat-no-room')?.classList.toggle('hidden',roomList.length>0);
   }
   async function loadRooms() {
@@ -2508,6 +2545,7 @@
       if(messagesEl)messagesEl.innerHTML='';
     }
     user=nextUser;
+    loadPinnedRooms();
     const isCurrent=()=>revision===sessionRevision&&((user?.id||null)===nextUserId);
     if(passwordRecovery){
       authPanel?.classList.remove('hidden'); roomPanel?.classList.add('hidden');
@@ -2702,7 +2740,17 @@
     $('chat-create-task')?.addEventListener('click',()=>createGroupItem('task'));
     $('chat-group-board-list')?.addEventListener('click',e=>{const t=e.target.closest('[data-thread-open]');if(t){openGroupThread(t.dataset.threadOpen);return;}const v=e.target.closest('[data-poll-vote]');if(v){voteOnGroupPoll(v.dataset.pollVote,v.dataset.pollChoice);return;}const task=e.target.closest('[data-task-toggle]');if(task)toggleGroupTask(task.dataset.taskToggle);});
     $('chat-thread-banner')?.addEventListener('click',e=>{if(e.target.closest('[data-thread-back]'))closeGroupThread();});
-    chatRoomList?.addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room);});
+    loadPinnedRooms();
+    chatRoomList?.addEventListener('click',e=>{
+      const pin=e.target.closest('[data-pin-room]');
+      if(pin){e.preventDefault();e.stopPropagation();togglePinnedRoom(pin.dataset.pinRoom);return;}
+      const row=e.target.closest('[data-room]');if(row)openRoom(row.dataset.room);
+    });
+    chatRoomList?.addEventListener('keydown',e=>{
+      const row=e.target.closest('[data-room]');
+      if(row&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openRoom(row.dataset.room);}
+    });
+    document.querySelectorAll('[data-inbox-filter]').forEach(button=>button.addEventListener('click',()=>setInboxFilter(button.dataset.inboxFilter)));
     $('chat-inbox-search')?.addEventListener('input',renderRooms);
     $('chat-inbox-back')?.addEventListener('click',()=>{activeThreadId=null;$('chat-conversation')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');disconnectChannels();renderRooms();});
     $('chat-find-friends')?.addEventListener('click',()=>{if(typeof window.switchTab==='function')window.switchTab('social');});
