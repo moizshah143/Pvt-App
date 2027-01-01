@@ -1327,6 +1327,7 @@
     const search=$('chat-search-input'); if(search) search.value='';
     renderReplyComposer();
     activeRoom=roomList.find(r=>r.id===id)||{id};
+    applyChatWallpaper();
     const roomId=activeRoom.id;
     const retentionSeconds=activeRoom.messageRetentionSeconds||0;
     const retentionLabel=retentionSeconds===60?'1 minute':retentionSeconds===3600?'1 hour':retentionSeconds===86400?'1 day':retentionSeconds===604800?'7 days':'Off';
@@ -1968,6 +1969,24 @@
     bar.classList.remove('hidden');
     $('chat-cancel-reply')?.addEventListener('click',()=>{replyingTo=null;renderReplyComposer();});
   }
+  const CHAT_WALLPAPERS=['aurora','midnight','ocean','violet'];
+  function applyChatWallpaper(){
+    const target=$('chat-messages');if(!target||!activeRoom||!user)return;
+    let selected='aurora';
+    try{selected=localStorage.getItem('pvt-chat-wallpaper:'+user.id+':'+activeRoom.id)||'aurora';}catch(_){}
+    if(!CHAT_WALLPAPERS.includes(selected))selected='aurora';
+    target.dataset.chatWallpaper=selected;
+    const button=$('chat-wallpaper-btn');
+    if(button){button.dataset.wallpaper=selected;button.setAttribute('aria-label','Chat wallpaper: '+selected+'. Tap to change.');button.title='Chat wallpaper: '+selected+' · Tap to change';}
+  }
+  function cycleChatWallpaper(){
+    if(!activeRoom||!user)return;
+    let current='aurora';
+    try{current=localStorage.getItem('pvt-chat-wallpaper:'+user.id+':'+activeRoom.id)||'aurora';}catch(_){}
+    const next=CHAT_WALLPAPERS[(CHAT_WALLPAPERS.indexOf(current)+1+CHAT_WALLPAPERS.length)%CHAT_WALLPAPERS.length];
+    try{localStorage.setItem('pvt-chat-wallpaper:'+user.id+':'+activeRoom.id,next);}catch(_){notify('Wallpaper is only available for this session on this browser.',true);}
+    applyChatWallpaper();notify('Chat wallpaper changed to '+next+'.');
+  }
   function startReply(id){
     const msg=roomMessages.find(item=>item.id===id); if(!msg||msg.deleted_at)return;
     replyingTo={id:msg.id}; renderReplyComposer(); $('chat-message-input')?.focus();
@@ -2552,6 +2571,7 @@
     $('chat-vip-add')?.addEventListener('click',addVipContact);
     $('chat-vip-list')?.addEventListener('click',e=>{const b=e.target.closest('[data-vip-remove]');if(b)removeVipContact(b.dataset.vipRemove);});
     $('chat-mute-room-btn')?.addEventListener('click',toggleRoomMute);
+    $('chat-wallpaper-btn')?.addEventListener('click',cycleChatWallpaper);
     runBackgroundChecks();
     if (!backgroundCheckTimer) backgroundCheckTimer = window.setInterval(runBackgroundChecks, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) runBackgroundChecks(); });
