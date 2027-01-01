@@ -132,6 +132,7 @@
     $('pvt-call-switch-camera')?.classList.toggle('hidden',state!=='active'||mediaType!=='video'||screenSharing);
     $('pvt-call-screen-share')?.classList.toggle('hidden',state!=='active'||mediaType!=='video');
     $('pvt-call-screen-share')?.setAttribute('aria-pressed',String(screenSharing));
+    $('pvt-call-pip')?.classList.toggle('hidden',state!=='active'||mediaType!=='video'||!document.pictureInPictureEnabled);
     $('pvt-call-close').classList.toggle('hidden',!['ended','rejected','failed'].includes(state));
     $('pvt-call-cancel')?.classList.toggle('hidden',state!=='outgoing');
     overlay?.setAttribute('aria-busy',String(state==='outgoing'||state==='incoming'));
@@ -362,6 +363,12 @@
   }
   $('chat-call-btn')?.addEventListener('click',()=>startOutgoing('audio'));
   $('chat-video-call-btn')?.addEventListener('click',()=>startOutgoing('video'));
+  $('pvt-call-pip')?.addEventListener('click',async()=>{
+    const video=$('pvt-call-remote-video');
+    if(!video||!document.pictureInPictureEnabled||!video.requestPictureInPicture){notify('Picture-in-picture is not supported by this browser.');return;}
+    try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else await video.requestPictureInPicture();}
+    catch(error){notify(error.message||'Could not open mini call view.');}
+  });
   $('pvt-call-accept')?.addEventListener('click',acceptIncoming);
   $('pvt-call-reject')?.addEventListener('click',async()=>{try{await send('call-reject');}catch{}await finishCall(true,'Call declined');});
   $('pvt-call-end')?.addEventListener('click',async()=>{try{await send('call-end');}catch{}await finishCall(true,'Call ended');});
