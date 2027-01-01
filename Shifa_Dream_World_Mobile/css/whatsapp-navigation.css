@@ -269,3 +269,24 @@ body.pvt-chat-open #tab-chat>#chat-room-panel>#chat-saved-panel{display:none!imp
   #tab-social .social-hero{padding:12px 11px 14px!important;gap:9px}
   #tab-social .social-hero p{font-size:11px!important}
 }
+
+
+/* Compact conversation polish: tighter bubbles, clean status and less dead space. */
+#tab-chat .chat-message{max-width:min(78%,480px)!important;margin:2px 0!important}
+#tab-chat .chat-bubble{padding:7px 10px!important;border-radius:15px!important}
+#tab-chat .chat-message.mine .chat-bubble{border-radius:15px 15px 4px 15px!important}
+#tab-chat .chat-message.theirs .chat-bubble{border-radius:15px 15px 15px 4px!important}
+#tab-chat .chat-bubble-text{font-size:13px!important;line-height:1.36!important;overflow-wrap:anywhere;word-break:normal}
+#tab-chat .chat-message-meta{margin-top:3px!important;font-size:9px!important;line-height:1.1!important}
+#tab-chat .chat-messages{padding:12px 11px 14px!important;scroll-padding-bottom:16px}
+#tab-chat .chat-conversation-head{min-height:58px!important;padding-top:calc(6px + env(safe-area-inset-top))!important;padding-bottom:6px!important}
+#tab-chat .chat-conversation-head>div:nth-child(2){width:39px!important;height:39px!important;flex-basis:39px!important}
+#tab-chat .chat-composer{gap:5px!important;padding:7px 8px calc(7px + env(safe-area-inset-bottom))!important}
+#tab-chat #chat-message-input{min-height:40px!important;max-height:104px!important;padding:9px 12px!important;font-size:13px!important}
+#tab-chat .chat-composer .chat-attach-btn,#tab-chat .chat-composer .chat-voice-record{width:36px!important;height:40px!important;min-width:36px!important;flex-basis:36px!important;font-size:16px!important}
+#tab-chat #chat-send-btn{width:40px!important;height:40px!important;min-width:40px!important;flex-basis:40px!important}
+#tab-chat #chat-status:not(.is-visible){display:none!important}
+#tab-chat #chat-status.is-visible{display:block!important;flex:0 0 auto;padding:5px 10px!important;text-align:center;font-size:10px!important;line-height:1.25!important;background:#0b171c!important}
+#tab-chat #chat-typing:empty,#tab-chat #chat-scheduled-list:empty{display:none!important}
+#tab-chat #chat-conversation>.chat-footnote{display:none!important}
+@media(max-width:380px){#tab-chat .chat-message{max-width:82%!important}#tab-chat .chat-bubble{padding:7px 9px!important}#tab-chat .chat-bubble-text{font-size:12.5px!important}}
