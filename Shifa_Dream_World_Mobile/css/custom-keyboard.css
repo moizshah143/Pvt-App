@@ -24,10 +24,37 @@
 .pvt-kb-send{flex:0 0 44px;height:40px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:linear-gradient(135deg,#a36be9,#d36da9);color:#fff;box-shadow:0 5px 16px rgba(160,95,220,.25)}
 .pvt-kb-key:active,.pvt-kb-special:active,.pvt-kb-space:active,.pvt-kb-send:active{transform:scale(.94);filter:brightness(1.16)}
 .pvt-kb-nav-hidden{visibility:hidden!important;pointer-events:none!important}
-body.pvt-keyboard-open #tab-chat .chat-composer{position:fixed!important;z-index:121;left:50%!important;bottom:218px!important;transform:translateX(-50%);width:min(100%,560px)!important;margin:0!important;border-radius:15px 15px 0 0!important;background:rgba(27,23,43,.99)!important;box-shadow:0 -6px 18px rgba(0,0,0,.16)}
-body.pvt-keyboard-open #tab-chat{padding-bottom:265px}
-@media(max-width:380px){.pvt-keyboard{padding-left:5px;padding-right:5px}.pvt-kb-row{gap:3px}.pvt-kb-key{height:36px;font-size:14px}.pvt-kb-number{height:27px}.pvt-kb-special{flex-basis:36px}.pvt-kb-send{flex-basis:40px}.pvt-kb-space{font-size:9px}}
-@media(max-height:650px){.pvt-kb-key{height:34px}.pvt-kb-number{height:25px}.pvt-kb-actions>*{height:35px}.pvt-keyboard{padding-top:5px}.pvt-kb-rows{gap:4px}body.pvt-keyboard-open #tab-chat .chat-composer{bottom:190px!important}}
+/* Keyboard is a real viewport-resizing surface; composer and messages stay above it. */
+body.pvt-keyboard-open{--pvt-kb-height:var(--pvt-keyboard-height,286px)}
+body.pvt-keyboard-open #tab-chat{padding-bottom:0!important}
+body.pvt-keyboard-open #tab-chat #chat-conversation:not(.hidden){
+  position:fixed!important;z-index:110;top:calc(env(safe-area-inset-top) + 60px);
+  left:50%;transform:translateX(-50%);width:min(100%,620px);height:calc(var(--pvt-visual-height,100dvh) - env(safe-area-inset-top) - 60px - var(--pvt-kb-height) - var(--pvt-composer-height,62px));
+  min-height:0!important;max-height:none!important;margin:0!important;border-radius:0!important;
+  display:flex!important;flex-direction:column;overflow:hidden!important
+}
+body.pvt-keyboard-open #tab-chat #chat-conversation .chat-conversation-head{flex:0 0 auto;min-height:58px}
+body.pvt-keyboard-open #tab-chat #chat-messages{flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:16px}
+body.pvt-keyboard-open #tab-chat #chat-typing,body.pvt-keyboard-open #tab-chat #chat-status{flex:0 0 auto}
+body.pvt-keyboard-open #tab-chat .chat-composer{
+  position:fixed!important;z-index:121;left:50%!important;bottom:var(--pvt-kb-height)!important;
+  transform:translateX(-50%);width:min(100%,620px)!important;margin:0!important;
+  min-height:var(--pvt-composer-height,62px);padding:8px 12px!important;
+  border-radius:16px 16px 0 0!important;background:rgba(25,22,42,.98)!important;
+  box-shadow:0 -8px 22px rgba(0,0,0,.24);border:1px solid rgba(196,165,255,.2)
+}
+.pvt-keyboard{padding:7px 8px calc(8px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
+.pvt-kb-top{height:23px;padding-bottom:4px}
+.pvt-kb-rows{gap:5px}
+.pvt-kb-key{height:37px;border-radius:10px;font-size:14px}
+.pvt-kb-number{height:27px}
+.pvt-kb-special,.pvt-kb-space,.pvt-kb-send{height:38px}
+.pvt-kb-special{flex-basis:38px}
+.pvt-kb-send{flex-basis:42px}
+.pvt-kb-space{font-size:10px}
+@media(max-width:380px){.pvt-keyboard{padding-left:5px;padding-right:5px}.pvt-kb-row{gap:3px}.pvt-kb-key{height:35px;font-size:13px}.pvt-kb-number{height:25px}.pvt-kb-special{flex-basis:34px}.pvt-kb-send{flex-basis:38px}}
+@media(max-height:650px){.pvt-kb-key{height:31px}.pvt-kb-number{height:23px}.pvt-kb-actions>*{height:33px}.pvt-keyboard{padding-top:4px}.pvt-kb-rows{gap:3px}.pvt-kb-top{height:20px}}
+@media(prefers-reduced-motion:reduce){.pvt-keyboard,.pvt-kb-key{transition:none!important}}
 @media(prefers-reduced-motion:reduce){.pvt-kb-key,.pvt-kb-special,.pvt-kb-space,.pvt-kb-send{transition:none!important}}
 /* Premium liquid-fill interaction effects */
 :where(button,.btn,[role="button"]){position:relative;isolation:isolate;overflow:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,border-color .25s ease,filter .25s ease}

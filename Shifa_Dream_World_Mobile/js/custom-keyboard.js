@@ -71,6 +71,21 @@
     panel.querySelector('[data-kb-row="numbers"]').hidden = symbolMode;
     panel.querySelector('[data-kb-row="1"]').hidden = false;
   }
+  let viewportFrame = 0;
+  function syncKeyboardViewport() {
+    if (panel.hidden) return;
+    cancelAnimationFrame(viewportFrame);
+    viewportFrame = requestAnimationFrame(() => {
+      const viewport = window.visualViewport;
+      const visibleHeight = viewport?.height || window.innerHeight;
+      const keyboardHeight = Math.max(250, Math.min(panel.getBoundingClientRect().height, visibleHeight * .58));
+      document.documentElement.style.setProperty('--pvt-keyboard-height', keyboardHeight + 'px');
+      document.documentElement.style.setProperty('--pvt-visual-height', visibleHeight + 'px');
+      document.documentElement.style.setProperty('--pvt-composer-height', Math.max(58, composer.getBoundingClientRect().height) + 'px');
+      const messages = document.getElementById('chat-messages');
+      if (messages) messages.scrollTop = messages.scrollHeight;
+    });
+  }
   function openKeyboard() {
     panel.hidden = false;
     panel.classList.add('is-open');
@@ -78,14 +93,21 @@
     nav?.classList.add('pvt-kb-nav-hidden');
     lastInput = input;
     input.setAttribute('aria-expanded', 'true');
+    syncKeyboardViewport();
+    requestAnimationFrame(syncKeyboardViewport);
   }
   function closeKeyboard() {
     panel.classList.remove('is-open');
     panel.hidden = true;
     document.body.classList.remove('pvt-keyboard-open');
     nav?.classList.remove('pvt-kb-nav-hidden');
+    document.documentElement.style.removeProperty('--pvt-keyboard-height');
+    document.documentElement.style.removeProperty('--pvt-visual-height');
+    document.documentElement.style.removeProperty('--pvt-composer-height');
     input.setAttribute('aria-expanded', 'false');
   }
+  window.visualViewport?.addEventListener('resize', syncKeyboardViewport);
+  window.addEventListener('resize', syncKeyboardViewport);
   function insertText(value) {
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? start;
