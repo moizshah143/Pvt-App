@@ -1997,7 +1997,7 @@
     body.innerHTML='<p class="chat-gallery-loading">Loading shared media…</p>';
     if(status)status.textContent='Recent media from this conversation';
     const now=Date.now(),attachments=new Map(roomAttachments.map(item=>[item.message_id,item]));
-    const items=roomMessages.filter(msg=>!msg.deleted_at&&(!msg.expires_at||new Date(msg.expires_at).getTime()>now)&&!msg.view_once);
+    const items=roomMessages.filter(msg=>!msg.deleted_at&&(!msg.expires_at||new Date(msg.expires_at).getTime()>now)&&!msg.view_once&&(msg.image_path||msg.audio_path||attachments.has(msg.id)));
     const visible=items.filter(msg=>filter==='all'||(filter==='photos'&&msg.image_path)||(filter==='voice'&&msg.audio_path)||(filter==='files'&&attachments.has(msg.id)));
     if(!visible.length){body.innerHTML='<div class="chat-gallery-empty"><i class="fa-regular fa-images"></i><strong>No shared '+(filter==='all'?'media':filter)+' yet</strong><span>Photos, voice notes and documents shared in this chat will appear here.</span></div>';return;}
     const prepared=await Promise.all(visible.map(async msg=>{
@@ -2006,7 +2006,7 @@
     }));
     if(activeRoom==null||!modal.isConnected)return;
     body.innerHTML=prepared.map(({msg,attachment,image,audio,file})=>{
-      if(msg.image_path)return '<button class="chat-gallery-image" type="button" data-gallery-image="'+safe(image)+'" aria-label="Open shared photo"><img src="'+safe(image)+'" alt="Shared photo" loading="lazy" decoding="async"></button>';
+      if(msg.image_path&&image)return '<button class="chat-gallery-image" type="button" data-gallery-image="'+safe(image)+'" aria-label="Open shared photo"><img src="'+safe(image)+'" alt="Shared photo" loading="lazy" decoding="async"></button>';
       if(msg.audio_path)return '<div class="chat-gallery-audio"><div><i class="fa-solid fa-wave-square"></i><span>Voice message</span><small>'+safe(audioDurationLabel(msg.audio_duration_ms))+'</small></div><audio controls preload="none" src="'+safe(audio)+'" aria-label="Shared voice message"></audio></div>';
       if(attachment)return '<a class="chat-gallery-file" href="'+safe(file||'#')+'" target="_blank" rel="noopener noreferrer" download="'+safe(attachment.file_name)+'"><i class="fa-solid fa-file-arrow-down"></i><span><strong>'+safe(attachment.file_name)+'</strong><small>'+safe(fileSizeLabel(attachment.file_size))+'</small></span><i class="fa-solid fa-download"></i></a>';
       return '';
