@@ -76,12 +76,13 @@
     if (panel.hidden) return;
     cancelAnimationFrame(viewportFrame);
     viewportFrame = requestAnimationFrame(() => {
-      const viewport = window.visualViewport;
-      const visibleHeight = viewport?.height || window.innerHeight;
-      const keyboardHeight = Math.max(250, Math.min(panel.getBoundingClientRect().height, visibleHeight * .58));
-      document.documentElement.style.setProperty('--pvt-keyboard-height', keyboardHeight + 'px');
+      const visual = window.visualViewport;
+      const visibleHeight = Math.round(visual?.height || window.innerHeight || document.documentElement.clientHeight);
+      const panelHeight = Math.ceil(panel.getBoundingClientRect().height);
+      const composerHeight = Math.ceil(composer.getBoundingClientRect().height);
+      document.documentElement.style.setProperty('--pvt-keyboard-height', panelHeight + 'px');
       document.documentElement.style.setProperty('--pvt-visual-height', visibleHeight + 'px');
-      document.documentElement.style.setProperty('--pvt-composer-height', Math.max(58, composer.getBoundingClientRect().height) + 'px');
+      document.documentElement.style.setProperty('--pvt-composer-height', Math.max(58, composerHeight) + 'px');
       const messages = document.getElementById('chat-messages');
       if (messages) messages.scrollTop = messages.scrollHeight;
     });
@@ -94,7 +95,7 @@
     lastInput = input;
     input.setAttribute('aria-expanded', 'true');
     syncKeyboardViewport();
-    requestAnimationFrame(syncKeyboardViewport);
+    requestAnimationFrame(() => requestAnimationFrame(syncKeyboardViewport));
   }
   function closeKeyboard() {
     panel.classList.remove('is-open');
