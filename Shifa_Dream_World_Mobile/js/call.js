@@ -95,6 +95,25 @@
       if(setupId===roomSetupSequence)console.warn('Call channel:',error.message);
     }
   }
+  async function ensureSignalChannel(){
+    if(!room?.roomId)throw new Error('Pehle direct chat open karo.');
+    const targetRoom={...room};
+    for(let attempt=0;attempt<2;attempt++){
+      if(!channel||!channelReady)await setupRoom(targetRoom);
+      const target=channel,ready=channelReady;
+      if(!target||!ready)continue;
+      let timer;
+      const state=await Promise.race([
+        ready,
+        new Promise(resolve=>{timer=setTimeout(()=>resolve('TIMED_OUT'),12000);})
+      ]);
+      clearTimeout(timer);
+      if(state==='SUBSCRIBED'&&channel===target)return true;
+      if(channel===target){channel=null;channelReady=null;try{await client.removeChannel(target);}catch(error){console.warn('Call channel cleanup:',error.message);}}
+      await setupRoom(targetRoom);
+    }
+    throw new Error('Call signalling connect nahi hui. Internet check karke chat dobara open karo.');
+  }
   async function getPeer(){
     const {data,error}=await client.from('room_members').select('user_id').eq('room_id',room.roomId).neq('user_id',user.id).limit(1);
     if(error)throw error;const peer=data?.[0]?.user_id;if(!peer)throw new Error('Doosra member nahi mila.');peerId=peer;
@@ -278,7 +297,7 @@
     if(trigger){trigger.disabled=true;trigger.setAttribute('aria-busy','true');}
     const restoreTrigger=()=>{if(trigger){trigger.disabled=false;trigger.removeAttribute('aria-busy');}};
     try{
-      await getUser();await getPeer();await createCallLog(type);await loadIceServers();if(!channel||await channelReady!=='SUBSCRIBED')throw new Error('Call connection ready nahi hai.');
+      await getUser();await getPeer();await ensureSignalChannel();await createCallLog(type);await loadIceServers();
       setCallUI('outgoing','Requesting '+(type==='video'?'camera and microphone':'microphone')+' permission…');
       pc=makePeer();await addLocalTracks();
       const offer=await pc.createOffer();await pc.setLocalDescription(offer);
@@ -291,7 +310,7 @@
   async function acceptIncoming(){
     if(callState!=='incoming'||!pendingOffer)return;
     try{
-      await getUser();await loadIceServers();pc=makePeer();await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer.sdp));
+      await getUser();await ensureSignalChannel();await loadIceServers();pc=makePeer();await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer.sdp));
       await addLocalTracks();await flushCandidates();
       const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
       await send('call-answer',{sdp:pc.localDescription});
