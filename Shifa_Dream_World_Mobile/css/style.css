@@ -1931,3 +1931,98 @@ button:disabled,[aria-disabled="true"]{opacity:.52;cursor:not-allowed;filter:sat
   #tab-chat #chat-messages .chat-message .chat-message-meta{gap:3px!important}
   #tab-chat #chat-messages .chat-reaction-chip{min-width:25px!important;min-height:25px!important}
 }
+
+
+/* Phase 5.49 — unified WhatsApp-inspired communication surfaces.
+   Preserve Pvt App's Midnight Aurora palette and existing logo/identity. */
+#tab-chat .chat-inbox-panel,#tab-updates .story-panel,#tab-calls .social-panel,
+#tab-social .social-panel,#tab-profile .social-profile-card{
+  border:1px solid rgba(135,213,215,.18)!important;
+  border-radius:23px!important;
+  background:linear-gradient(150deg,rgba(19,43,61,.94),rgba(10,25,40,.96))!important;
+  box-shadow:0 16px 42px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.045)!important;
+}
+#tab-chat .chat-inbox-heading{padding:2px 2px 12px;align-items:center}
+#tab-chat .chat-inbox-heading h2,#tab-updates .story-panel h3,
+#tab-social .social-section-title,#tab-calls #call-history-list strong{letter-spacing:-.02em}
+#tab-chat .chat-inbox-search,#tab-social .social-search-row{
+  min-height:46px;border-radius:16px!important;background:rgba(4,17,30,.72)!important;
+  border:1px solid rgba(135,213,215,.16)!important;box-shadow:inset 0 1px rgba(255,255,255,.035)
+}
+#tab-chat .chat-inbox-search input,#tab-social .social-search-row input{font-size:13px!important}
+#tab-chat .chat-inbox-row{
+  display:flex;align-items:center;gap:11px;min-height:70px;padding:10px 9px!important;
+  border:1px solid transparent!important;border-radius:17px!important;background:rgba(255,255,255,.025)!important;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease
+}
+#tab-chat .chat-inbox-row+.chat-inbox-row{margin-top:5px}
+#tab-chat .chat-inbox-row.selected{background:linear-gradient(120deg,rgba(54,214,195,.13),rgba(125,116,211,.10))!important;border-color:rgba(116,225,218,.18)!important}
+#tab-chat .chat-inbox-row:active,#tab-social .social-user-row:active{transform:scale(.985)}
+#tab-chat .chat-inbox-avatar{width:47px;height:47px;flex:0 0 47px;border-radius:50%;overflow:hidden;border:1px solid rgba(116,225,218,.24);background:rgba(54,214,195,.1)}
+#tab-chat .chat-inbox-avatar img{width:100%;height:100%;object-fit:cover}
+#tab-chat .chat-inbox-copy{min-width:0;display:grid;gap:4px;text-align:left}
+#tab-chat .chat-inbox-copy strong{font-size:13px;color:#f4fbff}
+#tab-chat .chat-inbox-copy small{font-size:10px;color:#9db2bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tab-chat .chat-inbox-meta{display:grid;justify-items:end;gap:7px;color:#8ba9b2;font-size:9px}
+#tab-chat .chat-unread-count{min-width:19px;height:19px;padding:0 5px;border-radius:20px;display:grid;place-items:center;background:#21bcae;color:#06252b;font-size:10px}
+#tab-chat .chat-conversation-head{min-height:66px;padding:10px 12px!important;gap:10px}
+#tab-chat .chat-header-actions{gap:5px}
+#tab-chat .chat-header-actions button,#tab-chat .chat-inbox-actions>button{width:38px;height:38px;min-width:38px;border-radius:50%;background:rgba(255,255,255,.055)!important;border:1px solid rgba(135,213,215,.14)!important;color:#d7f8f2!important}
+#tab-chat .chat-messages{padding:15px 12px 20px!important}
+#tab-chat .chat-message .chat-bubble{max-width:min(82%,420px)!important}
+#tab-chat .chat-composer{border:1px solid rgba(135,213,215,.18)!important}
+#tab-updates .story-panel{padding:17px!important}
+#tab-updates .story-panel-head{align-items:center}
+#tab-updates .story-add-button{min-height:42px;padding:0 15px;border-radius:15px;background:linear-gradient(135deg,#1c9f97,#2fcbb5);color:#06232a;box-shadow:0 7px 18px rgba(33,199,183,.18)}
+#tab-updates .story-strip{display:flex;gap:13px;overflow-x:auto;padding:13px 2px 7px;scrollbar-width:none}
+#tab-updates .story-strip::-webkit-scrollbar{display:none}
+#tab-updates .story-bubble{flex:0 0 66px;display:grid;justify-items:center;gap:6px;min-width:0;padding:0;background:transparent;border:0;color:#dce9ee}
+#tab-updates .story-ring{width:58px;height:58px;padding:3px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#2fd5c0,#9c83ef,#ef9bc8);box-shadow:0 5px 18px rgba(33,199,183,.14)}
+#tab-updates .story-ring>span{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;background:#183348;border:2px solid #0e2132;color:#eafffb;font-size:18px;font-weight:800}
+#tab-updates .story-bubble.is-own .story-ring{background:linear-gradient(135deg,#637b91,#637b91)}
+#tab-updates .story-bubble small{max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+#tab-updates .story-replies-panel{margin-top:14px;padding-top:13px;border-top:1px solid rgba(135,213,215,.13)}
+#tab-calls .social-panel{padding:16px!important}
+#tab-calls .call-history-item{min-height:70px;padding:12px 5px!important;border-bottom-color:rgba(135,213,215,.12)!important}
+#tab-calls .call-history-item .social-avatar-mark{width:46px;height:46px;flex-basis:46px;border-radius:50%;background:rgba(33,199,183,.13);color:#66e4d4;border:1px solid rgba(116,225,218,.15)}
+#tab-calls .call-history-item strong{font-size:13px;color:#effbff}
+#tab-calls .call-history-item .text-xs{font-size:10px;line-height:1.5}
+#tab-social .social-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:5px;border-radius:17px;background:rgba(4,17,30,.72);border:1px solid rgba(135,213,215,.14)}
+#tab-social .social-tabs button{min-width:0;min-height:42px!important;padding:6px 4px;border-radius:12px;color:#9bb1bc;font-size:10px;font-weight:750}
+#tab-social .social-tabs button.active{background:linear-gradient(135deg,rgba(33,199,183,.2),rgba(126,113,207,.18));color:#7ce8db;box-shadow:inset 0 0 0 1px rgba(116,225,218,.13)}
+#tab-social .social-tabs button span{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:2px;border-radius:20px;background:rgba(33,199,183,.18);color:#8ff5e7}
+#tab-social .social-user-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px!important;border-radius:16px!important;background:rgba(255,255,255,.035)!important;border:1px solid rgba(135,213,215,.12)!important}
+#tab-social .social-user-row img{width:40px;height:40px;flex:0 0 40px;border-radius:50%!important}
+#tab-social .social-user-meta{flex:1 1 90px;min-width:0}
+#tab-social .social-user-meta strong{font-size:12px!important}
+#tab-social .social-user-meta span{font-size:10px!important}
+#tab-social .social-action{min-height:34px!important;padding:0 10px;border-radius:11px!important;font-size:10px!important}
+#tab-profile .social-profile-card{padding:18px!important}
+#tab-profile .social-profile-top{align-items:center;gap:13px}
+#tab-profile .social-avatar{width:68px;height:68px;border-radius:22px!important;object-fit:cover}
+#tab-profile .social-profile-top strong{font-size:16px!important;color:#f4fbff}
+#tab-profile .social-label{display:grid;gap:7px;color:#a9c4cd!important;font-size:11px;font-weight:700}
+#tab-profile .social-label input,#tab-profile .social-label textarea{
+  min-height:45px;padding:11px 12px!important;border-radius:14px!important;
+  background:rgba(4,17,30,.72)!important;border:1px solid rgba(135,213,215,.17)!important;color:#f5fbff!important
+}
+#tab-profile .social-photo-tools{padding:12px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid rgba(135,213,215,.12)}
+#friend-profile-modal{padding:18px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+#friend-profile-modal .friend-profile-card{
+  width:min(100%,370px);padding:24px 20px;border-radius:25px!important;
+  border:1px solid rgba(116,225,218,.22)!important;
+  background:radial-gradient(ellipse at 50% 0%,rgba(33,199,183,.14),transparent 48%),linear-gradient(150deg,#153248,#0b1c2c)!important;
+  box-shadow:0 24px 70px rgba(0,0,0,.42)!important
+}
+#friend-profile-modal .friend-profile-avatar{width:84px;height:84px;border-radius:26px!important;border:2px solid rgba(116,225,218,.35);object-fit:cover}
+#friend-profile-modal #friend-profile-name{margin-top:12px;color:#f5fbff;font-size:18px}
+#friend-profile-modal #friend-profile-username,#friend-profile-modal #friend-profile-bio{color:#a9c4cd;font-size:12px}
+@media(max-width:390px){
+  #tab-social .social-tabs button{font-size:9px}
+  #tab-social .social-user-row{gap:7px}
+  #tab-social .social-action{padding-inline:8px}
+  #tab-chat .chat-inbox-row{min-height:64px}
+}
+@media(prefers-reduced-motion:reduce){
+  #tab-chat .chat-inbox-row,#tab-social .social-user-row{transition:none!important}
+}
