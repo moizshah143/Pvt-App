@@ -58,7 +58,14 @@
     rows.letters.forEach((letters, index) => {
       const row = panel.querySelector('[data-kb-row="' + (index + 1) + '"]');
       const values = symbolMode ? rows.symbols[index] : letters;
-      row.replaceChildren(...[...values].map(ch => makeKey(shifted && !symbolMode ? ch.toUpperCase() : ch, shifted && !symbolMode ? ch.toUpperCase() : ch)));
+      const keys=[...values].map(ch => makeKey(shifted && !symbolMode ? ch.toUpperCase() : ch, shifted && !symbolMode ? ch.toUpperCase() : ch));
+      if(index===2){
+        const shift=makeKey('⇧','shift','pvt-kb-special');
+        const backspace=makeKey('⌫','backspace','pvt-kb-special');
+        shift.setAttribute('aria-label','Shift');backspace.setAttribute('aria-label','Backspace');
+        keys.unshift(shift);keys.push(backspace);
+      }
+      row.replaceChildren(...keys);
     });
     panel.querySelector('[data-kb-action="symbols"]').textContent = symbolMode ? 'ABC' : '?123';
     panel.querySelector('[data-kb-row="numbers"]').hidden = symbolMode;
