@@ -1544,8 +1544,7 @@
     if(activeRoom)await fetchMessages();
   }
   const chatWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  async function insertChatMessageWithRetry(payload,id){let lastError;for(let attempt=0;attempt<3;attempt++){const result=await client.from('chat_messages').insert(payload).select('id,created_at').single();if(!result.error)return result.data;lastError=result.error;const existing=await client.from('chat_messages').select('id,created_at').eq('client_message_id',id).maybeSingle();if(existing.data&&existing.data.id)return existing.data;const status=Number(lastError.status||lastError.statusCode||0);const message=String(lastError.message||'').toLowerCase();const retry=!navigator.onLine||[408,425,429,500,502,503,504].includes(status)||/network|fetch|timeout|temporar|connection|gateway/.test(message);if(!retry||attempt===2)throw lastError;await chatWait(500*Math.pow(2,attempt));}throw lastError||new Error('Message send nahi hua.');}
-  async function sendText() {
+  async function insertChatMessageWithRetry(payload,id){let lastError;for(let attempt=0;attempt<3;attempt++){const result=await client.from('chat_messages').insert(payload).select('id,created_at').single();if(!result.error)return result.data;lastError=result.error;const existing=await client.from('chat_messages').select('id,created_at').eq('client_message_id',id).maybeSingle();if(existing.data&&existing.data.id)return existing.data;const status=Number(lastError.status||lastError.statusCode||0);const message=String(lastError.message||'').toLowerCase();const retry=!navigator.onLine||[408,425,429,500,502,503,504].includes(status)||/network|fetch|timeout|temporar|connection|gateway/.test(message);if(!retry||attempt===2)throw lastError;await chatWait(500*Math.pow(2,attempt));}throw lastError||new Error('Messa  async function sendText() {
     const input=$('chat-message-input');
     const body=input.value.trim();
     if(!body||!activeRoom||sending) return;
@@ -1591,4 +1590,1118 @@
       if(activeRoom?.id===roomId)input.focus({preventScroll:true});
     }
   }
-;
+d)input.focus();}
+  }
+  async function setMessageRetention(){
+    if(!activeRoom)return;
+    const current=activeRoom.messageRetentionSeconds||0;
+    const options='0 = Off, 60 = 1 minute, 3600 = 1 hour, 86400 = 1 day, 604800 = 7 days';
+    const raw=prompt('New messages kitni der baad chat se disappear hon?\n'+options,String(current));
+    if(raw===null)return;
+    const seconds=Number(raw);
+    if(![0,60,3600,86400,604800].includes(seconds)){notify('Valid option: 0, 60, 3600, 86400 ya 604800.',true);return;}
+    const {error}=await client.rpc('set_room_message_retention',{p_room_id:activeRoom.id,p_seconds:seconds});
+    if(error){notify(error.message||'Privacy setting save nahi hui.',true);return;}
+    activeRoom.messageRetentionSeconds=seconds;
+    const room=roomList.find(x=>x.id===activeRoom.id);if(room)room.messageRetentionSeconds=seconds;
+    const retentionButton=$('chat-retention-btn');
+    retentionButton?.classList.toggle('is-active',seconds>0);
+    if(retentionButton)retentionButton.title='Disappearing messages: '+(seconds===60?'1 minute':seconds===3600?'1 hour':seconds===86400?'1 day':seconds===604800?'7 days':'Off');
+    notify(seconds?'New messages '+(seconds===60?'1 minute':seconds===3600?'1 hour':seconds===86400?'1 day':'7 days')+' baad disappear hongay.':'Message expiry off kar di.');
+  }
+  async function openViewOnceMessage(id){
+    const msg=roomMessages.find(x=>x.id===id);
+    if(!msg||!msg.view_once||!msg.image_path||msg.sender_id===user.id)return;
+    const {data:claimed,error}=await client.rpc('claim_view_once_message',{p_message_id:id});
+    if(error){notify(error.message||'Photo unavailable hai.',true);return;}
+    if(!claimed){notify('Ye view-once photo pehle open ho chuki hai.',true);await fetchMessages();return;}
+    const remaining=msg.expires_at?Math.max(1,Math.min(45,Math.ceil((new Date(msg.expires_at).getTime()-Date.now())/1000))):45;
+    const {data,error:urlError}=await client.storage.from('chat-images').createSignedUrl(msg.image_path,remaining);
+    if(urlError||!data?.signedUrl){notify(urlError?.message||'Photo load nahi hui.',true);await fetchMessages();return;}
+    roomMessageViews.push({message_id:id,user_id:user.id,viewed_at:new Date().toISOString()});
+    const viewer=$('chat-image-viewer');const image=$('chat-image-viewer-img');
+    image.src=data.signedUrl;viewer.classList.remove('hidden');viewer.classList.add('is-view-once');
+    if(viewOnceCloseTimer)window.clearTimeout(viewOnceCloseTimer);
+    viewOnceCloseTimer=window.setTimeout(()=>{viewer.classList.add('hidden');viewer.classList.remove('is-view-once');image.removeAttribute('src');},45000);
+    await fetchMessages();
+  }
+  async function sendImage(file,caption,viewOnce=false) {
+    if(!activeRoom||!file||imageSending) return;
+    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein image sharing abhi available nahi; text messages hi encrypted hain.',true);return;}
+    if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){
+      notify('JPG, PNG, WEBP ya GIF image choose karo.',true);return;
+    }
+    if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);return;}
+    const roomId=activeRoom.id;
+    const threadId=activeThreadId;
+    const replyToId=replyingTo?.id||null;
+    const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
+    const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    imageSending=true;
+    setStatus('Image uploading…');
+    try{
+      const {error:uploadError}=await client.storage.from('chat-images').upload(path,file,{contentType:file.type,upsert:false});
+      if(uploadError) throw uploadError;
+      const {data:sentMessage,error}=await client.from('chat_messages').insert({room_id:roomId,sender_id:user.id,body:'',caption:caption||null,image_path:path,view_once:!!viewOnce,reply_to:replyToId,thread_id:threadId}).select('id').single();
+      if(error){await client.storage.from('chat-images').remove([path]);throw error;}
+      window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
+      if(activeRoom?.id===roomId){
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        $('chat-image-caption').value='';
+        $('chat-image-view-once').checked=false;viewOnceNextImage=false;
+        $('chat-image-preview-wrap').classList.add('hidden');
+        $('chat-image-input').value='';
+        await fetchMessages();
+      }
+      notify('Image send ho gayi.');
+    }catch(error){notify(error.message,true);}
+    finally{imageSending=false;if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
+  }
+  async function sendDocument(file) {
+    if(!activeRoom||!file||sending) return;
+    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein documents abhi available nahi.',true);return;}
+    const allowedTypes=[
+      'application/pdf','application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'text/plain','text/csv','application/zip'
+    ];
+    if(!allowedTypes.includes(file.type)){notify('PDF, Word, Excel, PowerPoint, TXT, CSV ya ZIP file choose karo.',true);return;}
+    if(file.size<1||file.size>10*1024*1024){notify('File 10 MB se chhoti honi chahiye.',true);return;}
+    const roomId=activeRoom.id;
+    const replyToId=replyingTo?.id||null;
+    const threadId=activeThreadId;
+    const room=activeRoom;
+    sending=true;
+    const input=$('chat-file-input'), sendButton=$('chat-send-btn');
+    if(sendButton) sendButton.disabled=true;
+    const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,10)||'file';
+    const path=roomId+'/'+user.id+'/'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'.'+ext;
+    setStatus('Document uploading…');
+    let messageId=null;
+    try{
+      const {error:uploadError}=await client.storage.from('chat-files').upload(path,file,{contentType:file.type,upsert:false});
+      if(uploadError) throw uploadError;
+      const {data:sentMessage,error:messageError}=await client.from('chat_messages')
+        .insert({room_id:roomId,sender_id:user.id,body:'📎 Shared a file',reply_to:replyToId,thread_id:threadId})
+        .select('id').single();
+      if(messageError){await client.storage.from('chat-files').remove([path]);throw messageError;}
+      messageId=sentMessage.id;
+      const {error:attachmentError}=await client.from('chat_message_attachments').insert({
+        message_id:messageId,room_id:roomId,user_id:user.id,file_path:path,
+        file_name:file.name,file_size:file.size,mime_type:file.type
+      });
+      if(attachmentError){
+        const {error:rollbackError}=await client.from('chat_messages').update({
+          deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,
+          audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,
+          encryption_sender_key_id:null,encryption_recipient_key_id:null
+        }).eq('id',messageId).eq('sender_id',user.id);
+        if(rollbackError)console.warn('Document message rollback:',rollbackError.message);
+        await client.storage.from('chat-files').remove([path]);
+        throw attachmentError;
+      }
+      window.pvtPush?.send('chat_message',{message_id:messageId});
+      if(activeRoom?.id===roomId){
+        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
+        if(input) input.value='';
+        await fetchMessages();
+      }
+      notify('Document send ho gaya.');
+    }catch(error){notify(error.message||'Document send nahi hua.',true);}
+    finally{sending=false;if(sendButton)sendButton.disabled=false;if(activeRoom?.id===roomId)setStatus('Messages are private to this room');}
+  }
+  async function toggleReaction(messageId,emoji) {
+    if(!user||!activeRoom||!messageId||!['❤️','😂','👍','😮','🎉'].includes(emoji)) return;
+    const existing=roomReactions.find(item=>item.message_id===messageId&&item.user_id===user.id&&item.emoji===emoji);
+    const result=existing
+      ? await client.from('chat_message_reactions').delete().eq('id',existing.id).eq('user_id',user.id)
+      : await client.from('chat_message_reactions').insert({message_id:messageId,room_id:activeRoom.id,user_id:user.id,emoji});
+    if(result.error){notify(result.error.message||'Reaction save nahi hui.',true);return;}
+    await fetchMessages();
+  }
+  async function forwardMessage(messageId) {
+    const sourceRoomId=activeRoom?.id;
+    const msg=roomMessages.find(item=>item.id===messageId);
+    if(!user||!sourceRoomId||!msg||msg.room_id!==sourceRoomId||msg.deleted_at||!msg.body||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===messageId))return;
+    if(msg.view_once||msg.expires_at||msg.encryption_version===1||msg.encrypted_payload){
+      notify('View-once, disappearing aur encrypted messages forward nahi kiye ja sakte.',true);
+      return;
+    }
+    const targets=roomList.filter(room=>room.id!==sourceRoomId);
+    if(!targets.length){notify('Forward karne ke liye pehle doosri chat ya group banao.',true);return;}
+    const choices=targets.map((room,index)=>`${index+1}. ${room.roomType==='group'?(room.groupName||'Group chat'):room.roomType==='direct'?'Friend chat':'Private room'}`).join('\n');
+    const answer=prompt('Message kis chat mein forward karna hai? Number enter karo:\n'+choices);
+    if(answer===null)return;
+    const index=Number.parseInt(answer,10)-1;
+    if(!Number.isInteger(index)||index<0||index>=targets.length){notify('Valid chat number select karo.',true);return;}
+    const target=targets[index];
+    if(activeRoom?.id!==sourceRoomId||!roomList.some(room=>room.id===target.id)){notify('Chat change ho gayi hai. Message dobara select karke forward karo.',true);return;}
+    const {data:latestSource,error:sourceError}=await client.from('chat_messages').select('id,room_id,body,image_path,audio_path,deleted_at,view_once,expires_at,encryption_version,encrypted_payload').eq('id',messageId).eq('room_id',sourceRoomId).maybeSingle();
+    if(sourceError||!latestSource||latestSource.deleted_at||!latestSource.body||latestSource.image_path||latestSource.audio_path||latestSource.view_once||latestSource.expires_at||latestSource.encryption_version===1||latestSource.encrypted_payload){notify('Ye message ab forward nahi kiya ja sakta.',true);return;}
+    if(activeRoom?.id!==sourceRoomId){notify('Chat change ho gayi hai. Dobara try karo.',true);return;}
+    const {data:forwarded,error}=await client.from('chat_messages').insert({room_id:target.id,sender_id:user.id,body:latestSource.body,forwarded_from_id:latestSource.id}).select('id').single();
+    if(error){notify(error.message||'Message forward nahi hua.',true);return;}
+    window.pvtPush?.send('chat_message',{message_id:forwarded.id});
+    notify('Message forward ho gaya.');
+  }
+  function renderSelectionToolbar(){
+    let bar=$('chat-selection-toolbar');
+    if(!bar&&messagesEl?.parentElement){bar=document.createElement('div');bar.id='chat-selection-toolbar';bar.className='chat-selection-toolbar hidden';messagesEl.parentElement.insertBefore(bar,messagesEl);}
+    if(!bar)return;
+    const count=selectedMessageIds.size;
+    bar.classList.toggle('hidden',count===0);
+    bar.innerHTML=count?'<strong>'+count+' selected</strong><button type="button" data-selection-clear>Cancel</button><button type="button" data-selection-delete><i class="fa-solid fa-trash"></i> Delete selected</button>':'';
+  }
+  async function bulkDeleteSelected(){
+    const ids=[...selectedMessageIds];
+    const owned=ids.map(id=>roomMessages.find(m=>m.id===id)).filter(m=>m&&m.sender_id===user.id&&!m.deleted_at);
+    if(!owned.length)return;
+    if(!confirm(owned.length+' selected message(s) ko delete karna hai?'))return;
+    let cleanupPending=false,deleteFailed=false;
+    for(const msg of owned){
+      const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',msg.id).eq('sender_id',user.id);
+      if(error){deleteFailed=true;notify('Kuch messages delete nahi huay: '+error.message,true);break;}
+      if(msg.image_path){const {error:mediaError}=await client.storage.from('chat-images').remove([msg.image_path]);if(mediaError){cleanupPending=true;console.warn('Bulk image cleanup pending:',mediaError.message);}}
+      if(msg.audio_path){const {error:mediaError}=await client.storage.from('chat-audio').remove([msg.audio_path]);if(mediaError){cleanupPending=true;console.warn('Bulk voice cleanup pending:',mediaError.message);}}
+      for(const file of roomAttachments.filter(x=>x.message_id===msg.id&&x.user_id===user.id)){
+        const {error:storageError}=await client.storage.from('chat-files').remove([file.file_path]);
+        if(storageError){
+          cleanupPending=true;
+          console.warn('Bulk document cleanup pending; metadata retained:',storageError.message);
+          continue;
+        }
+        const {error:rowError}=await client.from('chat_message_attachments').delete().eq('id',file.id).eq('user_id',user.id);
+        if(rowError){
+          cleanupPending=true;
+          console.warn('Bulk document metadata cleanup pending:',rowError.message);
+        }
+      }
+    }
+    selectedMessageIds.clear();renderSelectionToolbar();await fetchMessages();
+    notify(deleteFailed?'Kuch selected messages delete nahi huay.':cleanupPending?'Messages delete ho gaye, lekin kuch media cleanup pending hai.':'Selected messages delete ho gaye.',deleteFailed||cleanupPending);
+  }
+  async function openSavedMessages(){
+    if(!user){notify('Sign in karke saved messages dekhein.',true);return;}
+    $('chat-inbox-panel')?.classList.add('hidden');$('chat-conversation')?.classList.add('hidden');$('chat-saved-panel')?.classList.remove('hidden');
+    const list=$('chat-saved-list');if(!list)return;list.innerHTML='<p class="chat-empty-hint">Loading saved messages…</p>';
+    const {data:bookmarks,error}=await client.from('chat_message_bookmarks').select('id,message_id,room_id,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(200);
+    if(error){list.innerHTML='<p class="chat-empty-hint">Saved messages load nahi huay.</p>';notify(error.message,true);return;}
+    if(!bookmarks?.length){list.innerHTML='<div class="chat-saved-empty"><i class="fa-regular fa-bookmark"></i><strong>No saved messages yet</strong><span>Chat mein bookmark icon dabakar messages yahan save karein.</span></div>';return;}
+    const ids=[...new Set(bookmarks.map(x=>x.message_id))],roomIds=[...new Set(bookmarks.map(x=>x.room_id))];
+    const [{data:messages,error:me},{data:rooms,error:re}]=await Promise.all([client.from('chat_messages').select('id,room_id,sender_id,body,caption,created_at,image_path,audio_path,deleted_at').in('id',ids),client.from('chat_rooms').select('id,room_type,group_name').in('id',roomIds)]);
+    if(me||re){list.innerHTML='<p class="chat-empty-hint">Saved messages retrieve nahi huay.</p>';notify((me||re).message,true);return;}
+    const mm=new Map((messages||[]).map(x=>[x.id,x])),rm=new Map((rooms||[]).map(x=>[x.id,x]));
+    const rows=bookmarks.map(item=>{const msg=mm.get(item.message_id),room=rm.get(item.room_id);if(!msg||msg.deleted_at)return '';const label=room?.room_type==='group'?(room.group_name||'Group chat'):'Private chat';const body=msg.body||msg.caption||(msg.image_path?'Photo':msg.audio_path?'Voice message':'Attachment');return '<article class="chat-saved-item"><div class="chat-saved-item-copy"><strong>'+safe(label)+'</strong><span>'+safe(body.slice(0,180))+'</span><small>'+safe(formatTime(msg.created_at))+'</small></div><button type="button" data-saved-open="'+safe(item.room_id)+'" data-saved-message="'+safe(msg.id)+'">Open</button><button type="button" class="chat-saved-remove" data-saved-remove="'+safe(item.id)+'" aria-label="Remove saved message"><i class="fa-solid fa-bookmark"></i></button></article>';});
+    list.innerHTML=rows.filter(Boolean).join('')||'<div class="chat-saved-empty"><i class="fa-regular fa-bookmark"></i><strong>No available saved messages</strong><span>Deleted messages are no longer shown here.</span></div>';
+  }
+  function returnFromSaved(){ $('chat-saved-panel')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');$('chat-conversation')?.classList.add('hidden');renderRooms();}
+  async function removeSavedBookmark(id){const {error}=await client.from('chat_message_bookmarks').delete().eq('id',id).eq('user_id',user.id);if(error){notify(error.message,true);return;}await openSavedMessages();}
+  async function toggleBookmark(messageId) {
+    if(!user||!activeRoom||!messageId)return;
+    const existing=roomBookmarks.find(item=>item.message_id===messageId&&item.user_id===user.id);
+    const result=existing
+      ? await client.from('chat_message_bookmarks').delete().eq('id',existing.id).eq('user_id',user.id)
+      : await client.from('chat_message_bookmarks').insert({message_id:messageId,room_id:activeRoom.id,user_id:user.id});
+    if(result.error){notify(result.error.message||'Bookmark update nahi hua.',true);return;}
+    await fetchMessages();
+  }
+  async function togglePin(messageId) {
+    if(!user||!activeRoom||!messageId)return;
+    const existing=roomPins.find(item=>item.message_id===messageId);
+    const result=existing
+      ? await client.from('chat_room_pins').delete().eq('id',existing.id)
+      : await client.from('chat_room_pins').insert({message_id:messageId,room_id:activeRoom.id,pinned_by:user.id});
+    if(result.error){notify(result.error.message||'Pin update nahi hua.',true);return;}
+    await fetchMessages();
+    notify(existing?'Message unpin ho gaya.':'Message pin ho gaya.');
+  }
+  function jumpToPinned(messageId){
+    const target=messagesEl?.querySelector('[data-message="'+CSS.escape(messageId)+'"]');
+    target?.scrollIntoView({behavior:'smooth',block:'center'});
+    target?.classList.add('chat-message-highlight');
+    setTimeout(()=>target?.classList.remove('chat-message-highlight'),1300);
+  }
+  function linkPreviewMarkup(body){
+    const match=String(body||'').match(/https?:\/\/[^\s<>"']+/i);
+    if(!match)return '';
+    let url;try{url=new URL(match[0]);if(!['http:','https:'].includes(url.protocol))return '';}catch{return '';}
+    const host=url.hostname.replace(/^www\./,'');
+    return '<a class="chat-link-preview" href="'+safe(url.href)+'" target="_blank" rel="noopener noreferrer nofollow"><span class="chat-link-preview-icon"><i class="fa-solid fa-arrow-up-right-from-square"></i></span><span class="chat-link-preview-copy"><strong>'+safe(host)+'</strong><small>'+safe(url.pathname==='/'?'Open shared link':url.pathname.slice(0,90))+'</small></span><i class="fa-solid fa-chevron-right"></i></a>';
+  }
+  async function setMessageReminder(id){
+    if(!activeRoom||!user)return;
+    const raw=prompt('Reminder date/time: YYYY-MM-DDTHH:mm (e.g. 2027-01-01T18:30)');
+    if(!raw)return;
+    const due=new Date(raw);
+    if(!Number.isFinite(due.getTime())||due.getTime()<Date.now()+60000){notify('Reminder at least 1 minute in the future hona chahiye.',true);return;}
+    const note=(prompt('Reminder note (optional)','')||'').trim().slice(0,240);
+    const {error}=await client.from('chat_message_reminders').insert({user_id:user.id,room_id:activeRoom.id,message_id:id,remind_at:due.toISOString(),note});
+    if(error){notify(error.message||'Reminder save nahi hua.',true);return;}
+    notify('Message reminder save ho gaya.');
+  }
+  async function scheduleCurrentMessage(){
+    const input=$('chat-message-input'),body=input?.value.trim();
+    if(!activeRoom||!body){notify('Schedule karne se pehle message likhein.',true);return;}
+    if(activeRoom.e2eeEnabled){notify('Encrypted chat mein scheduled messages abhi available nahi.',true);return;}
+    const offset=new Date().getTimezoneOffset()*60000;
+    const localDefault=new Date(Date.now()+3600000-offset).toISOString().slice(0,16);
+    const raw=prompt('Message kis date/time par send karna hai? (local time: YYYY-MM-DDTHH:mm)',localDefault);
+    if(raw===null)return;
+    const due=new Date(raw);
+    if(!Number.isFinite(due.getTime())||due.getTime()<Date.now()+60000||due.getTime()>Date.now()+30*86400000){
+      notify('Schedule time 1 minute se 30 days ke darmiyan honi chahiye.',true);return;
+    }
+    const {error}=await client.from('chat_scheduled_messages').insert({
+      room_id:activeRoom.id,sender_id:user.id,body,reply_to:replyingTo?.id||null,thread_id:activeThreadId,scheduled_for:due.toISOString()
+    });
+    if(error){notify(error.message||'Message schedule nahi hua.',true);return;}
+    input.value='';input.style.height='auto';await clearDraft(activeRoom.id);
+    replyingTo=null;renderReplyComposer();await renderScheduledMessages();
+    notify('Message schedule ho gaya. App khuli hogi to scheduled time par send hoga.');
+  }
+  async function renderScheduledMessages(){
+    const target=$('chat-scheduled-list');if(!target||!user||!activeRoom)return;
+    const {data,error}=await client.from('chat_scheduled_messages').select('id,body,scheduled_for').eq('room_id',activeRoom.id).eq('sender_id',user.id).is('sent_at',null).is('cancelled_at',null).order('scheduled_for',{ascending:true}).limit(10);
+    if(error){target.innerHTML='';return;}
+    target.innerHTML=(data||[]).length?'<div class="chat-scheduled-heading">Scheduled messages</div>'+(data||[]).map(item=>'<div class="chat-scheduled-row"><span><strong>'+safe(item.body.slice(0,100))+'</strong><small>'+safe(new Date(item.scheduled_for).toLocaleString())+'</small></span><button type="button" data-scheduled-cancel="'+safe(item.id)+'" aria-label="Cancel scheduled message">Cancel</button></div>').join(''):'';
+  }
+  async function cancelScheduledMessage(id){
+    const {error}=await client.from('chat_scheduled_messages').update({cancelled_at:new Date().toISOString()}).eq('id',id).eq('sender_id',user.id).is('sent_at',null).is('cancelled_at',null);
+    if(error){notify(error.message||'Scheduled message cancel nahi hua.',true);return;}
+    await renderScheduledMessages();notify('Scheduled message cancel ho gaya.');
+  }
+  let scheduledMessageCheckBusy=false;
+  async function processScheduledMessages(){
+    if(!user||!client||!navigator.onLine||scheduledMessageCheckBusy)return;
+    scheduledMessageCheckBusy=true;
+    try{
+      const now=new Date().toISOString();
+      const {data:due,error}=await client.from('chat_scheduled_messages').select('id,room_id,sender_id,body,reply_to,thread_id').eq('sender_id',user.id).is('sent_at',null).is('cancelled_at',null).lte('scheduled_for',now).order('scheduled_for',{ascending:true}).limit(10);
+      if(error)throw error;
+      let changed=false;
+      for(const item of due||[]){
+        const {data:member,error:memberError}=await client.from('room_members').select('room_id').eq('room_id',item.room_id).eq('user_id',user.id).maybeSingle();
+        if(memberError)continue;
+        if(!member){await client.from('chat_scheduled_messages').update({cancelled_at:new Date().toISOString()}).eq('id',item.id).is('sent_at',null);continue;}
+        const {data:roomEncryption,error:encryptionError}=await client.from('chat_room_encryption').select('enabled').eq('room_id',item.room_id).maybeSingle();
+        if(encryptionError)continue;
+        if(roomEncryption?.enabled){
+          await client.from('chat_scheduled_messages').update({cancelled_at:new Date().toISOString()}).eq('id',item.id).is('sent_at',null).is('cancelled_at',null);
+          notify('A scheduled message was cancelled because this chat now uses encryption.',true);
+          continue;
+        }
+        let messageId=null;
+        const {data:sent,error:sendError}=await client.from('chat_messages').insert({
+          room_id:item.room_id,sender_id:user.id,body:item.body,reply_to:item.reply_to,thread_id:item.thread_id,client_message_id:item.id
+        }).select('id').single();
+        if(sendError){
+          const existing=await client.from('chat_messages').select('id').eq('client_message_id',item.id).maybeSingle();
+          if(existing.error||!existing.data)continue;
+          messageId=existing.data.id;
+        }else messageId=sent.id;
+        const {data:marked,error:markError}=await client.from('chat_scheduled_messages').update({sent_at:new Date().toISOString(),sent_message_id:messageId}).eq('id',item.id).is('sent_at',null).is('cancelled_at',null).select('id').maybeSingle();
+        if(markError||!marked)continue;
+        window.pvtPush?.send('chat_message',{message_id:messageId});
+        changed=true;
+      }
+      if(changed){if(activeRoom)await fetchMessages();await loadRooms();}
+      if(activeRoom)await renderScheduledMessages();
+    }catch(error){console.warn('Scheduled messages:',error.message||error);}
+    finally{scheduledMessageCheckBusy=false;}
+  }
+  let reminderCheckBusy = false;
+  let backgroundCheckTimer = null;
+  function runBackgroundChecks() {
+    if (document.hidden || !navigator.onLine || !user) return;
+    void checkMessageReminders();
+    void processScheduledMessages();
+  }
+  async function checkMessageReminders(){
+    if(!user||!client||reminderCheckBusy||document.hidden||!navigator.onLine)return;
+    reminderCheckBusy=true;
+    try {
+      const {data,error}=await client.from('chat_message_reminders').select('id,note').is('notified_at',null).lte('remind_at',new Date().toISOString()).limit(10);
+      if(error){console.warn('Reminder check:',error.message);return;}
+      for(const item of data||[]){
+        const {data:updated,error:updateError}=await client.from('chat_message_reminders').update({notified_at:new Date().toISOString()}).eq('id',item.id).is('notified_at',null).select('id').maybeSingle();
+        if(updateError||!updated)continue;
+        notify('Message reminder'+(item.note?': '+item.note:'')+' — open Pvt App to view it.');
+        if('Notification' in window&&Notification.permission==='granted'){try{new Notification('Pvt App reminder',{body:item.note||'You have a message reminder.'});}catch{}}
+      }
+    } finally {
+      reminderCheckBusy=false;
+    }
+  }
+  async function editMessage(id) {
+    const msg=roomMessages.find(m=>m.id===id);
+    if(!msg||msg.sender_id!==user.id||msg.image_path||msg.audio_path||roomAttachments.some(item=>item.message_id===id)||msg.deleted_at) return;
+    if(Date.now()-new Date(msg.created_at).getTime()>15*60*1000){notify('Message edit karne ki 15-minute limit khatam ho gayi.',true);return;}
+    const next=prompt('Edit your message (15 minutes ke andar)',msg.body||'');
+    if(next===null) return;
+    const body=next.trim();
+    if(!body||body.length>4000){notify('Message 1 se 4000 characters ka hona chahiye.',true);return;}
+    const {error}=await client.from('chat_messages').update({body,edited_at:new Date().toISOString()}).eq('id',id).eq('sender_id',user.id).is('deleted_at',null);
+    if(error) notify(error.message,true); else {await fetchMessages();notify('Message edit ho gaya.');}
+  }
+  async function copyMessage(id) {
+    const msg=roomMessages.find(m=>m.id===id);
+    const text=msg?.displayBody||msg?.body||'';
+    if(!msg||msg.deleted_at||!text)return;
+    try{await navigator.clipboard.writeText(text);notify('Message copied.');}
+    catch{notify('Copy permission available nahi hai.',true);}
+  }
+  function renderReplyComposer(){
+    const bar=$('chat-reply-preview'); if(!bar) return;
+    if(!replyingTo){bar.classList.add('hidden');bar.innerHTML='';return;}
+    const msg=roomMessages.find(item=>item.id===replyingTo.id);
+    bar.innerHTML='<div><strong>Replying to</strong><span>'+safe((msg?.displayBody||msg?.body||msg?.caption||'Image').slice(0,100))+'</span></div><button type="button" id="chat-cancel-reply" aria-label="Cancel reply"><i class="fa-solid fa-xmark"></i></button>';
+    bar.classList.remove('hidden');
+    $('chat-cancel-reply')?.addEventListener('click',()=>{replyingTo=null;renderReplyComposer();});
+  }
+  function startReply(id){
+    const msg=roomMessages.find(item=>item.id===id); if(!msg||msg.deleted_at)return;
+    replyingTo={id:msg.id}; renderReplyComposer(); $('chat-message-input')?.focus();
+  }
+  async function clearMyHistory(){
+    if(!activeRoom||!confirm('Sirf aapki screen se purani chat hide hogi. Doosre member ki chat safe rahegi. Continue?')) return;
+    const {error}=await client.rpc('clear_private_chat_history',{p_room_id:activeRoom.id});
+    if(error){notify(error.message,true);return;}
+    const {data:membership,error:readError}=await client.from('room_members').select('hidden_before').eq('room_id',activeRoom.id).eq('user_id',user.id).single();
+    if(readError){notify(readError.message,true);return;}
+    activeRoom.hiddenBefore=membership.hidden_before;
+    const room=roomList.find(item=>item.id===activeRoom.id); if(room) room.hiddenBefore=membership.hidden_before;
+    replyingTo=null;renderReplyComposer();await fetchMessages();notify('Aapki chat history clear ho gayi.');
+  }
+  async function moderateGroupMessage(id){
+    if(!activeRoom||activeRoom.roomType!=='group'||!activeRoom.canModerateMessages)return;
+    const reason=(prompt('Reason for removing this group message (minimum 3 characters):')||'').trim();
+    if(reason.length<3){notify('Moderation reason zaroori hai.',true);return;}
+    if(!confirm('Is member ka message group se remove karna hai?'))return;
+    const {error}=await client.rpc('moderate_group_message',{p_message_id:id,p_reason:reason});
+    if(error){notify(error.message||'Message moderate nahi hua.',true);return;}
+    await fetchMessages();await loadGroupAdminPanel();notify('Group message remove ho gaya.');
+  }
+  async function deleteMessage(id, undoSend=false) {
+    const msg=roomMessages.find(m=>m.id===id);
+    if(!msg||msg.sender_id!==user.id)return;
+    if(undoSend){
+      if(Date.now()-new Date(msg.created_at).getTime()>10*1000){notify('Undo Send ki 10-second limit khatam ho gayi.',true);return;}
+    }else if(!confirm('Is message ko delete karna hai?')) return;
+    const oldImage=msg.image_path;
+    const oldAudio=msg.audio_path;
+    const oldAttachments=roomAttachments.filter(item=>item.message_id===id&&item.user_id===user.id);
+    const {error}=await client.from('chat_messages').update({deleted_at:new Date().toISOString(),body:'Message deleted',caption:null,image_path:null,audio_path:null,audio_duration_ms:null,encrypted_payload:null,encryption_version:0,encryption_sender_key_id:null,encryption_recipient_key_id:null}).eq('id',id).eq('sender_id',user.id);
+    if(error) notify(error.message,true); else {
+      let attachmentCleanupPending=false;
+      if(oldImage) { const {error:storageError}=await client.storage.from('chat-images').remove([oldImage]); if(storageError){attachmentCleanupPending=true;console.warn('Image cleanup pending:',storageError.message);} }
+      if(oldAudio) { const {error:storageError}=await client.storage.from('chat-audio').remove([oldAudio]); if(storageError){attachmentCleanupPending=true;console.warn('Voice cleanup pending:',storageError.message);} }
+      for(const attachment of oldAttachments){
+        const {error:storageError}=await client.storage.from('chat-files').remove([attachment.file_path]);
+        if(storageError){
+          attachmentCleanupPending=true;
+          console.warn('Document cleanup pending; metadata retained:',storageError.message);
+          continue;
+        }
+        const {error:rowError}=await client.from('chat_message_attachments').delete().eq('id',attachment.id).eq('user_id',user.id);
+        if(rowError){
+          attachmentCleanupPending=true;
+          console.warn('Document metadata cleanup pending:',rowError.message);
+        }
+      }
+      await fetchMessages();
+      if(attachmentCleanupPending)notify('Message delete ho gaya, lekin kuch media cleanup pending hai. Safe metadata retain ki gayi hai.',true);
+    }
+  }
+  async function updateTyping() {
+    if(!messageChannel||!activeRoom) return;
+    if(privacySettings?.typing_indicators_enabled===false){await messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user.id,stopped:true}});return;}
+    await messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user.id}});
+    clearTimeout(typingTimer);
+    typingTimer=setTimeout(()=>messageChannel?.send({type:'broadcast',event:'typing',payload:{user_id:user.id,stopped:true}}),1400);
+  }
+  async function handleAuth(event) {
+    event.preventDefault();
+    if(!client){notify('Chat service load nahi hui. Internet check karo.',true);return;}
+    const form=event.currentTarget;
+    const email=form.email.value.trim();
+    const password=form.password.value;
+    const mode=form.dataset.mode;
+    const button=form.querySelector('button[type=submit]');
+    button.disabled=true;
+    try{
+      if(mode==='signup'){
+        const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+        if(error) throw error;
+        if(!data.session){notify('Account request ho gayi. Email confirmation check karo.');}
+        else notify('Account ban gaya.');
+      }else{
+        const {error}=await client.auth.signInWithPassword({email,password});
+        if(error) throw error;
+      }
+      form.reset();
+    }catch(error){notify(error.message,true);}
+    finally{button.disabled=false;}
+  }
+
+  async function loadNotificationSettings(){
+    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'Asia/Karachi';
+    let result=await client.from('chat_notification_settings').select('*').eq('user_id',user.id).maybeSingle();
+    if(result.error)throw result.error;
+    let settings=result.data;
+    if(!settings){
+      const created=await client.from('chat_notification_settings').insert({user_id:user.id,timezone}).select('*').single();
+      if(created.error)throw created.error;
+      settings=created.data;
+    }
+    notificationSettings=settings;
+    const vipResult=await client.from('chat_vip_contacts').select('vip_user_id,created_at').eq('user_id',user.id).order('created_at',{ascending:true});
+    if(vipResult.error)throw vipResult.error;
+    vipContacts=vipResult.data||[];
+    const ids=vipContacts.map(item=>item.vip_user_id);
+    if(ids.length){
+      const p=await client.from('profiles').select('user_id,display_name,username').in('user_id',ids);
+      if(p.error)throw p.error;
+      vipProfiles=p.data||[];
+    }else vipProfiles=[];
+    const friends=await getFriendProfiles();
+    const select=$('chat-vip-select');
+    if(select)select.innerHTML='<option value="">Choose a friend…</option>'+friends.filter(p=>!ids.includes(p.user_id)).map(p=>'<option value="'+safe(p.user_id)+'">'+safe(p.display_name||p.username||'Friend')+' (@'+safe(p.username||'')+')</option>').join('');
+    $('chat-quiet-enabled').checked=!!settings.quiet_hours_enabled;
+    $('chat-quiet-start').value=String(settings.quiet_start||'22:00').slice(0,5);
+    $('chat-quiet-end').value=String(settings.quiet_end||'08:00').slice(0,5);
+    const timezoneSelect=$('chat-notify-timezone');
+    const selectedTimezone=settings.timezone||timezone;
+    if(timezoneSelect&&!Array.from(timezoneSelect.options).some(option=>option.value===selectedTimezone)){const option=document.createElement('option');option.value=selectedTimezone;option.textContent=selectedTimezone;timezoneSelect.append(option);}
+    if(timezoneSelect)timezoneSelect.value=selectedTimezone;
+    $('chat-notify-direct').checked=settings.notify_direct_messages!==false;
+    $('chat-notify-group').checked=settings.notify_group_messages!==false;
+    $('chat-notify-friend').checked=settings.notify_friend_requests!==false;
+    $('chat-vip-bypass').checked=settings.vip_bypass_quiet!==false;
+    renderVipContacts();
+  }
+  function renderVipContacts(){
+    const list=$('chat-vip-list');if(!list)return;
+    list.innerHTML=vipContacts.length?vipContacts.map(item=>{
+      const p=vipProfiles.find(x=>x.user_id===item.vip_user_id)||{};
+      return '<div class="chat-vip-row"><span><strong>'+safe(p.display_name||p.username||'Friend')+'</strong><small>@'+safe(p.username||'friend')+'</small></span><button type="button" data-vip-remove="'+safe(item.vip_user_id)+'" aria-label="Remove VIP contact"><i class="fa-solid fa-xmark"></i></button></div>';
+    }).join(''):'<p class="chat-empty-hint">No VIP contacts selected yet.</p>';
+  }
+
+  async function exportAccountData({download=true}={}){
+    if(!user?.id)throw new Error('Sign in to export your data.');
+    const uid=user.id;
+    const fetchAll=async build=>{
+      const all=[];let from=0;const pageSize=500;
+      while(true){const {data,error}=await build().range(from,from+pageSize-1);if(error)throw error;const rows=data||[];all.push(...rows);if(rows.length<pageSize)break;from+=pageSize;}
+      return all;
+    };
+    const own=async(table,column='user_id',order='id')=>fetchAll(()=>client.from(table).select('*').eq(column,uid).order(order,{ascending:true}));
+    const [profile,roomMemberships,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupVotes,reminders,createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests,pushSubscriptions,scheduledMessages]=await Promise.all([
+      client.from('profiles').select('*').eq('user_id',uid).maybeSingle().then(r=>{if(r.error)throw r.error;return r.data;}),
+      own('room_members','user_id','room_id'),fetchAll(()=>client.from('friend_requests').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid)),
+      fetchAll(()=>client.from('friendships').select('*').or('user_low.eq.'+uid+',user_high.eq.'+uid)),
+      own('chat_message_reactions'),own('chat_message_attachments'),own('chat_message_bookmarks'),own('chat_room_pins','pinned_by','id'),own('chat_drafts','user_id','room_id'),
+      own('chat_group_item_votes'),own('chat_message_reminders'),own('chat_group_invite_links','created_by'),own('chat_group_join_requests'),
+      own('user_privacy_settings','user_id','user_id'),own('user_last_seen','user_id','user_id'),own('chat_notification_settings','user_id','user_id'),own('chat_vip_contacts','user_id','vip_user_id'),own('chat_muted_rooms','user_id','room_id'),own('account_deletion_requests','user_id','user_id'),fetchAll(()=>client.from('push_subscriptions').select('id,created_at').eq('user_id',uid).order('id',{ascending:true})),own('chat_scheduled_messages','sender_id','scheduled_for')
+    ]);
+    const roomIds=[...new Set(roomMemberships.map(x=>x.room_id))];
+    const [rooms,messages,groupItems]=roomIds.length?await Promise.all([
+      fetchAll(()=>client.from('chat_rooms').select('*').in('id',roomIds)),
+      fetchAll(()=>client.from('chat_messages').select('*').in('room_id',roomIds).order('created_at',{ascending:true})),
+      fetchAll(()=>client.from('chat_group_items').select('*').in('room_id',roomIds))
+    ]):[[],[],[]];
+    const exportData={
+      exportVersion:1,exportedAt:new Date().toISOString(),
+      account:{id:uid,email:user.email||null,createdAt:user.created_at||null,metadata:user.user_metadata||{}},
+      profile,rooms,roomMemberships,messages,friendRequests,friendships,reactions,attachments,bookmarks,pins,drafts,groupItems,groupVotes,reminders,
+      createdInvites,joinRequests,privacy,lastSeen,notificationSettings,vipContacts,mutedRooms,deletionRequests,pushSubscriptions,scheduledMessages,
+      mediaManifest:{images:messages.filter(x=>x.image_path).map(x=>x.image_path),audio:messages.filter(x=>x.audio_path).map(x=>x.audio_path),documents:attachments.map(x=>({path:x.file_path,name:x.file_name,mimeType:x.mime_type,size:x.file_size}))}
+    };
+    if(download){
+      const blob=new Blob([JSON.stringify(exportData,null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pvt-app-data-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      notify('Your data export has been prepared.');
+    }
+    return exportData;
+  }
+  function bytesToBase64(bytes){
+    let binary='';const chunk=0x8000;
+    for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+    return btoa(binary);
+  }
+  function base64ToBytes(value){
+    const binary=atob(value);const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return bytes;
+  }
+  async function deriveBackupKey(passphrase,salt){
+    const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
+  async function buildEncryptedBackup(passphrase){
+    if(!user?.id)throw new Error('Sign in before creating a backup.');
+    if(passphrase.length<12)throw new Error('Backup password kam az kam 12 characters ka hona chahiye.');
+    const data=await exportAccountData({download:false});
+    const eligibleMessages=data.messages.filter(m=>!m.view_once&&!m.deleted_at&&(!m.expires_at||Date.parse(m.expires_at)>Date.now()));
+    const eligibleIds=new Set(eligibleMessages.filter(m=>m.sender_id===user.id).map(m=>m.id));
+    data.messages=eligibleMessages;
+    data.attachments=data.attachments.filter(file=>eligibleIds.has(file.message_id));
+    const paths=new Map();
+    eligibleMessages.filter(message=>message.sender_id===user.id).forEach(message=>{
+      if(message.image_path)paths.set('chat-images:'+message.image_path,{bucket:'chat-images',path:message.image_path});
+      if(message.audio_path)paths.set('chat-audio:'+message.audio_path,{bucket:'chat-audio',path:message.audio_path});
+    });
+    data.attachments.forEach(file=>{if(file.file_path)paths.set('chat-files:'+file.file_path,{bucket:'chat-files',path:file.file_path});});
+    const mediaFiles=[];let totalBytes=0;
+    for(const item of paths.values()){
+      const {data:blob,error}=await client.storage.from(item.bucket).download(item.path);
+      if(error)throw new Error('Media backup failed for '+item.path+': '+error.message);
+      const bytes=new Uint8Array(await blob.arrayBuffer());totalBytes+=bytes.byteLength;
+      if(totalBytes>100*1024*1024)throw new Error('Backup 100 MB se zyada hai. Is batch mein media kam karke dobara backup banayein.');
+      mediaFiles.push({bucket:item.bucket,path:item.path,mimeType:blob.type||'application/octet-stream',size:bytes.byteLength,data:bytesToBase64(bytes)});
+    }
+    const payload={format:'PVTAPP_BACKUP',version:1,createdAt:new Date().toISOString(),accountId:user.id,data,mediaFiles};
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const key=await deriveBackupKey(passphrase,salt);
+    const plain=new TextEncoder().encode(JSON.stringify(payload));
+    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain);
+    const envelope={format:'PVTAPP_ENCRYPTED_BACKUP',version:1,kdf:'PBKDF2-SHA-256',iterations:310000,cipher:'AES-256-GCM',salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(new Uint8Array(encrypted))};
+    const blob=new Blob([JSON.stringify(envelope)],{type:'application/vnd.pvtapp.backup+json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pvt-app-backup-'+new Date().toISOString().slice(0,10)+'.pvtbackup';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+    const {error:historyError}=await client.from('account_backup_logs').insert({user_id:user.id,file_size_bytes:blob.size,media_count:mediaFiles.length,message_count:data.messages.length,format_version:1});
+    if(historyError)console.warn('Backup created but history could not be saved:',historyError.message);
+    await loadBackupHistory();
+    notify('Encrypted backup download ho gaya. Password ko safe jagah par rakhein; app ise recover nahi kar sakti.');
+    return {size:blob.size,mediaCount:mediaFiles.length,messageCount:data.messages.length};
+  }
+  async function restoreEncryptedBackup(file,passphrase){
+    if(!user?.id)throw new Error('Sign in before restoring a backup.');
+    if(!file||file.size>150*1024*1024)throw new Error('Backup file missing hai ya 150 MB limit se badi hai.');
+    const envelope=JSON.parse(await file.text());
+    if(envelope.format!=='PVTAPP_ENCRYPTED_BACKUP'||envelope.version!==1||envelope.kdf!=='PBKDF2-SHA-256'||envelope.cipher!=='AES-256-GCM')throw new Error('Unsupported ya invalid Pvt App backup file.');
+    const key=await deriveBackupKey(passphrase,base64ToBytes(envelope.salt));
+    let payload;
+    try{const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:base64ToBytes(envelope.iv)},key,base64ToBytes(envelope.ciphertext));payload=JSON.parse(new TextDecoder().decode(plain));}
+    catch(_){throw new Error('Backup password ghalat hai ya file corrupt/modified hai.');}
+    if(payload.format!=='PVTAPP_BACKUP'||payload.version!==1||payload.accountId!==user.id||payload.data?.account?.id!==user.id)throw new Error('Yeh backup current signed-in account ka nahi hai.');
+    const roomIds=(payload.data.roomMemberships||[]).filter(x=>x.user_id===user.id).map(x=>x.room_id);
+    const {data:members,error:memberError}=await client.from('room_members').select('room_id').eq('user_id',user.id).in('room_id',roomIds.length?roomIds:['00000000-0000-0000-0000-000000000000']);
+    if(memberError)throw memberError;
+    const accessible=new Set((members||[]).map(x=>x.room_id));
+    let restoredMedia=0,restoredMessages=0,restoredDrafts=0,restoredBookmarks=0;
+    for(const media of (payload.mediaFiles||[])){
+      if(!['chat-images','chat-audio','chat-files'].includes(media.bucket)||typeof media.path!=='string'||media.path.length>500)continue;
+      const bytes=base64ToBytes(media.data||'');
+      if(bytes.byteLength!==media.size||bytes.byteLength>10*1024*1024)continue;
+      const existing=await client.storage.from(media.bucket).download(media.path);
+      if(existing.data)continue;
+      const {error}=await client.storage.from(media.bucket).upload(media.path,new Blob([bytes],{type:media.mimeType||'application/octet-stream'}),{upsert:false,contentType:media.mimeType||'application/octet-stream'});
+      if(!error)restoredMedia++;
+      else if(!/already exists|duplicate/i.test(error.message||''))throw new Error('Media restore failed: '+error.message);
+    }
+    const sourceMessages=(payload.data.messages||[]).filter(m=>m.sender_id===user.id&&accessible.has(m.room_id));
+    for(const m of sourceMessages){
+      if(!m.id)continue;
+      const {data:existingById,error:idError}=await client.from('chat_messages').select('id').eq('id',m.id).maybeSingle();
+      if(idError)throw idError;
+      if(existingById)continue;
+      const {data:existingByClientId,error:clientIdError}=await client.from('chat_messages').select('id').eq('client_message_id',m.id).maybeSingle();
+      if(clientIdError)throw clientIdError;
+      if(existingByClientId)continue;
+      const reply= m.reply_to ? await client.from('chat_messages').select('id').eq('id',m.reply_to).maybeSingle() : {data:null,error:null};
+      if(reply.error)throw reply.error;
+      const thread=m.thread_id?await client.from('chat_group_items').select('id').eq('id',m.thread_id).eq('room_id',m.room_id).maybeSingle():{data:null,error:null};
+      if(thread.error)throw thread.error;
+      const record={room_id:m.room_id,sender_id:user.id,body:m.body||'',caption:m.caption||null,image_path:m.image_path||null,audio_path:m.audio_path||null,audio_duration_ms:m.audio_duration_ms||null,encrypted_payload:m.encrypted_payload||null,encryption_version:m.encryption_version||0,encryption_sender_key_id:m.encryption_sender_key_id||null,encryption_recipient_key_id:m.encryption_recipient_key_id||null,created_at:m.created_at,edited_at:m.edited_at||null,deleted_at:m.deleted_at||null,reply_to:reply.data?.id||null,thread_id:thread.data?.id||null,expires_at:m.expires_at||null,view_once:!!m.view_once,client_message_id:m.id};
+      const {error}=await client.from('chat_messages').insert(record);
+      if(error)throw error;
+      restoredMessages++;
+    }
+    const roomSet=accessible;
+    const currentMessages=await client.from('chat_messages').select('id,client_message_id,room_id').eq('sender_id',user.id).not('client_message_id','is',null);
+    if(currentMessages.error)throw currentMessages.error;
+    const idMap=new Map((currentMessages.data||[]).map(x=>[x.client_message_id,x]));
+    for(const attachment of (payload.data.attachments||[]).filter(x=>x.user_id===user.id&&roomSet.has(x.room_id))){
+      const restored=idMap.get(attachment.message_id);
+      if(!restored)continue;
+      const {data:exists,error:lookupError}=await client.from('chat_message_attachments').select('id').eq('message_id',restored.id).eq('file_path',attachment.file_path).maybeSingle();
+      if(lookupError)throw lookupError;
+      if(exists)continue;
+      const {error}=await client.from('chat_message_attachments').insert({message_id:restored.id,room_id:restored.room_id,user_id:user.id,file_path:attachment.file_path,file_name:attachment.file_name,file_size:attachment.file_size,mime_type:attachment.mime_type,created_at:attachment.created_at});
+      if(error)throw error;
+    }
+    for(const draft of (payload.data.drafts||[]).filter(x=>x.user_id===user.id&&roomSet.has(x.room_id))){
+      const {error}=await client.from('chat_drafts').upsert({room_id:draft.room_id,user_id:user.id,body:draft.body||'',updated_at:draft.updated_at||new Date().toISOString()},{onConflict:'room_id,user_id'});
+      if(error)throw error;restoredDrafts++;
+    }
+    for(const bookmark of (payload.data.bookmarks||[]).filter(x=>x.user_id===user.id&&roomSet.has(x.room_id))){
+      const restored=idMap.get(bookmark.message_id);
+      if(!restored)continue;
+      const {error}=await client.from('chat_message_bookmarks').upsert({user_id:user.id,room_id:restored.room_id,message_id:restored.id,created_at:bookmark.created_at},{onConflict:'user_id,message_id',ignoreDuplicates:true});
+      if(error)throw error;restoredBookmarks++;
+    }
+    for(const item of (payload.data.scheduledMessages||[]).filter(x=>x.sender_id===user.id&&roomSet.has(x.room_id)&&Date.parse(x.scheduled_for)>Date.now()&&!x.sent_at&&!x.cancelled_at)){
+      const {data:exists,error:lookupError}=await client.from('chat_scheduled_messages').select('id').eq('id',item.id).maybeSingle();
+      if(lookupError)throw lookupError;
+      if(exists)continue;
+      const {error}=await client.from('chat_scheduled_messages').insert({id:item.id,room_id:item.room_id,sender_id:user.id,body:item.body,scheduled_for:item.scheduled_for});
+      if(error)throw error;
+    }
+    for(const settings of (payload.data.privacy||[]).filter(x=>x.user_id===user.id)){
+      const {user_id,...safeSettings}=settings;const {error}=await client.from('user_privacy_settings').upsert({user_id:user.id,...safeSettings},{onConflict:'user_id'});if(error)throw error;
+    }
+    for(const settings of (payload.data.notificationSettings||[]).filter(x=>x.user_id===user.id)){
+      const {user_id,...safeSettings}=settings;const {error}=await client.from('chat_notification_settings').upsert({user_id:user.id,...safeSettings},{onConflict:'user_id'});if(error)throw error;
+    }
+    notify('Restore complete: '+restoredMessages+' messages, '+restoredMedia+' media files, '+restoredDrafts+' drafts, '+restoredBookmarks+' bookmarks. Existing records were kept.');
+    if(activeRoom)await fetchMessages();
+    await loadRooms();
+    return {restoredMessages,restoredMedia,restoredDrafts,restoredBookmarks};
+  }
+  async function loadDeletionRequest(){
+    const status=$('chat-delete-request-status'),cancel=$('chat-cancel-delete-request');
+    if(!status||!user?.id)return;
+    const {data,error}=await client.from('account_deletion_requests').select('status,requested_at').eq('user_id',user.id).maybeSingle();
+    if(error)throw error;
+    if(!data){status.textContent='No account deletion request is active.';cancel?.classList.add('hidden');return;}
+    status.textContent=data.status==='pending'?'Deletion request pending since '+new Date(data.requested_at).toLocaleString():data.status==='processing'?'Deletion request is being processed.':data.status==='completed'?'Deletion request completed.': 'Previous deletion request was cancelled.';
+    cancel?.classList.toggle('hidden',data.status!=='pending');
+  }
+  async function submitDeletionRequest(event){
+    event.preventDefault();const form=event.currentTarget,password=form.elements.password.value;
+    const confirmed=form.elements.confirm.checked;
+    if(!confirmed){notify('Please confirm the deletion request first.',true);return;}
+    const button=form.querySelector('button[type=submit]');button.disabled=true;
+    try{
+      const {data:authData,error:authError}=await client.auth.signInWithPassword({email:user.email,password});
+      if(authError)throw new Error('Password verification failed. Check your current password.');
+      if(authData.user?.id!==user.id)throw new Error('Signed-in account verification failed.');
+      const {data:existing,error:readError}=await client.from('account_deletion_requests').select('status').eq('user_id',user.id).maybeSingle();
+      if(readError)throw readError;
+      if(existing?.status==='pending'||existing?.status==='processing'){notify('A deletion request is already active.',true);await loadDeletionRequest();return;}
+      const payload={user_id:user.id,status:'pending',requested_at:new Date().toISOString(),cancelled_at:null};
+      const result=existing
+        ? await client.from('account_deletion_requests').update(payload).eq('user_id',user.id)
+        : await client.from('account_deletion_requests').insert(payload);
+      if(result.error)throw result.error;
+      form.reset();await loadDeletionRequest();notify('Deletion request submitted. Your account is still active until an administrator completes the request.');
+    }catch(error){notify(error.message||'Could not submit deletion request.',true);}
+    finally{button.disabled=false;}
+  }
+  async function cancelDeletionRequest(){
+    if(!user?.id)return;
+    const {error}=await client.from('account_deletion_requests').update({status:'cancelled',cancelled_at:new Date().toISOString()}).eq('user_id',user.id).eq('status','pending');
+    if(error){notify(error.message,true);return;}
+    await loadDeletionRequest();notify('Pending deletion request cancelled.');
+  }
+
+  async function loadBackupHistory(){
+    const target=$('chat-backup-history');if(!target||!user?.id)return;
+    const {data,error}=await client.from('account_backup_logs').select('file_size_bytes,media_count,message_count,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(5);
+    if(error){target.textContent='Backup history unavailable.';return;}
+    target.innerHTML=(data||[]).length?(data||[]).map(item=>{
+      const size=(item.file_size_bytes/1048576).toFixed(1)+' MB';
+      return '<div class="chat-security-status">'+safe(new Date(item.created_at).toLocaleString())+' · '+safe(size)+' · '+item.message_count+' messages · '+item.media_count+' media files</div>';
+    }).join(''):'<p class="chat-notify-note">No encrypted backup has been created from this account yet.</p>';
+  }
+  async function loadSupportTickets(){
+    const list=$('chat-feedback-list');if(!list||!user?.id)return;
+    const {data,error}=await client.from('app_feedback').select('id,category,subject,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(10);
+    if(error){list.innerHTML='<p class="chat-notify-note">Feedback history abhi load nahi ho saki.</p>';return;}
+    list.innerHTML=(data||[]).length?(data||[]).map(item=>'<article class="chat-feedback-item"><div><strong>'+safe(item.subject)+'</strong><small>'+safe(item.category)+' · '+safe(new Date(item.created_at).toLocaleString())+'</small></div><span class="chat-feedback-status">'+safe(item.status)+'</span></article>').join(''):'<p class="chat-notify-note">Abhi koi feedback submit nahi ki.</p>';
+  }
+  async function submitAppFeedback(event){
+    event.preventDefault();if(!user?.id){notify('Feedback bhejne ke liye sign in karo.',true);return;}
+    const form=event.currentTarget,button=form.querySelector('button[type=submit]');
+    const category=form.elements.category.value,subject=form.elements.subject.value.trim(),message=form.elements.message.value.trim();
+    if(subject.length<4||message.length<10){notify('Subject aur details thori aur clear likho.',true);return;}
+    button.disabled=true;button.textContent='Submitting…';
+    try{
+      const {error}=await client.from('app_feedback').insert({user_id:user.id,category,subject,message});
+      if(error)throw error;
+      form.reset();$('chat-feedback-status').textContent='Your feedback has been submitted. Thank you.';
+      notify('Feedback successfully submit ho gaya.');await loadSupportTickets();
+    }catch(error){notify(error.message||'Feedback submit nahi hua.',true);}
+    finally{button.disabled=false;button.textContent='Submit feedback';}
+  }
+  function applyAccessibilityPreferences(){
+    let prefs={fontSize:'normal',contrast:false,reduceMotion:false};
+    try{const saved=JSON.parse(localStorage.getItem('pvt-app-accessibility')||'{}');prefs={...prefs,...saved};}catch(_){}
+    const root=document.documentElement;
+    root.dataset.accessFont=prefs.fontSize;
+    root.classList.toggle('pvt-high-contrast',!!prefs.contrast);
+    root.classList.toggle('pvt-reduce-motion',!!prefs.reduceMotion);
+    const font=$('chat-access-font-size'),contrast=$('chat-access-contrast'),motion=$('chat-access-motion');
+    if(font)font.value=prefs.fontSize;
+    if(contrast)contrast.checked=!!prefs.contrast;
+    if(motion)motion.checked=!!prefs.reduceMotion;
+  }
+  function saveAccessibilityPreferences(){
+    const prefs={fontSize:$('chat-access-font-size')?.value||'normal',contrast:!!$('chat-access-contrast')?.checked,reduceMotion:!!$('chat-access-motion')?.checked};
+    try{localStorage.setItem('pvt-app-accessibility',JSON.stringify(prefs));}catch(_){}
+    applyAccessibilityPreferences();notify('Accessibility preferences saved.');
+  }
+  async function checkDeviceStorage(){
+    const output=$('chat-storage-status'),button=$('chat-check-storage');
+    if(!output)return;
+    if(!navigator.storage?.estimate){output.textContent='This browser does not provide a storage estimate.';return;}
+    if(button)button.disabled=true;
+    output.textContent='Checking device storage…';
+    try{
+      const estimate=await navigator.storage.estimate();
+      const used=Number(estimate.usage)||0,quota=Number(estimate.quota)||0;
+      const fmt=value=>value>=1073741824?(value/1073741824).toFixed(2)+' GB':value>=1048576?(value/1048576).toFixed(1)+' MB':(value/1024).toFixed(0)+' KB';
+      const percent=quota?Math.min(100,Math.round(used/quota*100)):null;
+      let persistent='Storage persistence: not reported';
+      if(navigator.storage.persisted){try{persistent='Persistent storage: '+(await navigator.storage.persisted()?'enabled':'not enabled');}catch(_){}}
+      const capacityNote=percent>=90?' Device storage is nearly full; review downloads and unused files.':percent>=75?' Device storage is getting high.':'';
+      output.textContent='Used '+fmt(used)+(quota?' of '+fmt(quota)+' ('+percent+'%)':'')+'. '+persistent+'.'+capacityNote;
+    }catch(error){output.textContent='Could not read device storage: '+(error.message||'Unknown error');}
+    finally{if(button)button.disabled=false;}
+  }
+  async function openNotificationSettings(){
+    $('chat-inbox-panel')?.classList.add('hidden');
+    $('chat-saved-panel')?.classList.add('hidden');
+    $('chat-conversation')?.classList.add('hidden');
+    $('chat-notification-settings')?.classList.remove('hidden');
+    if($('chat-account-email'))$('chat-account-email').textContent='Current email: '+(user?.email||'Unavailable');
+    try{await loadNotificationSettings();await loadPrivacySettings();await loadAccountSecurity();await loadDeletionRequest();await loadBackupHistory();await loadSupportTickets();}catch(error){notify(error.message||'Settings load nahi huin.',true);}
+  }
+  async function saveNotificationSettings(){
+    const start=$('chat-quiet-start').value,end=$('chat-quiet-end').value;
+    const valid=/^([01]\d|2[0-3]):[0-5]\d$/;
+    if(!valid.test(start)||!valid.test(end)){notify('Quiet hours ka valid time select karo.',true);return;}
+    const payload={user_id:user.id,quiet_hours_enabled:$('chat-quiet-enabled').checked,quiet_start:start,quiet_end:end,timezone:$('chat-notify-timezone').value,notify_direct_messages:$('chat-notify-direct').checked,notify_group_messages:$('chat-notify-group').checked,notify_friend_requests:$('chat-notify-friend').checked,vip_bypass_quiet:$('chat-vip-bypass').checked,updated_at:new Date().toISOString()};
+    const saved=await client.from('chat_notification_settings').upsert(payload,{onConflict:'user_id'}).select('*').single();
+    if(saved.error){notify(saved.error.message||'Settings save nahi huin.',true);return;}
+    notificationSettings=saved.data;notify('Notification preferences save ho gayin.');
+  }
+  async function addVipContact(){
+    const id=$('chat-vip-select')?.value;if(!id){notify('Pehle friend select karo.',true);return;}
+    const {error}=await client.from('chat_vip_contacts').insert({user_id:user.id,vip_user_id:id});
+    if(error){notify(error.message||'VIP contact add nahi hua.',true);return;}
+    await loadNotificationSettings();notify('VIP contact add ho gaya.');
+  }
+  async function removeVipContact(id){
+    const {error}=await client.from('chat_vip_contacts').delete().eq('user_id',user.id).eq('vip_user_id',id);
+    if(error){notify(error.message,true);return;}
+    await loadNotificationSettings();notify('VIP contact remove ho gaya.');
+  }
+  async function syncRoomMuteButton(){
+    const button=$('chat-mute-room-btn');if(!button||!activeRoom)return;
+    const {data,error}=await client.from('chat_muted_rooms').select('room_id').eq('user_id',user.id).eq('room_id',activeRoom.id).maybeSingle();
+    if(error){console.warn('Room mute status:',error.message);return;}
+    const muted=!!data;button.classList.toggle('is-muted',muted);button.title=muted?'Unmute this chat':'Mute this chat';button.setAttribute('aria-label',button.title);button.innerHTML=muted?'<i class="fa-solid fa-bell"></i>':'<i class="fa-solid fa-bell-slash"></i>';
+  }
+  async function toggleRoomMute(){
+    if(!activeRoom)return;
+    const {data,error}=await client.from('chat_muted_rooms').select('room_id').eq('user_id',user.id).eq('room_id',activeRoom.id).maybeSingle();
+    if(error){notify(error.message,true);return;}
+    const result=data?await client.from('chat_muted_rooms').delete().eq('user_id',user.id).eq('room_id',activeRoom.id):await client.from('chat_muted_rooms').insert({user_id:user.id,room_id:activeRoom.id});
+    if(result.error){notify(result.error.message,true);return;}
+    await syncRoomMuteButton();notify(data?'Chat unmuted.':'Chat muted.');
+  }
+
+
+  function decodeJwtPayload(token){try{const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(decodeURIComponent(Array.from(atob(part),c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join('')));}catch(e){return {};}}
+  async function loadAccountSecurity(){
+    const [factors,session]=await Promise.all([client.auth.mfa.listFactors(),client.auth.getSession()]);if(factors.error)throw factors.error;
+    const verified=[...(factors.data?.totp||[]),...(factors.data?.phone||[])].filter(f=>f.status==='verified');
+    $('chat-mfa-status').textContent=verified.length?'Two-step verification is enabled.':'Two-step verification is not enabled.';
+    $('chat-mfa-enroll')?.classList.toggle('hidden',verified.length>0);$('chat-mfa-remove')?.classList.toggle('hidden',verified.length===0);$('chat-mfa-setup')?.classList.add('hidden');
+    const payload=decodeJwtPayload(session.data?.session?.access_token||'');$('chat-current-session').textContent='This device · '+String(payload.session_id||'Unavailable').slice(0,8)+'…';return verified;
+  }
+  async function startMfaEnrollment(){const {data,error}=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'Pvt App authenticator'});if(error)throw error;pendingEnrollFactorId=data.id;$('chat-mfa-qr').src=data.totp.qr_code;$('chat-mfa-setup').classList.remove('hidden');$('chat-mfa-enroll-code').value='';}
+  async function verifyMfaEnrollment(){const code=$('chat-mfa-enroll-code').value.trim();if(!/^[0-9]{6}$/.test(code))throw new Error('Enter a valid 6-digit code.');const ch=await client.auth.mfa.challenge({factorId:pendingEnrollFactorId});if(ch.error)throw ch.error;const v=await client.auth.mfa.verify({factorId:pendingEnrollFactorId,challengeId:ch.data.id,code});if(v.error)throw v.error;pendingEnrollFactorId=null;await client.auth.refreshSession();await loadAccountSecurity();notify('Two-step verification enabled.');}
+  async function removeMfaFactor(){const f=await client.auth.mfa.listFactors();if(f.error)throw f.error;const factor=[...(f.data?.totp||[])].find(x=>x.status==='verified');if(!factor)throw new Error('No verified authenticator found.');if(!confirm('Turn off two-step verification for this account?'))return;const r=await client.auth.mfa.unenroll({factorId:factor.id});if(r.error)throw r.error;await client.auth.refreshSession();await loadAccountSecurity();notify('Authenticator removed.');}
+  async function signOutOtherDevices(){if(!confirm('Sign out all other devices and browsers? This device will stay signed in.'))return;const {error}=await client.auth.signOut({scope:'others'});if(error)throw error;notify('Other sessions have been signed out.');}
+  async function beginMfaGate(isCurrent=()=>true){const f=await client.auth.mfa.listFactors();if(!isCurrent())return false;if(f.error)throw f.error;const factor=[...(f.data?.totp||[])].find(x=>x.status==='verified');if(!factor)return false;const aal=await client.auth.mfa.getAuthenticatorAssuranceLevel();if(!isCurrent())return false;if(aal.error)throw aal.error;if(aal.data?.currentLevel==='aal2')return false;const ch=await client.auth.mfa.challenge({factorId:factor.id});if(!isCurrent())return false;if(ch.error)throw ch.error;pendingMfaFactorId=factor.id;pendingMfaChallengeId=ch.data.id;$('chat-inbox-panel')?.classList.add('hidden');$('chat-notification-settings')?.classList.add('hidden');$('chat-mfa-gate')?.classList.remove('hidden');$('chat-mfa-login-code').value='';$('chat-mfa-gate-status').textContent='';return true;}
+  async function verifyMfaLogin(event){event.preventDefault();const code=$('chat-mfa-login-code').value.trim();if(!/^[0-9]{6}$/.test(code)){notify('Enter a valid 6-digit code.',true);return;}const {error}=await client.auth.mfa.verify({factorId:pendingMfaFactorId,challengeId:pendingMfaChallengeId,code});if(error){$('chat-mfa-gate-status').textContent=error.message;return;}await client.auth.refreshSession();pendingMfaFactorId=null;pendingMfaChallengeId=null;$('chat-mfa-gate').classList.add('hidden');await onSession((await client.auth.getSession()).data.session);}
+  async function onSession(session) {
+    const revision=++sessionRevision;
+    const nextUser=session?.user||null;
+    const nextUserId=nextUser?.id||null;
+    if(user?.id&&user.id!==nextUserId){
+      stopPrivacyPresence();disconnectChannels();
+      activeRoom=null;roomList=[];roomMessages=[];roomReactions=[];roomAttachments=[];
+      roomBookmarks=[];roomPins=[];roomMessageViews=[];roomReceipts=[];
+      groupItems=[];groupVotes=[];activeThreadId=null;selectedMessageIds.clear();
+      senderProfiles.clear();groupMemberRoles.clear();signedMediaUrlCache.clear();
+      privacySettings=null;notificationSettings=null;vipContacts=[];vipProfiles=[];
+      if(messagesEl)messagesEl.innerHTML='';
+    }
+    user=nextUser;
+    const isCurrent=()=>revision===sessionRevision&&((user?.id||null)===nextUserId);
+    if(passwordRecovery){
+      authPanel?.classList.remove('hidden'); roomPanel?.classList.add('hidden');
+      $('chat-signin-form')?.classList.add('hidden'); $('chat-signup-form')?.classList.add('hidden');
+      $('chat-recovery-form')?.classList.remove('hidden'); return;
+    }
+    if(!nextUser){
+      stopPrivacyPresence();showAuth();activeRoom=null;roomList=[];roomMessages=[];
+      if(messagesEl)messagesEl.innerHTML='';
+      setStatus('Sign in to open your private chat');return;
+    }
+    showApp();
+    try{
+      if(await beginMfaGate(isCurrent))return;
+      if(!isCurrent())return;
+      if(!isCurrent())return;
+      $('chat-mfa-gate')?.classList.add('hidden');
+      await loadNotificationSettings();
+      if(!isCurrent())return;
+      await loadPrivacySettings();
+      if(!isCurrent())return;
+      await loadAccountSecurity();
+      if(!isCurrent())return;
+      await loadRooms();
+      if(!isCurrent())return;
+      const requestedRoom=new URLSearchParams(location.search).get('room');
+      if(requestedRoom && roomList.some(room=>room.id===requestedRoom)) await openRoom(requestedRoom);
+    }catch(error){if(isCurrent())notify(error.message,true);}
+  }
+  function init() {
+    window.addEventListener('online',()=>{setStatus('Back online · reconnecting and syncing…');if(activeRoom)subscribeRoom();flushOfflineTextQueue();});
+    window.addEventListener('offline',()=>setStatus('Offline · new text messages will be queued securely'));
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveLastSeen();});
+    window.addEventListener('pagehide',saveLastSeen);
+    if(!client){notify('Supabase library load nahi hui.',true);return;}
+    $('chat-signin-form')?.addEventListener('submit',handleAuth);
+    $('chat-recovery-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget;const password=form.elements.password.value,confirmPassword=form.elements.confirmPassword.value;
+      if(password.length<8){notify('Password kam az kam 8 characters ka hona chahiye.',true);return;}
+      if(password!==confirmPassword){notify('Dono passwords match nahi karte.',true);return;}
+      const button=form.querySelector('button[type=submit]');button.disabled=true;
+      try{const {error}=await client.auth.updateUser({password});if(error)throw error;passwordRecovery=false;form.reset();$('chat-recovery-form')?.classList.add('hidden');$('chat-signin-form')?.classList.remove('hidden');notify('Password update ho gaya. Ab naye password se sign in karo.');}
+      catch(error){notify(error.message,true);}finally{button.disabled=false;}
+    });
+    $('chat-recovery-back')?.addEventListener('click',()=>{passwordRecovery=false;$('chat-recovery-form')?.classList.add('hidden');$('chat-signin-form')?.classList.remove('hidden');});
+    $('chat-forgot-password')?.addEventListener('click',async()=>{
+      const email=$('chat-signin-form')?.elements.email?.value.trim();
+      if(!email){notify('Pehle apna email enter karo.',true);return;}
+      const button=$('chat-forgot-password');button.disabled=true;
+      try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;notify('Agar is email par account hai to reset link bhej diya gaya hai. Inbox aur spam folder check karo.');}
+      catch(error){notify(error.message,true);}finally{button.disabled=false;}
+    });
+    $('chat-signup-form')?.addEventListener('submit',handleAuth);
+    $('chat-show-signup')?.addEventListener('click',()=>{$('chat-signin-form').classList.add('hidden');$('chat-signup-form').classList.remove('hidden');});
+    $('chat-show-signin')?.addEventListener('click',()=>{$('chat-signup-form').classList.add('hidden');$('chat-signin-form').classList.remove('hidden');});
+    $('chat-open-saved')?.addEventListener('click',openSavedMessages);
+    $('chat-open-notification-settings')?.addEventListener('click',openNotificationSettings);
+    $('chat-notification-settings-back')?.addEventListener('click',()=>{$('chat-notification-settings')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');});
+    $('chat-privacy-save')?.addEventListener('click',savePrivacySettings);
+    $('chat-feedback-form')?.addEventListener('submit',submitAppFeedback);
+    $('chat-access-font-size')?.addEventListener('change',saveAccessibilityPreferences);
+    $('chat-access-contrast')?.addEventListener('change',saveAccessibilityPreferences);
+    $('chat-access-motion')?.addEventListener('change',saveAccessibilityPreferences);
+    $('chat-check-storage')?.addEventListener('click',checkDeviceStorage);
+    $('chat-export-data')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{await exportAccountData();}catch(error){notify(error.message||'Data export failed.',true);}finally{button.disabled=false;}});
+    $('chat-create-backup-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,pass=form.elements.backupPassword.value,confirm=form.elements.confirmPassword.value,button=form.querySelector('button[type=submit]');
+      if(pass!==confirm){notify('Backup passwords match nahi karte.',true);return;}
+      button.disabled=true;button.textContent='Creating encrypted backup…';
+      try{const result=await buildEncryptedBackup(pass);notify('Backup ready · '+result.messageCount+' messages · '+result.mediaCount+' media files.');form.reset();}
+      catch(error){notify(error.message||'Backup create nahi hua.',true);}
+      finally{button.disabled=false;button.textContent='Create encrypted backup';}
+    });
+    $('chat-restore-backup-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,file=form.elements.backupFile.files?.[0],pass=form.elements.backupPassword.value,confirmed=form.elements.confirmRestore.checked,button=form.querySelector('button[type=submit]');
+      if(!confirmed){notify('Restore confirmation required hai.',true);return;}
+      button.disabled=true;button.textContent='Validating & restoring…';
+      try{await restoreEncryptedBackup(file,pass);form.reset();}
+      catch(error){notify(error.message||'Restore failed.',true);}
+      finally{button.disabled=false;button.textContent='Validate & restore backup';}
+    });
+    $('chat-delete-account-form')?.addEventListener('submit',submitDeletionRequest);
+    $('chat-cancel-delete-request')?.addEventListener('click',cancelDeletionRequest);
+    $('chat-change-password-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,currentPassword=form.elements.currentPassword.value,newPassword=form.elements.newPassword.value,confirmPassword=form.elements.confirmPassword.value;
+      if(newPassword.length<8){notify('New password kam az kam 8 characters ka hona chahiye.',true);return;}
+      if(newPassword!==confirmPassword){notify('Dono new passwords match nahi karte.',true);return;}
+      if(currentPassword===newPassword){notify('New password purane password se different hona chahiye.',true);return;}
+      const button=form.querySelector('button[type=submit]');button.disabled=true;
+      try{const {error}=await client.auth.updateUser({password:newPassword,current_password:currentPassword});if(error)throw error;form.reset();notify('Password successfully change ho gaya.');}
+      catch(error){notify(error.message,true);}finally{button.disabled=false;}
+    });
+    $('chat-change-email-form')?.addEventListener('submit',async event=>{
+      event.preventDefault();const form=event.currentTarget,newEmail=form.elements.newEmail.value.trim(),currentPassword=form.elements.currentPassword.value;
+      if(!newEmail||newEmail.toLowerCase()===String(user?.email||'').toLowerCase()){notify('Naya email current email se different enter karo.',true);return;}
+      const button=form.querySelector('button[type=submit]');button.disabled=true;
+      try{const {error}=await client.auth.updateUser({email:newEmail,current_password:currentPassword});if(error)throw error;form.reset();notify('Email change request sent. New email aur current email inbox check karo for confirmation.');}
+      catch(error){notify(error.message,true);}finally{button.disabled=false;}
+    });
+
+    $('chat-mfa-enroll')?.addEventListener('click',async()=>{try{await startMfaEnrollment();}catch(e){notify(e.message,true);}});
+    $('chat-mfa-verify-enroll')?.addEventListener('click',async()=>{try{await verifyMfaEnrollment();}catch(e){notify(e.message,true);}});
+    $('chat-mfa-cancel-enroll')?.addEventListener('click',async()=>{if(pendingEnrollFactorId){const r=await client.auth.mfa.unenroll({factorId:pendingEnrollFactorId});if(r.error)notify(r.error.message,true);pendingEnrollFactorId=null;}$('chat-mfa-setup')?.classList.add('hidden');});
+    $('chat-mfa-remove')?.addEventListener('click',async()=>{try{await removeMfaFactor();}catch(e){notify(e.message,true);}});
+    $('chat-signout-others')?.addEventListener('click',async()=>{try{await signOutOtherDevices();}catch(e){notify(e.message,true);}});
+    $('chat-mfa-challenge-form')?.addEventListener('submit',verifyMfaLogin);
+    $('chat-mfa-gate-signout')?.addEventListener('click',async()=>{await client.auth.signOut();showAuth();});
+    $('chat-notification-save')?.addEventListener('click',saveNotificationSettings);
+    $('chat-vip-add')?.addEventListener('click',addVipContact);
+    $('chat-vip-list')?.addEventListener('click',e=>{const b=e.target.closest('[data-vip-remove]');if(b)removeVipContact(b.dataset.vipRemove);});
+    $('chat-mute-room-btn')?.addEventListener('click',toggleRoomMute);
+    runBackgroundChecks();
+    if (!backgroundCheckTimer) backgroundCheckTimer = window.setInterval(runBackgroundChecks, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) runBackgroundChecks(); });
+    window.addEventListener('online', runBackgroundChecks);
+    $('chat-schedule-message')?.addEventListener('click',scheduleCurrentMessage);
+    $('chat-e2ee-btn')?.addEventListener('click',toggleRoomEncryption);
+    $('chat-e2ee-note')?.addEventListener('click',event=>{if(event.target.closest('[data-e2ee-verify]'))verifyPeerEncryptionFingerprint();});
+    // Make the direct-chat identity controls open the friend's profile.
+    const friendAvatar=$('chat-conversation-avatar');
+    const friendTitle=$('chat-conversation-title');
+    [friendAvatar,friendTitle].forEach(control=>{
+      if(!control)return;
+      control.setAttribute('role','button');
+      control.setAttribute('tabindex','0');
+      control.setAttribute('aria-label','View friend profile');
+      control.addEventListener('click',()=>openFriendProfile());
+      control.addEventListener('keydown',event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();openFriendProfile();}
+      });
+    });
+    $('friend-profile-close')?.addEventListener('click',closeFriendProfile);
+    $('friend-profile-modal')?.addEventListener('click',event=>{
+      if(event.target.id==='friend-profile-modal')closeFriendProfile();
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape')closeFriendProfile();
+    });
+    $('chat-scheduled-list')?.addEventListener('click',event=>{const button=event.target.closest('[data-scheduled-cancel]');if(button)cancelScheduledMessage(button.dataset.scheduledCancel);});
+
+    $('chat-saved-back')?.addEventListener('click',returnFromSaved);
+    $('chat-saved-list')?.addEventListener('click',async e=>{
+      const remove=e.target.closest('[data-saved-remove]');if(remove){await removeSavedBookmark(remove.dataset.savedRemove);return;}
+      const open=e.target.closest('[data-saved-open]');if(open){const roomId=open.dataset.savedOpen,messageId=open.dataset.savedMessage;$('chat-saved-panel')?.classList.add('hidden');$('chat-saved-panel')?.classList.add('hidden');await openRoom(roomId);setTimeout(()=>jumpToPinned(messageId),400);}
+    });
+    $('chat-signout')?.addEventListener('click',async()=>{await saveLastSeen();stopPrivacyPresence();await client.auth.signOut();activeRoom=null;roomList=[];showAuth();});
+    $('chat-create-group')?.addEventListener('click',async()=>{try{await openGroupModal('create');}catch(e){notify(e.message,true);}});
+    $('chat-group-save')?.addEventListener('click',saveGroupModal);
+    $('chat-group-cancel')?.addEventListener('click',closeGroupModal);
+    $('chat-group-manage')?.addEventListener('click',async()=>{try{if(activeRoom?.roomType==='group')$('chat-group-info')?.classList.toggle('hidden');if(!$('chat-group-info')?.classList.contains('hidden'))await loadGroupDetails();}catch(e){notify(e.message,true);}});
+    $('chat-group-add')?.addEventListener('click',async()=>{try{await openGroupModal('add');}catch(e){notify(e.message,true);}});
+    $('chat-group-leave')?.addEventListener('click',leaveGroup);
+    $('chat-group-rename')?.addEventListener('click',renameGroup);
+    $('chat-group-delete')?.addEventListener('click',deleteGroup);
+    $('chat-group-avatar-trigger')?.addEventListener('click',()=>$('chat-group-avatar-file')?.click());
+    $('chat-group-avatar-file')?.addEventListener('change',e=>uploadGroupAvatar(e.target.files?.[0]));
+    $('chat-group-members')?.addEventListener('click',e=>{const transfer=e.target.closest('[data-transfer-owner]');if(transfer){transferGroupOwnership(transfer.dataset.transferOwner);return;}const role=e.target.closest('[data-role-user]');if(role){changeGroupRole(role.dataset.roleUser,role.dataset.roleCurrent);return;}const b=e.target.closest('[data-group-remove]');if(b)removeGroupMember(b.dataset.groupRemove);});
+    $('chat-group-permissions')?.addEventListener('click',e=>{if(e.target.closest('#chat-group-permissions-save'))saveGroupRolePermissions();});
+    $('chat-group-settings')?.addEventListener('click',updateGroupSettings);
+    $('chat-group-invite-create')?.addEventListener('click',createGroupInvite);
+    $('chat-group-requests')?.addEventListener('click',e=>{const a=e.target.closest('[data-join-approve]');if(a){reviewGroupRequest(a.dataset.joinApprove,true);return;}const d=e.target.closest('[data-join-reject]');if(d)reviewGroupRequest(d.dataset.joinReject,false);});
+    $('chat-group-invites')?.addEventListener('click',async e=>{const copy=e.target.closest('[data-copy-group-code]');if(copy){await navigator.clipboard?.writeText(copy.dataset.copyGroupCode);notify('Invite code copied.');return;}const revoke=e.target.closest('[data-revoke-group-code]');if(revoke){const {error}=await client.rpc('revoke_group_invite',{p_room_id:activeRoom.id,p_code:revoke.dataset.revokeGroupCode});if(error)notify(error.message,true);else{await loadGroupAdminPanel();notify('Invite revoke ho gaya.');}}});
+    $('chat-group-join-btn')?.addEventListener('click',()=>{const input=$('chat-group-join-code');if(input?.value.trim())joinGroupWithCode(input.value.trim());});
+    $('chat-create-thread')?.addEventListener('click',()=>createGroupItem('thread'));
+    $('chat-create-poll')?.addEventListener('click',()=>createGroupItem('poll'));
+    $('chat-create-task')?.addEventListener('click',()=>createGroupItem('task'));
+    $('chat-group-board-list')?.addEventListener('click',e=>{const t=e.target.closest('[data-thread-open]');if(t){openGroupThread(t.dataset.threadOpen);return;}const v=e.target.closest('[data-poll-vote]');if(v){voteOnGroupPoll(v.dataset.pollVote,v.dataset.pollChoice);return;}const task=e.target.closest('[data-task-toggle]');if(task)toggleGroupTask(task.dataset.taskToggle);});
+    $('chat-thread-banner')?.addEventListener('click',e=>{if(e.target.closest('[data-thread-back]'))closeGroupThread();});
+    chatRoomList?.addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room);});
+    $('chat-inbox-search')?.addEventListener('input',renderRooms);
+    $('chat-inbox-back')?.addEventListener('click',()=>{activeThreadId=null;$('chat-conversation')?.classList.add('hidden');$('chat-inbox-panel')?.classList.remove('hidden');disconnectChannels();renderRooms();});
+    $('chat-find-friends')?.addEventListener('click',()=>{if(typeof window.switchTab==='function')window.switchTab('social');});
+    window.addEventListener('pvt:open-friend-chat',event=>openFriendChat(event.detail?.userId));
+    window.addEventListener('pvt:friend-removed',async()=>{if(user){try{activeRoom=null;await loadRooms();}catch(error){notify(error.message,true);}}});
+    $('chat-send-btn')?.addEventListener('click',sendText);
+    $('chat-voice-record')?.addEventListener('click',()=>{if(mediaRecorder?.state==='recording')stopVoiceRecording();else startVoiceRecording();});
+    $('chat-voice-cancel-recording')?.addEventListener('click',cancelVoiceRecording);
+    $('chat-voice-send')?.addEventListener('click',sendVoiceMessage);
+    $('chat-voice-discard')?.addEventListener('click',clearPendingVoice);
+    $('chat-clear-history')?.addEventListener('click',clearMyHistory);
+    const search=document.createElement('input');
+    search.id='chat-search-input'; search.type='search'; search.placeholder='Search recent messages…'; search.setAttribute('aria-label','Search messages'); search.className='chat-search-input';
+    messagesEl?.parentElement?.insertBefore(search,messagesEl);
+    let messageSearchTimer=0;
+    search.addEventListener('input',()=>{
+      searchTerm=search.value.trim().toLocaleLowerCase();
+      window.clearTimeout(messageSearchTimer);
+      messageSearchTimer=window.setTimeout(()=>renderMessages(),140);
+    });
+    const filters=document.createElement('div');filters.className='chat-search-filters';
+    filters.innerHTML='<label><span>Type</span><select id="chat-search-type" aria-label="Filter message type"><option value="all">All messages</option><option value="text">Text</option><option value="photos">Photos</option><option value="voice">Voice notes</option><option value="documents">Documents</option><option value="links">Links</option><option value="saved">Saved</option></select></label><label><span>Date</span><select id="chat-search-date" aria-label="Filter message date"><option value="any">Any time</option><option value="today">Today</option><option value="week">Last 7 days</option><option value="month">Last 30 days</option></select></label>';
+    search.parentElement?.insertBefore(filters,search.nextSibling);
+    filters.addEventListener('change',e=>{if(e.target.id==='chat-search-type')searchFilter=e.target.value;if(e.target.id==='chat-search-date')searchDateFilter=e.target.value;renderMessages();});
+
+
+
+    const emojiWrap=document.createElement('section');emojiWrap.className='pvt-emoji-keyboard';
+    emojiWrap.innerHTML='<button type="button" class="pvt-emoji-toggle" aria-expanded="false"><i class="fa-regular fa-face-smile"></i><span>All emojis</span></button><div class="pvt-emoji-panel hidden"><emoji-picker class="dark"></emoji-picker></div>';
+    const composer=$('chat-message-input')?.closest('.chat-composer');
+    if(composer)composer.parentElement.insertBefore(emojiWrap,composer);
+    const emojiPanel=emojiWrap.querySelector('.pvt-emoji-panel'),emojiToggle=emojiWrap.querySelector('.pvt-emoji-toggle');
+    let emojiLibraryReady=false,emojiLibraryLoading=false;
+    emojiToggle.addEventListener('click',async()=>{
+      const opening=emojiPanel.classList.contains('hidden');
+      emojiPanel.classList.toggle('hidden',!opening);emojiToggle.setAttribute('aria-expanded',String(opening));
+      if(!opening||emojiLibraryReady||emojiLibraryLoading)return;
+      emojiLibraryLoading=true;
+      try{await import('https://cdn.jsdelivr.net/npm/emoji-picker-element@1.30.2/index.js');emojiLibraryReady=true;}
+      catch(error){notify('Emoji keyboard load nahi hua. Internet connection check karo.',true);}
+      finally{emojiLibraryLoading=false;}
+    });
+    emojiWrap.addEventListener('emoji-click',event=>{
+      const emoji=event.detail?.unicode;if(!emoji)return;
+      const input=$('chat-message-input'),start=input.selectionStart,end=input.selectionEnd;
+      input.value=input.value.slice(0,start)+emoji+input.value.slice(end);input.focus();
+      input.setSelectionRange(start+emoji.length,start+emoji.length);input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    $('chat-message-input')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}});
+    $('chat-message-input')?.addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';updateTyping();saveDraft();});
+    $('chat-message-input')?.addEventListener('blur',()=>{if(messageChannel)messageChannel.send({type:'broadcast',event:'typing',payload:{user_id:user?.id,stopped:true}});});
+    $('chat-file-input')?.addEventListener('change',e=>{
+      const file=e.target.files?.[0];
+      if(file) sendDocument(file);
+    });
+    $('chat-retention-btn')?.addEventListener('click',setMessageRetention);
+    $('chat-image-view-once')?.addEventListener('change',e=>{viewOnceNextImage=!!e.target.checked;});
+    $('chat-image-input')?.addEventListener('change',e=>{
+      const file=e.target.files?.[0];if(!file)return;
+      if(file.size>MAX_IMAGE_BYTES){notify('Image 5 MB se chhoti honi chahiye.',true);e.target.value='';return;}
+      $('chat-image-preview').src=URL.createObjectURL(file);
+      $('chat-image-preview-wrap').classList.remove('hidden');
+    });
+    $('chat-image-cancel')?.addEventListener('click',()=>{$('chat-image-preview-wrap').classList.add('hidden');$('chat-image-input').value='';$('chat-image-view-once').checked=false;viewOnceNextImage=false;});
+    $('chat-image-send')?.addEventListener('click',()=>sendImage($('chat-image-input').files?.[0],$('chat-image-caption').value.trim(),viewOnceNextImage));
+    const pinBanner=document.createElement('div');pinBanner.id='chat-pin-banner';pinBanner.className='chat-pin-banner hidden';
+    messagesEl?.parentElement?.insertBefore(pinBanner,messagesEl);
+    pinBanner.addEventListener('click',e=>{const b=e.target.closest('[data-pin-jump]');if(b)jumpToPinned(b.dataset.pinJump);});
+    const selectionToolbar=document.createElement('div');selectionToolbar.id='chat-selection-toolbar';selectionToolbar.className='chat-selection-toolbar hidden';messagesEl?.parentElement?.insertBefore(selectionToolbar,messagesEl);selectionToolbar.addEventListener('click',e=>{if(e.target.closest('[data-selection-clear]')){selectedMessageIds.clear();renderSelectionToolbar();renderMessages();}if(e.target.closest('[data-selection-delete]'))bulkDeleteSelected();});
+    messagesEl?.addEventListener('click',e=>{
+      const select=e.target.closest('[data-select-message]');if(select){const id=select.dataset.selectMessage;selectedMessageIds.has(id)?selectedMessageIds.delete(id):selectedMessageIds.add(id);renderSelectionToolbar();renderMessages();return;}
+      const forward=e.target.closest('[data-forward]');if(forward){forwardMessage(forward.dataset.forward);return;}
+      const bookmark=e.target.closest('[data-bookmark]');if(bookmark){toggleBookmark(bookmark.dataset.bookmark);return;}
+      const pin=e.target.closest('[data-pin]');if(pin){togglePin(pin.dataset.pin);return;}
+      const reaction=e.target.closest('[data-react]');
+      if(reaction){toggleReaction(reaction.dataset.react,reaction.dataset.emoji);return;}
+      const reply=e.target.closest('[data-reply]');if(reply){startReply(reply.dataset.reply);return;}
+      const edit=e.target.closest('[data-edit]');if(edit){editMessage(edit.dataset.edit);return;}
+      const copy=e.target.closest('[data-copy]');if(copy){copyMessage(copy.dataset.copy);return;}
+      const remind=e.target.closest('[data-remind]');if(remind){setMessageReminder(remind.dataset.remind);return;}
+      const unsend=e.target.closest('[data-unsend]');if(unsend){deleteMessage(unsend.dataset.unsend,true);return;}
+      const del=e.target.closest('[data-delete]');if(del){deleteMessage(del.dataset.delete);return;}
+      const moderate=e.target.closest('[data-moderate-message]');if(moderate){moderateGroupMessage(moderate.dataset.moderateMessage);return;}
+      const once=e.target.closest('[data-view-once]');if(once){openViewOnceMessage(once.dataset.viewOnce);return;}
+      const img=e.target.closest('[data-image-view]');if(img){const src=img.src;const viewer=$('chat-image-viewer');$('chat-image-viewer-img').src=src;viewer.classList.remove('hidden');viewer.classList.remove('is-view-once');}
+    });
+    $('chat-image-viewer-close')?.addEventListener('click',()=>{const viewer=$('chat-image-viewer');viewer.classList.add('hidden');viewer.classList.remove('is-view-once');$('chat-image-viewer-img').removeAttribute('src');if(viewOnceCloseTimer)window.clearTimeout(viewOnceCloseTimer);});
+    window.addEventListener('beforeunload',()=>{stopVoiceTracks();if(pendingVoiceUrl)URL.revokeObjectURL(pendingVoiceUrl);});
+    let authEventReceived=false;
+    client.auth.onAuthStateChange((event,session)=>{
+      authEventReceived=true;
+      if(event==='PASSWORD_RECOVERY')passwordRecovery=true;
+      // Token rotation does not change identity; avoid restarting inbox loads/channels.
+      if(event==='TOKEN_REFRESHED'&&(session?.user?.id||null)===(user?.id||null))return;
+      window.setTimeout(()=>onSession(session),0);
+    });
+    client.auth.getSession().then(({data,error})=>{
+      if(error){notify(error.message||'Session load nahi ho saka.',true);return;}
+      if(!authEventReceived)onSession(data.session);
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
