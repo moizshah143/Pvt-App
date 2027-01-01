@@ -73,6 +73,7 @@
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearIdle();if(config)setOverlay(true);}else armIdle();});
     ['pointerdown','keydown','touchstart'].forEach(name=>document.addEventListener(name,armIdle,{passive:true}));
     window.addEventListener('pagehide',()=>{clearIdle();if(config)locked=true;});
+    window.addEventListener('pageshow',()=>{if(config)setOverlay(true);});
     if(config)setOverlay(true);else armIdle();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
