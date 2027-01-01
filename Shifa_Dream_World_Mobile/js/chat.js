@@ -92,7 +92,7 @@
     if (!chatStatus) return;
     const text = String(message ?? '').trim();
     chatStatus.textContent = text;
-    const informational = /^(?:Connected\\b|Messages are private\\b|Group messages are private\\b)/i.test(text);
+    const informational = text.startsWith('Connected') || text.startsWith('Messages are private') || text.startsWith('Group messages are private');
     chatStatus.classList.toggle('is-visible', Boolean(text) && !informational);
     chatStatus.setAttribute('aria-live', informational ? 'off' : 'polite');
   }
