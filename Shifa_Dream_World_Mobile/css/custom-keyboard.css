@@ -1,0 +1,38 @@
+
+/* Pvt App compact chat bubbles and in-app keyboard */
+#tab-chat .chat-bubble-text{font-size:12px!important;line-height:1.42!important;letter-spacing:0!important}
+#tab-chat .chat-message-bubble{max-width:min(78%,420px)!important;padding:8px 10px!important;border-radius:15px!important}
+#tab-chat .chat-message-meta{font-size:8px!important;line-height:1.25!important}
+#tab-chat .chat-reply-quote{font-size:10px!important}
+.pvt-keyboard{position:fixed;z-index:90;left:0;right:0;bottom:0;width:min(100%,520px);margin:0 auto;padding:8px 7px calc(9px + env(safe-area-inset-bottom));background:linear-gradient(160deg,rgba(35,29,54,.98),rgba(19,19,32,.99));border:1px solid rgba(196,165,255,.22);border-bottom:0;border-radius:19px 19px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.34);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.pvt-keyboard[hidden]{display:none!important}
+.pvt-keyboard-head{display:flex;align-items:center;justify-content:space-between;padding:1px 4px 7px;color:#d7c8f5;font:700 10px 'DM Sans',sans-serif;letter-spacing:.04em}
+.pvt-keyboard-head button{padding:5px 10px;border:1px solid rgba(196,165,255,.22);border-radius:9px;background:rgba(139,92,246,.18);color:#fff;font-size:10px}
+.pvt-keyboard-rows{display:grid;gap:6px}
+.pvt-keyboard-row{display:flex;justify-content:center;gap:5px}
+.pvt-key{flex:1;min-width:0;height:39px;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:linear-gradient(180deg,rgba(83,71,111,.96),rgba(54,47,76,.98));color:#fff;font:600 15px 'DM Sans',sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.3);touch-action:manipulation}
+.pvt-key:active,.pvt-key-wide:active,.pvt-key-space:active{transform:translateY(1px);background:#7657ad}
+.pvt-key-wide{flex:1;height:39px;border:1px solid rgba(196,165,255,.2);border-radius:9px;background:#413451;color:#f7eaff;font-size:13px}
+.pvt-key-space{flex:5;height:39px;border:1px solid rgba(196,165,255,.2);border-radius:9px;background:#332a45;color:#e9dcff;font-size:10px}
+.pvt-key-enter{background:linear-gradient(135deg,#8d63d5,#6749a5)}
+body.pvt-keyboard-open #tab-chat .chat-composer{position:fixed!important;z-index:91;left:50%!important;bottom:224px!important;transform:translateX(-50%);width:min(100%,520px)!important;margin:0!important;border-radius:15px 15px 0 0!important;background:rgba(27,23,43,.98)!important}
+@media(max-width:360px){.pvt-key{height:35px;font-size:14px}.pvt-key-wide,.pvt-key-space{height:35px}.pvt-keyboard{padding-left:4px;padding-right:4px}}
+
+/* Premium liquid-fill interaction effects */
+:where(button,.btn,[role="button"]){position:relative;isolation:isolate;overflow:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,border-color .25s ease,filter .25s ease}
+:where(button,.btn,[role="button"]):not(:disabled):not([aria-disabled="true"])::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 12%,rgba(255,255,255,.2) 48%,transparent 82%);transform:translateX(-125%);transition:transform .55s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+:where(button,.btn,[role="button"]):not(:disabled):not([aria-disabled="true"]):hover::before{transform:translateX(125%)}
+:where(button,.btn,[role="button"]):not(:disabled):not([aria-disabled="true"]):active{transform:scale(.965);filter:brightness(1.13)}
+:where(button,.btn,[role="button"]):focus-visible{outline:2px solid rgba(177,143,255,.9);outline-offset:3px}
+.pvt-keyboard :where(button)::before{display:none}
+.pvt-keyboard :where(button):active{transform:scale(.96)}
+/* Seamless infinite loading motion; animations stop automatically when hidden */
+@keyframes pvt-loader-spin{to{transform:rotate(360deg)}}
+@keyframes pvt-loader-pulse{0%,100%{opacity:.48;transform:scale(.92)}50%{opacity:1;transform:scale(1.04)}}
+@keyframes pvt-loader-shimmer{0%{background-position:180% 0}100%{background-position:-180% 0}}
+:where(.loading-spinner,.loader-spinner,.spinner,.pvt-spinner,[data-loading-spinner]){animation:pvt-loader-spin .85s linear infinite;transform-origin:center}
+:where(.loading-dots,.pvt-loading-dots)>i,:where(.loading-dots,.pvt-loading-dots)>span{animation:pvt-loader-pulse .9s ease-in-out infinite}
+:where(.loading-dots,.pvt-loading-dots)>:nth-child(2){animation-delay:.15s}
+:where(.loading-dots,.pvt-loading-dots)>:nth-child(3){animation-delay:.3s}
+:where(.skeleton,.loading-skeleton,[data-skeleton]){background-size:220% 100%;animation:pvt-loader-shimmer 1.5s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){:where(button,.btn,[role="button"]),:where(button,.btn,[role="button"])::before{transition:none!important;animation:none!important}.pvt-loader-spin,.pvt-loader-pulse,.pvt-loader-shimmer{animation:none!important}}
