@@ -2776,6 +2776,48 @@
     search.parentElement?.insertBefore(filters,search.nextSibling);
     filters.addEventListener('change',e=>{if(e.target.id==='chat-search-type')searchFilter=e.target.value;if(e.target.id==='chat-search-date')searchDateFilter=e.target.value;renderMessages();});
 
+    // Export only the currently open conversation; never include view-once media URLs.
+    const exportChatButton=document.createElement('button');
+    exportChatButton.type='button';
+    exportChatButton.id='pvt-export-current-chat';
+    exportChatButton.className='chat-export-btn';
+    exportChatButton.textContent='Export chat (.txt)';
+    exportChatButton.setAttribute('aria-label','Export this conversation as a text file');
+    filters.appendChild(exportChatButton);
+    exportChatButton.addEventListener('click',async()=>{
+      if(!activeRoom||!user||!roomMessages.length){notify('Is chat mein export karne ke liye messages nahi hain.',true);return;}
+      if(!confirm('Export mein messages ka readable text hoga. File device par save hogi; ise private rakhein. Continue?'))return;
+      exportChatButton.disabled=true;
+      const originalLabel=exportChatButton.textContent;
+      exportChatButton.textContent='Preparing…';
+      try{
+        const roomId=activeRoom.id;
+        const messages=[...roomMessages].filter(msg=>!msg.deleted_at&&!(msg.expires_at&&new Date(msg.expires_at).getTime()<=Date.now())).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+        const lines=['Pvt App — Chat Export', 'Conversation: '+(activeRoom.groupName||activeRoom.displayName||activeRoom.username||'Private chat'), 'Exported: '+new Date().toLocaleString(), 'Messages: '+messages.length, ''];
+        for(const msg of messages){
+          if(activeRoom?.id!==roomId)throw new Error('Conversation changed. Please try export again.');
+          let body=msg.displayBody||msg.body||'';
+          if(msg.encryption_version===1){
+            try{body=await decryptRoomMessage(msg);}catch(_){body='[Encrypted message could not be decrypted on this device]';}
+          }
+          const sender=msg.sender_id===user.id?'You':'Member';
+          const stamp=new Date(msg.created_at).toLocaleString();
+          const attachment=roomAttachments.find(item=>item.message_id===msg.id);
+          const parts=[String(body||'').trim(),msg.caption||'',msg.image_path?'[Photo attachment]':'',msg.audio_path?'[Voice message]':'',attachment?.file_name?'[File: '+attachment.file_name+']':''].filter(Boolean);
+          lines.push('['+stamp+'] '+sender,parts.join('\n')||'[Message]', '');
+        }
+        const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});
+        const url=URL.createObjectURL(blob);
+        const link=document.createElement('a');
+        const base=(activeRoom.groupName||activeRoom.displayName||'private-chat').normalize('NFKD').replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'').slice(0,48)||'private-chat';
+        link.href=url;link.download='pvt-app-'+base+'-'+new Date().toISOString().slice(0,10)+'.txt';
+        document.body.appendChild(link);link.click();link.remove();
+        window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+        notify('Chat export file device par save ho gayi.');
+      }catch(error){notify(error.message||'Chat export nahi ho saka.',true);}
+      finally{exportChatButton.disabled=false;exportChatButton.textContent=originalLabel;}
+    });
+
 
 
     const emojiWrap=document.createElement('section');emojiWrap.className='pvt-emoji-keyboard';
