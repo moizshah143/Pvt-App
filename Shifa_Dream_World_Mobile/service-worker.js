@@ -1,5 +1,5 @@
-const CACHE='pvt-app-midnight-aurora-v79';
-const CORE=['./','./index.html','./css/style.css','./css/liquid-glass.css','./css/premium-refresh.css','./css/whatsapp-navigation.css','./css/custom-keyboard.css','./js/whatsapp-navigation.js','./js/app.js','./js/entry.js','./js/i18n.js','./js/push.js','./js/chat.js','./js/custom-keyboard.js','./js/call.js','./js/call-history.js','./js/social.js','./js/stories.js','./js/admin.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
+const CACHE='pvt-app-midnight-aurora-v80';
+const CORE=['./','./index.html','./css/style.css','./css/liquid-glass.css','./css/premium-refresh.css','./css/whatsapp-navigation.css','./js/whatsapp-navigation.js','./js/app.js','./js/entry.js','./js/i18n.js','./js/push.js','./js/chat.js','./js/call.js','./js/call-history.js','./js/social.js','./js/stories.js','./js/admin.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const MAX_DYNAMIC_ASSETS=100;
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));
