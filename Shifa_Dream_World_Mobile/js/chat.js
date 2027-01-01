@@ -2800,7 +2800,8 @@
           if(msg.encryption_version===1){
             try{body=await decryptRoomMessage(msg);}catch(_){body='[Encrypted message could not be decrypted on this device]';}
           }
-          const sender=msg.sender_id===user.id?'You':'Member';
+          const senderProfile=senderProfiles.get(msg.sender_id);
+          const sender=msg.sender_id===user.id?'You':(senderProfile?.display_name||senderProfile?.username||(activeRoom.roomType==='direct'?(activeRoom.displayName||activeRoom.username):'Member'));
           const stamp=new Date(msg.created_at).toLocaleString();
           const attachment=roomAttachments.find(item=>item.message_id===msg.id);
           const parts=[String(body||'').trim(),msg.caption||'',msg.image_path?'[Photo attachment]':'',msg.audio_path?'[Voice message]':'',attachment?.file_name?'[File: '+attachment.file_name+']':''].filter(Boolean);
