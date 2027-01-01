@@ -24,17 +24,18 @@
 .pvt-kb-send{flex:0 0 44px;height:40px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:linear-gradient(135deg,#a36be9,#d36da9);color:#fff;box-shadow:0 5px 16px rgba(160,95,220,.25)}
 .pvt-kb-key:active,.pvt-kb-special:active,.pvt-kb-space:active,.pvt-kb-send:active{transform:scale(.94);filter:brightness(1.16)}
 .pvt-kb-nav-hidden{visibility:hidden!important;pointer-events:none!important}
-/* Keyboard is a real viewport-resizing surface; composer and messages stay above it. */
-body.pvt-keyboard-open{--pvt-kb-height:var(--pvt-keyboard-height,286px)}
-body.pvt-keyboard-open #tab-chat{padding-bottom:0!important}
+/* Keyboard viewport layout — valid, closed rules for mobile browsers. */
+body.pvt-keyboard-open{overflow:hidden!important;overscroll-behavior:none;--pvt-kb-height:var(--pvt-keyboard-height,286px)}
+body.pvt-keyboard-open #tab-chat{padding-bottom:0!important;overflow:visible!important}
 body.pvt-keyboard-open #tab-chat #chat-conversation:not(.hidden){
   position:fixed!important;z-index:110;top:calc(env(safe-area-inset-top) + 60px);
-  left:50%;transform:translateX(-50%);width:min(100%,620px);height:calc(var(--pvt-visual-height,100dvh) - env(safe-area-inset-top) - 60px - var(--pvt-kb-height) - var(--pvt-composer-height,62px));
+  left:50%;transform:translateX(-50%);width:min(100%,620px);
+  height:calc(var(--pvt-visual-height,100dvh) - env(safe-area-inset-top) - 60px - var(--pvt-kb-height) - var(--pvt-composer-height,62px));
   min-height:0!important;max-height:none!important;margin:0!important;border-radius:0!important;
-  display:flex!important;flex-direction:column;overflow:hidden!important
+  display:flex!important;flex-direction:column!important;overflow:hidden!important
 }
 body.pvt-keyboard-open #tab-chat #chat-conversation .chat-conversation-head{flex:0 0 auto;min-height:58px}
-body.pvt-keyboard-open #tab-chat #chat-messages{flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:16px}
+body.pvt-keyboard-open #tab-chat #chat-messages{flex:1 1 auto!important;height:0!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overscroll-behavior:contain;padding-bottom:16px}
 body.pvt-keyboard-open #tab-chat #chat-typing,body.pvt-keyboard-open #tab-chat #chat-status{flex:0 0 auto}
 body.pvt-keyboard-open #tab-chat .chat-composer{
   position:fixed!important;z-index:121;left:50%!important;bottom:var(--pvt-kb-height)!important;
@@ -43,6 +44,11 @@ body.pvt-keyboard-open #tab-chat .chat-composer{
   border-radius:16px 16px 0 0!important;background:rgba(25,22,42,.98)!important;
   box-shadow:0 -8px 22px rgba(0,0,0,.24);border:1px solid rgba(196,165,255,.2)
 }
+body.pvt-keyboard-open #tab-chat #chat-conversation>.chat-footnote,
+body.pvt-keyboard-open #tab-chat #chat-scheduled-list,
+body.pvt-keyboard-open #tab-chat #chat-voice-recording,
+body.pvt-keyboard-open #tab-chat #chat-voice-preview-wrap,
+body.pvt-keyboard-open #tab-chat #chat-image-preview-wrap{display:none!important}
 .pvt-keyboard{padding:7px 8px calc(8px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
 .pvt-kb-top{height:23px;padding-bottom:4px}
 .pvt-kb-rows{gap:5px}
