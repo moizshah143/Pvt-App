@@ -1544,7 +1544,8 @@
     if(activeRoom)await fetchMessages();
   }
   const chatWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  async function insertChatMessageWithRetry(payload,id){let lastError;for(let attempt=0;attempt<3;attempt++){const result=await client.from('chat_messages').insert(payload).select('id,created_at').single();if(!result.error)return result.data;lastError=result.error;const existing=await client.from('chat_messages').select('id,created_at').eq('client_message_id',id).maybeSingle();if(existing.data&&existing.data.id)return existing.data;const status=Number(lastError.status||lastError.statusCode||0);const message=String(lastError.message||'').toLowerCase();const retry=!navigator.onLine||[408,425,429,500,502,503,504].includes(status)||/network|fetch|timeout|temporar|connection|gateway/.test(message);if(!retry||attempt===2)throw lastError;await chatWait(500*Math.pow(2,attempt));}throw lastError||new Error('Messa  async function sendText() {
+  async function insertChatMessageWithRetry(payload,id){let lastError;for(let attempt=0;attempt<3;attempt++){const result=await client.from('chat_messages').insert(payload).select('id,created_at').single();if(!result.error)return result.data;lastError=result.error;const existing=await client.from('chat_messages').select('id,created_at').eq('client_message_id',id).maybeSingle();if(existing.data&&existing.data.id)return existing.data;const status=Number(lastError.status||lastError.statusCode||0);const message=String(lastError.message||'').toLowerCase();const retry=!navigator.onLine||[408,425,429,500,502,503,504].includes(status)||/network|fetch|timeout|temporar|connection|gateway/.test(message);if(!retry||attempt===2)throw lastError;await chatWait(500*Math.pow(2,attempt));}throw lastError||new Error('Message send nahi hua.');}
+  async function sendText() {
     const input=$('chat-message-input');
     const body=input.value.trim();
     if(!body||!activeRoom||sending) return;
@@ -1589,8 +1590,6 @@
       sending=false;$('chat-send-btn').disabled=false;
       if(activeRoom?.id===roomId)input.focus({preventScroll:true});
     }
-  }
-d)input.focus();}
   }
   async function setMessageRetention(){
     if(!activeRoom)return;
