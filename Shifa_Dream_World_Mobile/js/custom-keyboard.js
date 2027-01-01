@@ -2,7 +2,7 @@
   'use strict';
   const input = document.getElementById('chat-message-input');
   const composer = input?.closest('.chat-composer');
-  if (!input || !composer) return;
+  if (!input || !composer || document.getElementById('pvt-custom-keyboard')) return;
 
   input.readOnly = true;
   input.setAttribute('inputmode', 'none');
@@ -14,43 +14,61 @@
   panel.className = 'pvt-keyboard';
   panel.hidden = true;
   panel.setAttribute('role', 'group');
-  panel.setAttribute('aria-label', 'Pvt App on-screen keyboard');
+  panel.setAttribute('aria-label', 'Pvt App keyboard');
   panel.innerHTML = `
-    <div class="pvt-keyboard-head"><span>Pvt Keyboard</span><button type="button" data-kb-hide aria-label="Hide keyboard">Done <i class="fa-solid fa-chevron-down"></i></button></div>
-    <div class="pvt-keyboard-rows">
-      <div class="pvt-keyboard-row" data-kb-row="1"></div>
-      <div class="pvt-keyboard-row" data-kb-row="2"></div>
-      <div class="pvt-keyboard-row" data-kb-row="3"></div>
-      <div class="pvt-keyboard-row pvt-keyboard-bottom">
-        <button type="button" data-kb-key="shift" class="pvt-key-wide" aria-label="Shift"><i class="fa-solid fa-arrow-up"></i></button>
-        <button type="button" data-kb-key=" " class="pvt-key-space" aria-label="Space">English · Space</button>
-        <button type="button" data-kb-key="backspace" class="pvt-key-wide" aria-label="Backspace"><i class="fa-solid fa-delete-left"></i></button>
-        <button type="button" data-kb-key="enter" class="pvt-key-wide pvt-key-enter" aria-label="New line"><i class="fa-solid fa-turn-down"></i></button>
+    <div class="pvt-kb-top"><span class="pvt-kb-brand"><i class="fa-solid fa-keyboard"></i> PVT KEYBOARD</span><button type="button" data-kb-action="hide" class="pvt-kb-done">Done <i class="fa-solid fa-chevron-down"></i></button></div>
+    <div class="pvt-kb-rows">
+      <div class="pvt-kb-row pvt-kb-numbers" data-kb-row="numbers"></div>
+      <div class="pvt-kb-row" data-kb-row="1"></div>
+      <div class="pvt-kb-row pvt-kb-row-inset" data-kb-row="2"></div>
+      <div class="pvt-kb-row" data-kb-row="3"></div>
+      <div class="pvt-kb-row pvt-kb-actions">
+        <button type="button" class="pvt-kb-special" data-kb-action="symbols">?123</button>
+        <button type="button" class="pvt-kb-special pvt-kb-emoji" data-kb-action="emoji" aria-label="Open emoji picker"><i class="fa-regular fa-face-smile"></i></button>
+        <button type="button" class="pvt-kb-space" data-kb-key=" ">English</button>
+        <button type="button" class="pvt-kb-special" data-kb-key=",">,</button>
+        <button type="button" class="pvt-kb-special" data-kb-key=".">.</button>
+        <button type="button" class="pvt-kb-send" data-kb-action="send" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
       </div>
     </div>`;
   composer.insertAdjacentElement('afterend', panel);
 
-  const layouts = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  const rows = {
+    numbers: '1234567890',
+    letters: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
+    symbols: ['@#$%&-*+()', '!?/\\:;\'"', '[]{}<>_=']
+  };
   let shifted = false;
+  let symbolMode = false;
   let lastInput = input;
+  const nav = document.querySelector('.bnav-btn')?.parentElement;
+
+  function makeKey(label, key, className = '') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pvt-kb-key ' + className;
+    button.dataset.kbKey = key;
+    button.textContent = label;
+    button.setAttribute('aria-label', key === ' ' ? 'Space' : label);
+    return button;
+  }
   function buildKeys() {
-    layouts.forEach((letters, index) => {
+    const numberRow = panel.querySelector('[data-kb-row="numbers"]');
+    numberRow.replaceChildren(...[...rows.numbers].map(ch => makeKey(ch, ch, 'pvt-kb-number')));
+    rows.letters.forEach((letters, index) => {
       const row = panel.querySelector('[data-kb-row="' + (index + 1) + '"]');
-      row.replaceChildren();
-      [...letters].forEach(letter => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'pvt-key';
-        button.dataset.kbKey = letter;
-        button.textContent = shifted ? letter.toUpperCase() : letter;
-        row.append(button);
-      });
+      const values = symbolMode ? rows.symbols[index] : letters;
+      row.replaceChildren(...[...values].map(ch => makeKey(shifted && !symbolMode ? ch.toUpperCase() : ch, shifted && !symbolMode ? ch.toUpperCase() : ch)));
     });
+    panel.querySelector('[data-kb-action="symbols"]').textContent = symbolMode ? 'ABC' : '?123';
+    panel.querySelector('[data-kb-row="numbers"]').hidden = symbolMode;
+    panel.querySelector('[data-kb-row="1"]').hidden = false;
   }
   function openKeyboard() {
     panel.hidden = false;
     panel.classList.add('is-open');
     document.body.classList.add('pvt-keyboard-open');
+    nav?.classList.add('pvt-kb-nav-hidden');
     lastInput = input;
     input.setAttribute('aria-expanded', 'true');
   }
@@ -58,6 +76,7 @@
     panel.classList.remove('is-open');
     panel.hidden = true;
     document.body.classList.remove('pvt-keyboard-open');
+    nav?.classList.remove('pvt-kb-nav-hidden');
     input.setAttribute('aria-expanded', 'false');
   }
   function insertText(value) {
@@ -69,37 +88,40 @@
     const caret = start + value.length;
     input.setSelectionRange(caret, caret);
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('keyup', { bubbles: true }));
-    input.focus({ preventScroll: true });
   }
   function backspace() {
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? start;
     if (start === end && start > 0) {
-      const previous = [...input.value.slice(0, start)].pop() || '';
+      const chars = [...input.value.slice(0, start)];
+      const previous = chars.pop() || '';
       input.setRangeText('', start - previous.length, start, 'end');
     } else input.setRangeText('', start, end, 'end');
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.focus({ preventScroll: true });
   }
-
   buildKeys();
+  panel.addEventListener('pointerdown', event => {
+    if (event.target.closest('button')) event.preventDefault();
+  });
   panel.addEventListener('click', event => {
-    const button = event.target.closest('button[data-kb-key],button[data-kb-hide]');
+    const button = event.target.closest('button');
     if (!button) return;
-    if (button.hasAttribute('data-kb-hide')) { closeKeyboard(); return; }
+    const action = button.dataset.kbAction;
     const key = button.dataset.kbKey;
+    if (action === 'hide') { closeKeyboard(); return; }
+    if (action === 'send') { document.getElementById('chat-send-btn')?.click(); return; }
+    if (action === 'emoji') { document.querySelector('.pvt-emoji-toggle')?.click(); return; }
+    if (action === 'symbols') { symbolMode = !symbolMode; shifted = false; buildKeys(); return; }
     if (key === 'shift') { shifted = !shifted; buildKeys(); return; }
     if (key === 'backspace') { backspace(); return; }
     if (key === 'enter') { insertText('\n'); return; }
-    insertText(shifted ? key.toUpperCase() : key);
-    if (shifted && key.length === 1) { shifted = false; buildKeys(); }
+    if (key) insertText(shifted && !symbolMode ? key.toUpperCase() : key);
+    if (shifted && !symbolMode && key?.length === 1) { shifted = false; buildKeys(); }
   });
   input.addEventListener('focus', openKeyboard);
   input.addEventListener('click', openKeyboard);
   document.addEventListener('pointerdown', event => {
-    if (panel.hidden) return;
-    if (panel.contains(event.target) || composer.contains(event.target)) return;
+    if (panel.hidden || panel.contains(event.target) || composer.contains(event.target)) return;
     if (event.target.closest('#pvt-call-overlay')) closeKeyboard();
   });
   document.addEventListener('keydown', event => {
