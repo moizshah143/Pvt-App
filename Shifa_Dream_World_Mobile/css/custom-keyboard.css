@@ -5,63 +5,6 @@
 #tab-chat .chat-message-meta{font-size:8px!important;line-height:1.25!important}
 #tab-chat .chat-reply-quote{font-size:10px!important}
 
-/* Liquid-glass mobile keyboard */
-.pvt-keyboard{position:fixed;z-index:120;left:0;right:0;bottom:0;width:min(100%,560px);margin:0 auto;padding:8px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(155deg,rgba(35,29,54,.985),rgba(16,17,30,.995));border:1px solid rgba(196,165,255,.24);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -14px 38px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(28px) saturate(1.35);-webkit-backdrop-filter:blur(28px) saturate(1.35);touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.pvt-keyboard[hidden]{display:none!important}
-.pvt-kb-top{height:25px;display:flex;align-items:center;justify-content:space-between;padding:0 3px 6px;color:#cfc0ef}
-.pvt-kb-brand{font:800 9px 'DM Sans',sans-serif;letter-spacing:.14em;opacity:.85}
-.pvt-kb-brand i{margin-right:5px;color:#d9a7ff}
-.pvt-kb-done{padding:5px 11px;border:1px solid rgba(205,176,255,.24);border-radius:9px;background:rgba(147,102,218,.2);color:#fff;font-size:10px;font-weight:700}
-.pvt-kb-rows{display:grid;gap:6px}
-.pvt-kb-row{display:flex;justify-content:center;gap:5px;min-width:0}
-.pvt-kb-key{flex:1;min-width:0;height:39px;padding:0 2px;border:1px solid rgba(255,255,255,.11);border-radius:10px;background:linear-gradient(180deg,rgba(91,79,119,.98),rgba(55,48,76,.99));color:#fff;font:600 15px 'DM Sans',sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.08);touch-action:manipulation}
-.pvt-kb-number{height:30px;font-size:12px;background:rgba(65,57,86,.8);border-radius:8px}
-.pvt-kb-row-inset{padding:0 12px}
-.pvt-kb-actions{gap:5px}
-.pvt-kb-special{flex:0 0 42px;height:40px;border:1px solid rgba(199,167,255,.2);border-radius:10px;background:rgba(113,83,151,.34);color:#f5eaff;font-size:11px;font-weight:700}
-.pvt-kb-emoji{font-size:15px}
-.pvt-kb-space{flex:1;min-width:40px;height:40px;border:1px solid rgba(199,167,255,.2);border-radius:10px;background:rgba(66,56,86,.9);color:#e9dcff;font-size:10px}
-.pvt-kb-send{flex:0 0 44px;height:40px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:linear-gradient(135deg,#a36be9,#d36da9);color:#fff;box-shadow:0 5px 16px rgba(160,95,220,.25)}
-.pvt-kb-key:active,.pvt-kb-special:active,.pvt-kb-space:active,.pvt-kb-send:active{transform:scale(.94);filter:brightness(1.16)}
-.pvt-kb-nav-hidden{visibility:hidden!important;pointer-events:none!important}
-/* Keyboard viewport layout — valid, closed rules for mobile browsers. */
-body.pvt-keyboard-open{overflow:hidden!important;overscroll-behavior:none;--pvt-kb-height:var(--pvt-keyboard-height,286px)}
-body.pvt-keyboard-open #tab-chat{padding-bottom:0!important;overflow:visible!important}
-body.pvt-keyboard-open #tab-chat #chat-conversation:not(.hidden){
-  position:fixed!important;z-index:110;top:calc(env(safe-area-inset-top) + 60px);
-  left:50%;transform:translateX(-50%);width:min(100%,620px);
-  height:calc(var(--pvt-visual-height,100dvh) - env(safe-area-inset-top) - 60px - var(--pvt-kb-height) - var(--pvt-composer-height,62px));
-  min-height:0!important;max-height:none!important;margin:0!important;border-radius:0!important;
-  display:flex!important;flex-direction:column!important;overflow:hidden!important
-}
-body.pvt-keyboard-open #tab-chat #chat-conversation .chat-conversation-head{flex:0 0 auto;min-height:58px}
-body.pvt-keyboard-open #tab-chat #chat-messages{flex:1 1 auto!important;height:0!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overscroll-behavior:contain;padding-bottom:16px}
-body.pvt-keyboard-open #tab-chat #chat-typing,body.pvt-keyboard-open #tab-chat #chat-status{flex:0 0 auto}
-body.pvt-keyboard-open #tab-chat .chat-composer{
-  position:fixed!important;z-index:121;left:50%!important;bottom:var(--pvt-kb-height)!important;
-  transform:translateX(-50%);width:min(100%,620px)!important;margin:0!important;
-  min-height:var(--pvt-composer-height,62px);padding:8px 12px!important;
-  border-radius:16px 16px 0 0!important;background:rgba(25,22,42,.98)!important;
-  box-shadow:0 -8px 22px rgba(0,0,0,.24);border:1px solid rgba(196,165,255,.2)
-}
-body.pvt-keyboard-open #tab-chat #chat-conversation>.chat-footnote,
-body.pvt-keyboard-open #tab-chat #chat-scheduled-list,
-body.pvt-keyboard-open #tab-chat #chat-voice-recording,
-body.pvt-keyboard-open #tab-chat #chat-voice-preview-wrap,
-body.pvt-keyboard-open #tab-chat #chat-image-preview-wrap{display:none!important}
-.pvt-keyboard{padding:7px 8px calc(8px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
-.pvt-kb-top{height:23px;padding-bottom:4px}
-.pvt-kb-rows{gap:5px}
-.pvt-kb-key{height:37px;border-radius:10px;font-size:14px}
-.pvt-kb-number{height:27px}
-.pvt-kb-special,.pvt-kb-space,.pvt-kb-send{height:38px}
-.pvt-kb-special{flex-basis:38px}
-.pvt-kb-send{flex-basis:42px}
-.pvt-kb-space{font-size:10px}
-@media(max-width:380px){.pvt-keyboard{padding-left:5px;padding-right:5px}.pvt-kb-row{gap:3px}.pvt-kb-key{height:35px;font-size:13px}.pvt-kb-number{height:25px}.pvt-kb-special{flex-basis:34px}.pvt-kb-send{flex-basis:38px}}
-@media(max-height:650px){.pvt-kb-key{height:31px}.pvt-kb-number{height:23px}.pvt-kb-actions>*{height:33px}.pvt-keyboard{padding-top:4px}.pvt-kb-rows{gap:3px}.pvt-kb-top{height:20px}}
-@media(prefers-reduced-motion:reduce){.pvt-keyboard,.pvt-kb-key{transition:none!important}}
-@media(prefers-reduced-motion:reduce){.pvt-kb-key,.pvt-kb-special,.pvt-kb-space,.pvt-kb-send{transition:none!important}}
 /* Premium liquid-fill interaction effects */
 :where(button,.btn,[role="button"]){position:relative;isolation:isolate;overflow:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,border-color .25s ease,filter .25s ease}
 :where(button,.btn,[role="button"]):not(:disabled):not([aria-disabled="true"])::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 12%,rgba(255,255,255,.2) 48%,transparent 82%);transform:translateX(-125%);transition:transform .55s cubic-bezier(.2,.8,.2,1);pointer-events:none}
