@@ -567,3 +567,19 @@ body.pvt-app-is-locked{overflow:hidden!important}
 #tab-chat .chat-room-pin:focus-visible{outline:2px solid #69dccc;outline-offset:2px}
 @media(hover:hover) and (pointer:fine){#tab-chat .chat-room-pin{opacity:.38}#tab-chat .chat-inbox-row:hover .chat-room-pin,#tab-chat .chat-room-pin:focus-visible{opacity:1}}
 @media(prefers-reduced-motion:reduce){#tab-chat .chat-inbox-filters button{transition:none!important}}
+
+
+/* Private chat export action */
+.chat-export-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:38px;padding:8px 12px;margin:8px 0;
+  border:1px solid var(--pvt-glass-border,rgba(255,255,255,.16));
+  border-radius:12px;background:var(--pvt-glass-surface,rgba(255,255,255,.07));
+  color:inherit;font:inherit;font-size:12px;font-weight:650;
+  cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.chat-export-btn:hover:not(:disabled){background:rgba(130,220,195,.14);border-color:rgba(130,220,195,.42);}
+.chat-export-btn:active:not(:disabled){transform:scale(.98);}
+.chat-export-btn:focus-visible{outline:2px solid var(--pvt-accent,#8ce3c5);outline-offset:3px;}
+.chat-export-btn:disabled{opacity:.55;cursor:wait;}
+@media(prefers-reduced-motion:reduce){.chat-export-btn{transition:none;}}
