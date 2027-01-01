@@ -285,7 +285,6 @@
   }
   function renderRooms() {
     if (!chatRoomList) return;
-    if(user&&!pinnedRoomIds.size)loadPinnedRooms();
     const term=($('chat-inbox-search')?.value||'').trim().toLowerCase();
     const visible=roomList.filter(room=>{
       const matchesTerm=[room.displayName,room.username,room.groupName,room.lastMessage].join(' ').toLowerCase().includes(term);
@@ -305,7 +304,7 @@
       const presenceText=room.roomType==='direct'?(room.presenceAllowed&&room.presenceOnline?'Active now':formatLastSeen(room.lastSeenAt)):'';
       const onlineDot=room.roomType==='direct'&&room.presenceAllowed&&room.presenceOnline?'<i class="chat-online-dot" aria-label="Online"></i>':'';
       const isPinned=pinnedRoomIds.has(room.id);
-      return '<div class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'" role="button" tabindex="0" aria-label="Open chat with '+safe(label)+'"><span class="chat-inbox-avatar">'+avatar+onlineDot+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<button type="button" class="chat-room-pin '+(isPinned?'is-pinned':'')+'" data-pin-room="'+safe(room.id)+'" aria-label="'+(isPinned?'Unpin':'Pin')+' '+safe(label)+'" aria-pressed="'+String(isPinned)+'"><i class="fa-solid fa-thumbtack"></i></button></span></div>';
+      return '<div class="chat-inbox-row '+(activeRoom?.id===room.id?'selected':'')+'" data-room="'+safe(room.id)+'" role="group" tabindex="0" aria-label="Chat with '+safe(label)+'"><span class="chat-inbox-avatar">'+avatar+onlineDot+'</span><span class="chat-inbox-copy"><strong>'+safe(label)+'</strong><small>'+safe(preview)+'</small>'+(presenceText?'<small class="chat-presence-label '+(room.presenceOnline?'is-online':'')+'">'+safe(presenceText)+'</small>':'')+'</span><span class="chat-inbox-meta">'+(room.lastMessageAt?'<time>'+safe(formatTime(room.lastMessageAt))+'</time>':'')+(room.unreadCount?'<b class="chat-unread-count">'+(room.unreadCount>99?'99+':room.unreadCount)+'</b>':'')+'<button type="button" class="chat-room-pin '+(isPinned?'is-pinned':'')+'" data-pin-room="'+safe(room.id)+'" aria-label="'+(isPinned?'Unpin':'Pin')+' '+safe(label)+'" aria-pressed="'+String(isPinned)+'"><i class="fa-solid fa-thumbtack"></i></button></span></div>';
     }).join(''):'<p class="chat-inbox-no-results">'+(roomList.length?(inboxFilter==='unread'?'No unread chats.':inboxFilter==='pinned'?'No pinned chats yet.':'No conversations found.'):'No conversations yet.')+'</p>';
     $('chat-no-room')?.classList.toggle('hidden',roomList.length>0);
   }
@@ -2546,6 +2545,7 @@
       if(messagesEl)messagesEl.innerHTML='';
     }
     user=nextUser;
+    loadPinnedRooms();
     const isCurrent=()=>revision===sessionRevision&&((user?.id||null)===nextUserId);
     if(passwordRecovery){
       authPanel?.classList.remove('hidden'); roomPanel?.classList.add('hidden');
