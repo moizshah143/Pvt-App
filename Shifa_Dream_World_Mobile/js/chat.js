@@ -88,7 +88,14 @@
     }
     if (typeof window.toast === 'function') window.toast(message);
   }
-  function setStatus(message) { if (chatStatus) chatStatus.textContent = message; }
+  function setStatus(message) {
+    if (!chatStatus) return;
+    const text = String(message ?? '').trim();
+    chatStatus.textContent = text;
+    const informational = /^(?:Connected\\b|Messages are private\\b|Group messages are private\\b)/i.test(text);
+    chatStatus.classList.toggle('is-visible', Boolean(text) && !informational);
+    chatStatus.setAttribute('aria-live', informational ? 'off' : 'polite');
+  }
   function showAuth() {
     authPanel?.classList.remove('hidden');
     roomPanel?.classList.add('hidden');
