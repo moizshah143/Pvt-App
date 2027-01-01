@@ -1221,14 +1221,25 @@
     });
   }
   function scheduleRealtimeReconnect(roomId){if(realtimeReconnectTimer||!navigator.onLine)return;const delay=Math.min(30000,1000*Math.pow(2,Math.min(realtimeReconnectAttempts,5)))+Math.floor(Math.random()*350);realtimeReconnectAttempts++;realtimeReconnectTimer=window.setTimeout(()=>{realtimeReconnectTimer=null;if(activeRoom&&activeRoom.id===roomId&&document.visibilityState!=='hidden')subscribeRoom();},delay);}
-  function scheduleRealtimeMessageRefresh(){if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);realtimeRefreshTimer=window.setTimeout(()=>{realtimeRefreshTimer=null;if(activeRoom)fetchMessages().catch(error=>{console.warn('Realtime message refresh:',error.message);setStatus('Connection issue · syncing messages…');});},320);}
+  function scheduleRealtimeMessageRefresh(){if(realtimeRefreshTimer)window.clearTimeout(realtimeRefreshTimer);realtimeRefreshTimer=window.setTimeout(()=>{realtimeRefreshTimer=null;if(activeRoom)fetchMessages().catch(error=>{console.warn('Realtime message refresh:',error.message);setStatus('Connection issue · syncing messages…');});},75);}
   function subscribeRoom() {
     disconnectChannels();
     if(!activeRoom) return;
     const roomId=activeRoom.id;
     let channel=client.channel('room-chat:'+roomId,{config:{private:true}})
-      .on('postgres_changes',{event:'*',schema:'public',table:'chat_messages',filter:'room_id=eq.'+roomId},async payload=>{
-        if(payload.eventType==='INSERT' && payload.new.sender_id!==user.id) await markRead();
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_messages',filter:'room_id=eq.'+roomId},payload=>{
+        if(activeRoom?.id!==roomId)return;
+        if(payload.eventType==='INSERT'&&payload.new&&((payload.new.thread_id||null)===(activeThreadId||null))){
+          const incoming=payload.new;
+          const duplicate=roomMessages.findIndex(item=>item.id===incoming.id||item.client_message_id&&item.client_message_id===incoming.client_message_id);
+          if(duplicate>=0)roomMessages.splice(duplicate,1,incoming);else roomMessages.push(incoming);
+          roomMessages.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+          renderMessages().catch(error=>console.warn('Realtime insert render:',error.message));
+          if(incoming.sender_id!==user.id)markRead().catch(error=>console.warn('Realtime read receipt:',error.message));
+          const roomRow=roomList.find(item=>item.id===roomId);
+          if(roomRow){roomRow.lastMessage=incoming.body||incoming.caption||'New message';roomRow.lastMessageAt=incoming.created_at;renderRooms();}
+          return;
+        }
         scheduleRealtimeMessageRefresh();
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'chat_message_receipts',filter:'room_id=eq.'+roomId},payload=>{
@@ -1533,39 +1544,52 @@
     if(activeRoom)await fetchMessages();
   }
   const chatWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  async function insertChatMessageWithRetry(payload,id){let lastError;for(let attempt=0;attempt<3;attempt++){const result=await client.from('chat_messages').insert(payload).select('id').single();if(!result.error)return result.data;lastError=result.error;const existing=await client.from('chat_messages').select('id').eq('client_message_id',id).maybeSingle();if(existing.data&&existing.data.id)return existing.data;const status=Number(lastError.status||lastError.statusCode||0);const message=String(lastError.message||'').toLowerCase();const retry=!navigator.onLine||[408,425,429,500,502,503,504].includes(status)||/network|fetch|timeout|temporar|connection|gateway/.test(message);if(!retry||attempt===2)throw lastError;await chatWait(500*Math.pow(2,attempt));}throw lastError||new Error('Message send nahi hua.');}
+  async function insertChatMessageWithRetry(payload,id){let lastError;for(let attempt=0;attempt<3;attempt++){const result=await client.from('chat_messages').insert(payload).select('id,created_at').single();if(!result.error)return result.data;lastError=result.error;const existing=await client.from('chat_messages').select('id,created_at').eq('client_message_id',id).maybeSingle();if(existing.data&&existing.data.id)return existing.data;const status=Number(lastError.status||lastError.statusCode||0);const message=String(lastError.message||'').toLowerCase();const retry=!navigator.onLine||[408,425,429,500,502,503,504].includes(status)||/network|fetch|timeout|temporar|connection|gateway/.test(message);if(!retry||attempt===2)throw lastError;await chatWait(500*Math.pow(2,attempt));}throw lastError||new Error('Message send nahi hua.');}
   async function sendText() {
     const input=$('chat-message-input');
     const body=input.value.trim();
     if(!body||!activeRoom||sending) return;
-    const roomId=activeRoom.id;
-    const room=activeRoom;
-    const threadId=activeThreadId;
-    const replyToId=replyingTo?.id||null;
+    const roomId=activeRoom.id,room=activeRoom,threadId=activeThreadId,replyToId=replyingTo?.id||null;
+    const clientMessageId=crypto.randomUUID();
+    const localId='local-'+clientMessageId;
+    const localMessage={id:localId,client_message_id:clientMessageId,room_id:roomId,sender_id:user.id,body,reply_to:replyToId,thread_id:threadId,created_at:new Date().toISOString(),displayBody:body,localPending:true};
     sending=true;
     $('chat-send-btn').disabled=true;
+    roomMessages.push(localMessage);
+    renderMessages().catch(error=>console.warn('Optimistic render:',error.message));
+    input.value='';input.style.height='auto';
+    if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
     try{
       if(room.e2eeEnabled&&!navigator.onLine)throw new Error('Encrypted messages ko abhi online send karna zaroori hai.');
       if(!navigator.onLine){
         await queueOfflineText(roomId,body,replyToId,threadId);
-        input.value='';input.style.height='auto';replyingTo=null;renderReplyComposer();
+        roomMessages=roomMessages.filter(item=>item.id!==localId);
         notify('Message is device par securely save ho gaya. Internet aate hi send hoga.');
         setStatus('Offline · message queued securely on this device');
         return;
       }
-      const clientMessageId=crypto.randomUUID();
       const encrypted=room.e2eeEnabled?await encryptRoomMessage(roomId,room.peerId,body):{};
-      const sentMessage=await insertChatMessageWithRetry({room_id:roomId,sender_id:user.id,body:room.e2eeEnabled?'':body,...encrypted,reply_to:replyToId,thread_id:threadId,client_message_id:clientMessageId},clientMessageId);
-      window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
+      const payload={room_id:roomId,sender_id:user.id,body:room.e2eeEnabled?'':body,...encrypted,reply_to:replyToId,thread_id:threadId,client_message_id:clientMessageId};
+      const sentMessage=await insertChatMessageWithRetry(payload,clientMessageId);
+      const saved={...payload,id:sentMessage.id,created_at:sentMessage.created_at||localMessage.created_at};
       if(activeRoom?.id===roomId){
-        input.value='';
-        input.style.height='auto';
-        if(replyingTo?.id===replyToId){replyingTo=null;renderReplyComposer();}
-        await clearDraft(roomId);
-        await fetchMessages();
+        const existingIndex=roomMessages.findIndex(item=>item.client_message_id===clientMessageId||item.id===localId);
+        if(existingIndex>=0)roomMessages.splice(existingIndex,1,saved);else roomMessages.push(saved);
+        roomMessages.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+        renderMessages().catch(error=>console.warn('Sent message render:',error.message));
+        const roomRow=roomList.find(item=>item.id===roomId);
+        if(roomRow){roomRow.lastMessage=body;roomRow.lastMessageAt=saved.created_at;renderRooms();}
+        clearDraft(roomId).catch(error=>console.warn('Draft clear:',error.message));
       }
-    }catch(error){notify(error.message,true);}
-    finally{sending=false;$('chat-send-btn').disabled=false;if(activeRoom?.id===roomId)input.focus();}
+      window.pvtPush?.send('chat_message',{message_id:sentMessage.id});
+    }catch(error){
+      roomMessages=roomMessages.filter(item=>item.id!==localId&&item.client_message_id!==clientMessageId);
+      if(activeRoom?.id===roomId){if(!input.value.trim())input.value=body;input.style.height='auto';input.style.height=Math.min(input.scrollHeight,110)+'px';renderMessages().catch(()=>{});}
+      notify(error.message,true);
+    }finally{
+      sending=false;$('chat-send-btn').disabled=false;
+      if(activeRoom?.id===roomId)input.focus({preventScroll:true});
+    }
   }
   async function setMessageRetention(){
     if(!activeRoom)return;

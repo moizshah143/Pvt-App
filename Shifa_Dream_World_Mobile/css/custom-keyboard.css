@@ -1,23 +1,34 @@
 
-/* Pvt App compact chat bubbles and in-app keyboard */
+/* Compact chat typography */
 #tab-chat .chat-bubble-text{font-size:12px!important;line-height:1.42!important;letter-spacing:0!important}
 #tab-chat .chat-message-bubble{max-width:min(78%,420px)!important;padding:8px 10px!important;border-radius:15px!important}
 #tab-chat .chat-message-meta{font-size:8px!important;line-height:1.25!important}
 #tab-chat .chat-reply-quote{font-size:10px!important}
-.pvt-keyboard{position:fixed;z-index:90;left:0;right:0;bottom:0;width:min(100%,520px);margin:0 auto;padding:8px 7px calc(9px + env(safe-area-inset-bottom));background:linear-gradient(160deg,rgba(35,29,54,.98),rgba(19,19,32,.99));border:1px solid rgba(196,165,255,.22);border-bottom:0;border-radius:19px 19px 0 0;box-shadow:0 -12px 34px rgba(0,0,0,.34);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
-.pvt-keyboard[hidden]{display:none!important}
-.pvt-keyboard-head{display:flex;align-items:center;justify-content:space-between;padding:1px 4px 7px;color:#d7c8f5;font:700 10px 'DM Sans',sans-serif;letter-spacing:.04em}
-.pvt-keyboard-head button{padding:5px 10px;border:1px solid rgba(196,165,255,.22);border-radius:9px;background:rgba(139,92,246,.18);color:#fff;font-size:10px}
-.pvt-keyboard-rows{display:grid;gap:6px}
-.pvt-keyboard-row{display:flex;justify-content:center;gap:5px}
-.pvt-key{flex:1;min-width:0;height:39px;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:linear-gradient(180deg,rgba(83,71,111,.96),rgba(54,47,76,.98));color:#fff;font:600 15px 'DM Sans',sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.3);touch-action:manipulation}
-.pvt-key:active,.pvt-key-wide:active,.pvt-key-space:active{transform:translateY(1px);background:#7657ad}
-.pvt-key-wide{flex:1;height:39px;border:1px solid rgba(196,165,255,.2);border-radius:9px;background:#413451;color:#f7eaff;font-size:13px}
-.pvt-key-space{flex:5;height:39px;border:1px solid rgba(196,165,255,.2);border-radius:9px;background:#332a45;color:#e9dcff;font-size:10px}
-.pvt-key-enter{background:linear-gradient(135deg,#8d63d5,#6749a5)}
-body.pvt-keyboard-open #tab-chat .chat-composer{position:fixed!important;z-index:91;left:50%!important;bottom:224px!important;transform:translateX(-50%);width:min(100%,520px)!important;margin:0!important;border-radius:15px 15px 0 0!important;background:rgba(27,23,43,.98)!important}
-@media(max-width:360px){.pvt-key{height:35px;font-size:14px}.pvt-key-wide,.pvt-key-space{height:35px}.pvt-keyboard{padding-left:4px;padding-right:4px}}
 
+/* Liquid-glass mobile keyboard */
+.pvt-keyboard{position:fixed;z-index:120;left:0;right:0;bottom:0;width:min(100%,560px);margin:0 auto;padding:8px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(155deg,rgba(35,29,54,.985),rgba(16,17,30,.995));border:1px solid rgba(196,165,255,.24);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -14px 38px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(28px) saturate(1.35);-webkit-backdrop-filter:blur(28px) saturate(1.35);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pvt-keyboard[hidden]{display:none!important}
+.pvt-kb-top{height:25px;display:flex;align-items:center;justify-content:space-between;padding:0 3px 6px;color:#cfc0ef}
+.pvt-kb-brand{font:800 9px 'DM Sans',sans-serif;letter-spacing:.14em;opacity:.85}
+.pvt-kb-brand i{margin-right:5px;color:#d9a7ff}
+.pvt-kb-done{padding:5px 11px;border:1px solid rgba(205,176,255,.24);border-radius:9px;background:rgba(147,102,218,.2);color:#fff;font-size:10px;font-weight:700}
+.pvt-kb-rows{display:grid;gap:6px}
+.pvt-kb-row{display:flex;justify-content:center;gap:5px;min-width:0}
+.pvt-kb-key{flex:1;min-width:0;height:39px;padding:0 2px;border:1px solid rgba(255,255,255,.11);border-radius:10px;background:linear-gradient(180deg,rgba(91,79,119,.98),rgba(55,48,76,.99));color:#fff;font:600 15px 'DM Sans',sans-serif;box-shadow:0 2px 0 rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.08);touch-action:manipulation}
+.pvt-kb-number{height:30px;font-size:12px;background:rgba(65,57,86,.8);border-radius:8px}
+.pvt-kb-row-inset{padding:0 12px}
+.pvt-kb-actions{gap:5px}
+.pvt-kb-special{flex:0 0 42px;height:40px;border:1px solid rgba(199,167,255,.2);border-radius:10px;background:rgba(113,83,151,.34);color:#f5eaff;font-size:11px;font-weight:700}
+.pvt-kb-emoji{font-size:15px}
+.pvt-kb-space{flex:1;min-width:40px;height:40px;border:1px solid rgba(199,167,255,.2);border-radius:10px;background:rgba(66,56,86,.9);color:#e9dcff;font-size:10px}
+.pvt-kb-send{flex:0 0 44px;height:40px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:linear-gradient(135deg,#a36be9,#d36da9);color:#fff;box-shadow:0 5px 16px rgba(160,95,220,.25)}
+.pvt-kb-key:active,.pvt-kb-special:active,.pvt-kb-space:active,.pvt-kb-send:active{transform:scale(.94);filter:brightness(1.16)}
+.pvt-kb-nav-hidden{visibility:hidden!important;pointer-events:none!important}
+body.pvt-keyboard-open #tab-chat .chat-composer{position:fixed!important;z-index:121;left:50%!important;bottom:218px!important;transform:translateX(-50%);width:min(100%,560px)!important;margin:0!important;border-radius:15px 15px 0 0!important;background:rgba(27,23,43,.99)!important;box-shadow:0 -6px 18px rgba(0,0,0,.16)}
+body.pvt-keyboard-open #tab-chat{padding-bottom:265px}
+@media(max-width:380px){.pvt-keyboard{padding-left:5px;padding-right:5px}.pvt-kb-row{gap:3px}.pvt-kb-key{height:36px;font-size:14px}.pvt-kb-number{height:27px}.pvt-kb-special{flex-basis:36px}.pvt-kb-send{flex-basis:40px}.pvt-kb-space{font-size:9px}}
+@media(max-height:650px){.pvt-kb-key{height:34px}.pvt-kb-number{height:25px}.pvt-kb-actions>*{height:35px}.pvt-keyboard{padding-top:5px}.pvt-kb-rows{gap:4px}body.pvt-keyboard-open #tab-chat .chat-composer{bottom:190px!important}}
+@media(prefers-reduced-motion:reduce){.pvt-kb-key,.pvt-kb-special,.pvt-kb-space,.pvt-kb-send{transition:none!important}}
 /* Premium liquid-fill interaction effects */
 :where(button,.btn,[role="button"]){position:relative;isolation:isolate;overflow:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,border-color .25s ease,filter .25s ease}
 :where(button,.btn,[role="button"]):not(:disabled):not([aria-disabled="true"])::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 12%,rgba(255,255,255,.2) 48%,transparent 82%);transform:translateX(-125%);transition:transform .55s cubic-bezier(.2,.8,.2,1);pointer-events:none}
